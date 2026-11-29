@@ -1,0 +1,175 @@
+{
+ "ulp": {
+  "body_w": {
+   "value": 15.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "body_d": {
+   "value": 15.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "height_above_pcb": {
+   "value": 2.0,
+   "source": "未確認",
+   "checked": "2026-11-29"
+  },
+  "travel": {
+   "value": 0.8,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "footprint_w": {
+   "value": 15.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "footprint_d": {
+   "value": 15.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "reflow_peak_c": {
+   "value": 245,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ },
+ "keycap": {
+  "w": {
+   "value": 17.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "d": {
+   "value": 17.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "top_above_switch": {
+   "value": 1.2,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "pitch_x": {
+   "value": 18.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "pitch_y": {
+   "value": 18.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ },
+ "xiao": {
+  "w": {
+   "value": 17.8,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "l": {
+   "value": 21.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "h_total": {
+   "value": 2.8,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "usb_inset": {
+   "value": 1.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ },
+ "battery": {
+  "w": {
+   "value": 20.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "l": {
+   "value": 30.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "t": {
+   "value": 2.7,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ },
+ "pcb": {
+  "t": {
+   "value": 0.8,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ },
+ "ipad": {
+  "w": {
+   "value": 195.4,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "h": {
+   "value": 134.8,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "t": {
+   "value": 6.3,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "corner_r": {
+   "value": 10.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ },
+ "film": {
+  "t": {
+   "value": 0.3,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ },
+ "magnet": {
+  "d": {
+   "value": 6.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "t": {
+   "value": 1.5,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ },
+ "case": {
+  "floor_t": {
+   "value": 1.0,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "wall_t": {
+   "value": 1.2,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "rim_gap": {
+   "value": 0.5,
+   "source": "test",
+   "checked": "2026-11-29"
+  },
+  "joint_clear": {
+   "value": 0.4,
+   "source": "test",
+   "checked": "2026-11-29"
+  }
+ }
+}

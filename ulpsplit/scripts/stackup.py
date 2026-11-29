@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""本体の厚さを見積もる。
+
+部品はキーの下に重ねず横に並べるので、中身の厚さは「スイッチ＋キーキャップ」「XIAO」「電池」の
+足し算ではなく、一番厚い物で決まる。蓋として閉じたときにキーキャップが画面のフィルムに当たらないよう、
+ふちはキーキャップの天面＋すき間＋フィルムの厚さまで上げる。
+
+usage: .venv/bin/python ulpsplit/scripts/stackup.py ulpsplit/data/parts.json
+"""
+import sys
+from pathlib import Path
+
+from parts import load_parts
+
+BATTERY_ALLOWANCE_MM = 0.3  # 電池の下の絶縁テープと膨らみの分
+
+
+def stackup(p: dict[str, dict[str, float]]) -> dict[str, float]:
+    key = p["pcb"]["t"] + p["ulp"]["height_above_pcb"] + p["keycap"]["top_above_switch"]
+    xiao = p["pcb"]["t"] + p["xiao"]["h_total"]
+    battery = p["battery"]["t"] + BATTERY_ALLOWANCE_MM
+    inner = max(key, xiao, battery)
+    rim_top = key + p["case"]["rim_gap"] + p["film"]["t"]
+    return {
+        "key_stack": key,
+        "xiao_stack": xiao,
+        "battery_stack": battery,
+        "inner": inner,
+        "rim_top": rim_top,
+        "total": p["case"]["floor_t"] + max(inner, rim_top),
+    }
+
+
+def main() -> None:
+    for name, mm in stackup(load_parts(Path(sys.argv[1]))).items():
+        print(f"{name}: {mm:.2f} mm")
+
+
+if __name__ == "__main__":
+    main()

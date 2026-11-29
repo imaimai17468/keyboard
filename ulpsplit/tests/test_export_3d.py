@@ -4,7 +4,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from export_3d import PAD_T, carry_matrix, carry_y_offset, ipad_outline, typing_matrix
+from gen_case import foot_proud
+from export_3d import carry_matrix, carry_y_offset, ipad_outline, typing_matrix
 from outline import inner_area
 from parts import load_parts
 
@@ -34,7 +35,7 @@ def test_carry_puts_joint_on_center_line_and_keys_face_out(side):
     bottom = _apply(m, (60.0, 40.0, 0.0))
     top = _apply(m, (60.0, 40.0, 5.0))
     assert top[2] > bottom[2]  # キーは外（上）を向く
-    assert bottom[2] == pytest.approx(PARTS["ipad"]["t"] + PARTS["film"]["t"] + PAD_T)  # 底のパッドが画面に触れる
+    assert bottom[2] == pytest.approx(PARTS["ipad"]["t"] + PARTS["film"]["t"] + foot_proud(PARTS))  # 底のパッドが画面に触れる
 
 
 def test_carry_halves_on_opposite_sides():

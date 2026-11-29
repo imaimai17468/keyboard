@@ -10,7 +10,7 @@ from gen_case import IPAD_WINDOW_W, PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, cover
     make_case, make_plate, zlevels
 from layout import generate, keycap_corners
 from matrix import assign
-from netlist import XIAO_L, board_items
+from netlist import XIAO_L, board_items, poly_gap, rect_poly
 from outline import inner_area
 from parts import load_parts
 
@@ -123,7 +123,8 @@ def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
         assert (p & rod).volume < 1e-6  # 穴が開いている
     outer_area = cover_outline(side, PARTS, it).area
     hole_area = len(screws) * math.pi * (PLATE_HOLE_D / 2) ** 2
-    window_area = ipad_windows(side, PARTS, it).area
+    from gen_case import foot_windows
+    window_area = ipad_windows(side, PARTS, it).area + foot_windows(side, PARTS, it).area
     from gen_case import CSK_D, CSK_DEPTH
     r0, r1, h = CSK_D / 2, PLATE_HOLE_D / 2, CSK_DEPTH
     csk = math.pi * h / 3 * (r0 * r0 + r0 * r1 + r1 * r1) - math.pi * r1 * r1 * h
@@ -143,29 +144,36 @@ def test_plate_follows_the_cover_outline(shells, plates, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_rubber_feet_avoid_screws_and_windows_and_hold_the_plate(plates, side):
+def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
+    """ゴム足は底板の丸い窓に入り、基板の裏の空いている所で受ける。底板の裏から少しだけ出る。
+    鉄片の窓・ネジの皿穴・電池の下には掛からず、足が囲む範囲に底板の重心が入る。"""
+    import numpy as np
 
-    from gen_case import FOOT_D, FOOT_EDGE, FOOT_SCREW_GAP
+    from gen_case import FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, RUBBER_T, _hull_points, foot_proud
+    from netlist import switch_bottom_pads
 
+    assert 0.1 <= foot_proud(PARTS) <= 0.3
     it = board_items(side, LEFT, PARTS)
     feet = foot_positions(side, PARTS, it)
     assert len(feet) >= 5
-    inner = offset(cover_outline(side, PARTS, it), -(FOOT_EDGE - 0.01), kind=Kind.ARC)
+    pcb = _shp(side)["pcb"]
     win = ipad_windows(side, PARTS, it)
+    bx0, by0, bx1, by1 = it["battery"]
     for fx, fy in feet:
-        disc = Pos(fx, fy) * Circle(FOOT_D / 2)
-        assert (disc - inner).area < 1e-3  # 外周から 1.5 mm 内側
-        assert (disc & win).area < 1e-6  # 鉄片の窓に掛からない
+        hole = Pos(fx, fy) * Circle(FOOT_WINDOW_D / 2)
+        rod = Pos(fx, fy, Z["plate_t"] / 2) * Cylinder(FOOT_WINDOW_D / 2 - 0.05, Z["plate_t"] - 0.02)
+        assert (plates[side] & rod).volume < 1e-6  # 底板に窓がある
+        assert (hole - offset(pcb, -(FOOT_PCB_EDGE - 0.01), kind=Kind.ARC)).area < 1e-3  # 上は基板が受ける
+        assert (hole & win).area < 1e-6
+        assert not (bx0 - 4 < fx < bx1 + 4 and by0 - 4 < fy < by1 + 4)
         for sx, sy in screw_positions(it, PARTS, _shp(side)):
-            assert math.hypot(fx - sx, fy - sy) >= FOOT_SCREW_GAP - 1e-6  # ネジの頭に掛からない
-    for (ax, ay), (bx, by) in [(a, b) for i, a in enumerate(feet) for b in feet[i + 1:]]:
-        assert math.hypot(ax - bx, ay - by) > FOOT_D + 2
-    # 足が囲む範囲に底板の重心が入る（押してもがたつかない）
-    import numpy as np
-    pts = np.array(feet)
+            assert math.hypot(fx - sx, fy - sy) > FOOT_WINDOW_D / 2 + 3.0
+        for s in it["switches"]:
+            for pad in switch_bottom_pads(s):
+                gap = poly_gap(rect_poly(fx, fy, 0.01, 0.01, 0.0), pad)
+                assert gap >= FOOT_WINDOW_D / 2 + FOOT_PAD_GAP - 0.02
+    hull = _hull_points(np.array(feet))
     c = plates[side].center()
-    from gen_case import _hull_points
-    hull = _hull_points(pts)
     n = len(hull)
     signs = [(hull[(k + 1) % n][0] - hull[k][0]) * (c.Y - hull[k][1]) - (hull[(k + 1) % n][1] - hull[k][1]) * (c.X - hull[k][0])
              for k in range(n)]

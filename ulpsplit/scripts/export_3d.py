@@ -18,12 +18,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_case import FOOT_D, FOOT_T, zlevels  # noqa: E402
+from gen_case import FOOT_D, RUBBER_T, foot_proud, zlevels  # noqa: E402
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 50.0  # 「打つとき」の左右のケース内側どうしの距離
 BLACK_SOLDER_MASK = (0.018, 0.018, 0.02)
-PAD_T = FOOT_T  # 底のゴム足。持ち歩くときはこれが画面（フィルム）に触れる
 
 
 def _joint_y(parts: dict) -> float:
@@ -34,7 +33,7 @@ def carry_matrix(side: str, parts: dict, y_offset: float = 0.0) -> list[list[flo
     """CAD の座標の 4 × 4 行列。iPad の画面の中心が X = Y = 0、iPad の底が Z = 0。"""
     iw, _ = inner_area(parts, "rotated")
     jy = _joint_y(parts)
-    zs = parts["ipad"]["t"] + parts["film"]["t"] + PAD_T  # 底のパッドが画面（フィルム）に触れる
+    zs = parts["ipad"]["t"] + parts["film"]["t"] + foot_proud(parts)  # 底のゴム足が画面（フィルム）に触れる
     if side == "left":  # (x, y, z) → (−(y − jy), x − iw/2, z + zs)。裏返さず 90° 回すだけ
         return [[0, -1, 0, jy], [1, 0, 0, y_offset - iw / 2], [0, 0, 1, zs], [0, 0, 0, 1]]
     # (x, y, z) → (y − jy, −(x − iw/2), z + zs)
@@ -109,7 +108,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     save(ipad, "ipad", (0.42, 0.43, 0.46))
     screen = Pos(0, 0, ip["t"] + 0.01) * Box(max(ip["w"], ip["h"]) - 16, min(ip["w"], ip["h"]) - 16, 0.02)
     save(screen, "screen", (0.05, 0.06, 0.08))
-    save(Pos(0, 0, -FOOT_T / 2) * Cylinder(FOOT_D / 2, FOOT_T), "plate_foot", (0.30, 0.31, 0.33))
+    save(Pos(0, 0, RUBBER_T / 2 - foot_proud(parts)) * Cylinder(FOOT_D / 2, RUBBER_T), "plate_foot", (0.30, 0.31, 0.33))
     # M2 低頭皿ねじ（頭 φ3.0、90°、全長 4 mm）。頭の面が Z = 0、上へ伸びる
     head_h = (SCREW_HEAD_D - 2.0) / 2
     screw = Pos(0, 0, head_h / 2) * Cone(SCREW_HEAD_D / 2, 1.0, head_h) + Pos(0, 0, 2.0) * Cylinder(1.0, 4.0 - 0.02)

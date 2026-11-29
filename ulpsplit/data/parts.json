@@ -38,13 +38,13 @@
  },
  "keycap": {
   "w": {
-   "value": 15.25,
-   "source": "Keeb Supply の CHERRY 純正 ULP キーキャップ 1U https://keeb.supply/products/cherry-mx-ulp",
+   "value": 14.5,
+   "source": "使う人の判断（2026-11-29）: macjis は隙間約 1 mm で押し間違いが多かった。Mac の外付けキーボード（約 3 mm）より広い 3.5 mm にする。ULP のキーキャップは内側 13.2 mm ＋ 壁で 14.5 mm がほぼ下限",
    "checked": "2026-11-29"
   },
   "d": {
-   "value": 15.25,
-   "source": "同上",
+   "value": 14.5,
+   "source": "使う人の判断（2026-11-29）: macjis は隙間約 1 mm で押し間違いが多かった。Mac の外付けキーボード（約 3 mm）より広い 3.5 mm にする。ULP のキーキャップは内側 13.2 mm ＋ 壁で 14.5 mm がほぼ下限",
    "checked": "2026-11-29"
   },
   "top_above_switch": {
@@ -53,13 +53,13 @@
    "checked": "2026-11-29"
   },
   "pitch_x": {
-   "value": 17.0,
-   "source": "作り手の判断（キーキャップ 15.25 ＋ すき間 1.75。フットプリント 14.0 が収まる）",
+   "value": 18.0,
+   "source": "使う人の判断（2026-11-29）: macjis は隙間約 1 mm で押し間違いが多かった。Mac の外付けキーボード（約 3 mm）より広い 3.5 mm にする。ULP のキーキャップは内側 13.2 mm ＋ 壁で 14.5 mm がほぼ下限",
    "checked": "2026-11-29"
   },
   "pitch_y": {
-   "value": 17.0,
-   "source": "作り手の判断（同上）",
+   "value": 18.0,
+   "source": "使う人の判断（2026-11-29）: macjis は隙間約 1 mm で押し間違いが多かった。Mac の外付けキーボード（約 3 mm）より広い 3.5 mm にする。ULP のキーキャップは内側 13.2 mm ＋ 壁で 14.5 mm がほぼ下限",
    "checked": "2026-11-29"
   }
  },

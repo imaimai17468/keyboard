@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """keys.json の各キーにマトリクスの行と列を付け、XIAO nRF52840 のピンを割り当てて matrix.json を出す。
 
-片側 18 キーを 4 行 × 5 列で読む（9 本）。XIAO nRF52840（Plus でない方）の縁の D0〜D10 で足りるので、
-裏の追加パッドは使わない。macjis で起きた D17 の取り違え（skills/diy-keyboard/references/lessons.md の 1）は
+片側 18 キーを 4 行 × 5 列で読む（9 本）。XIAO nRF52840 Plus の縁の D0〜D10 で足りるので、
+裏の追加パッドは使わない（電池の 2 つは使う）。macjis で起きた D17 の取り違え（skills/diy-keyboard/references/lessons.md の 1）は
 裏の追加パッドの話なので、ここでは起きない。
 - 主のキー: 行 = 段（0〜2）、列 = 列（0 が小指、4 が人差し指の内側。左右とも内側が 4）
 - 親指: 行 3、列 1〜3

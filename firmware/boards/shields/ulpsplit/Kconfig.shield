@@ -1,0 +1,5 @@
+config SHIELD_ULPSPLIT_LEFT
+    def_bool $(shields_list_contains,ulpsplit_left)
+
+config SHIELD_ULPSPLIT_RIGHT
+    def_bool $(shields_list_contains,ulpsplit_right)

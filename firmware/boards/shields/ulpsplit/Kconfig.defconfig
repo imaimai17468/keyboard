@@ -1,0 +1,16 @@
+if SHIELD_ULPSPLIT_LEFT
+
+config ZMK_KEYBOARD_NAME
+    default "ulpsplit"
+
+config ZMK_SPLIT_ROLE_CENTRAL
+    default y
+
+endif
+
+if SHIELD_ULPSPLIT_LEFT || SHIELD_ULPSPLIT_RIGHT
+
+config ZMK_SPLIT
+    default y
+
+endif

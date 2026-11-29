@@ -50,6 +50,8 @@ INSERT_D = 3.0
 INSERT_L = 3.0
 INSERT_Z0 = 1.0  # インサートの下の端（底板の下面から）。底板の上面から 0.2 mm 上
 INSERT_TOP_SKIN = 0.5  # 穴の上に残す上面の厚さ
+TIP_RELIEF_D = 2.2  # インサートの上の段より奥の、ネジの先の逃げ。段（幅 0.5）でインサートが止まる
+INSERT_CHAMFER = 0.3  # 穴の入口の面取り（インサートを入れやすく）
 SCREW_L = 4.0
 PLATE_HOLE_D = 2.2
 # ネジの頭を底板の中に沈める（底板より下に何も出さない）。M2 低頭皿ねじ（0 番、頭 φ3.0 × 高さ 0.6 mm、
@@ -125,7 +127,12 @@ def _shell_left(side: str, parts: dict, li: dict):
     for sx, sy in screw_positions(li, parts, shp):
         boss = Pos(sx, sy, (z["plate_t"] + z["deck_bot"]) / 2 + 0.01) * Cylinder(BOSS_D / 2, z["deck_bot"] - z["plate_t"] + 0.02)
         shell = shell + (boss & Pos(0, 0, z["plate_t"]) * extrude(outer, h))
-        shell = shell - Pos(sx, sy, (z["plate_t"] - 1 + top) / 2) * Cylinder(INSERT_HOLE_D / 2, top - z["plate_t"] + 1)
+        # インサートの穴は筒の形: 奥まで押し込むと段で止まり、高さが INSERT_Z0〜INSERT_Z0 + INSERT_L にそろう
+        stop = INSERT_Z0 + INSERT_L
+        shell = shell - Pos(sx, sy, (z["plate_t"] - 1 + stop) / 2) * Cylinder(INSERT_HOLE_D / 2, stop - z["plate_t"] + 1)
+        shell = shell - Pos(sx, sy, (stop - 0.01 + top) / 2) * Cylinder(TIP_RELIEF_D / 2, top - stop + 0.01)
+        shell = shell - Pos(sx, sy, z["plate_t"] + INSERT_CHAMFER / 2 - 0.005) * Cone(
+            INSERT_HOLE_D / 2 + INSERT_CHAMFER, INSERT_HOLE_D / 2, INSERT_CHAMFER + 0.01)
     # USB-C（奥の壁、上が開いた切り欠き）
     x = li["xiao"]
     zc = z["pcb_top"] + parts["xiao"]["h_total"] - USB_H / 2

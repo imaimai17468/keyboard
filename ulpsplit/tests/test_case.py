@@ -202,6 +202,15 @@ def test_shell_has_insert_holes(shells, side):
         assert (pcb & insert).volume < 1e-6  # 基板は柱のまわりを切り欠いてある
         ring = Pos(sx + INSERT_HOLE_D / 2 + 0.6, sy, INSERT_Z0 + INSERT_L - 0.5) * Box(0.6, 0.6, 0.4)
         assert (shells[side] & ring).volume == pytest.approx(ring.volume)  # 穴のまわりに 1.4 mm の肉
+        # 奥の段: インサートの上の端で止まる（φ3.2 → φ2.2 の段の上に肉がある）
+        from gen_case import TIP_RELIEF_D
+        step = Pos(sx + (INSERT_HOLE_D + TIP_RELIEF_D) / 4, sy, INSERT_Z0 + INSERT_L + 0.1) * Box(0.3, 0.3, 0.1)
+        assert (shells[side] & step).volume == pytest.approx(step.volume)
+        tip_room = Pos(sx, sy, 0.15 + SCREW_L - 0.1) * Cylinder(1.0, 0.2)
+        assert (shells[side] & tip_room).volume < 1e-6  # ネジの先は逃げの中
+        # 入口の面取り
+        mouth = Pos(sx + INSERT_HOLE_D / 2 + 0.1, sy, Z["plate_t"] + 0.05) * Box(0.1, 0.1, 0.05)
+        assert (shells[side] & mouth).volume < 1e-9
         skin = Pos(sx, sy, Z["deck_top"] - INSERT_TOP_SKIN / 2) * Box(1.0, 1.0, INSERT_TOP_SKIN - 0.02)
         assert (shells[side] & skin).volume == pytest.approx(skin.volume)  # 上面に穴が抜けない
         # M2 × 4 の皿ねじ: 頭の面は皿穴で 0.15 上がり、先は穴の中に収まり、インサートに 2 mm 以上かかる

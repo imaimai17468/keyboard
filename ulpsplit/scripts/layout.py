@@ -12,6 +12,8 @@
 
 usage: .venv/bin/python ulpsplit/scripts/layout.py ulpsplit/data/layout_params.json ulpsplit/data/parts.json ulpsplit/build/layout
 """
+from __future__ import annotations
+
 import json
 import math
 import sys

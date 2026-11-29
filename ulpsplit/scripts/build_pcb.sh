@@ -1,0 +1,27 @@
+#!/bin/sh
+# 左右の基板: 生成 → 自動配線 → DRC → JLCPCB 用ガーバー zip・BOM・CPL → 表の 1:1 図
+set -eu
+cd "$(dirname "$0")/../.."
+K=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
+OUT=ulpsplit/build/pcb
+mkdir -p "$OUT"
+for SIDE in left right; do
+  PCB=ulpsplit/pcb/$SIDE.kicad_pcb
+  echo "== $SIDE"
+  scripts/kicad_python.sh ulpsplit/scripts/gen_pcb.py $SIDE ulpsplit/data/parts.json ulpsplit/data/layout_params.json "$PCB" \
+    2>&1 | grep -v stdpbase
+  scripts/kicad_python.sh scripts/route.py "$PCB" > "$OUT/route-$SIDE.log" 2>&1 || { tail -20 "$OUT/route-$SIDE.log"; exit 1; }
+  grep -E '^routed' "$OUT/route-$SIDE.log" || true
+  $K pcb drc --format json --severity-error -o "$OUT/drc-$SIDE.json" "$PCB" >/dev/null
+  python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); v=len(d.get('violations',[])); u=len(d.get('unconnected_items',[])); print(f'drc: {v} errors, {u} unconnected'); sys.exit(1 if v or u else 0)" "$OUT/drc-$SIDE.json"
+  G="$OUT/gerber-$SIDE"
+  rm -rf "$G" && mkdir -p "$G"
+  $K pcb export gerbers --layers F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
+    --subtract-soldermask --no-x2 -o "$G" "$PCB" >/dev/null
+  $K pcb export drill --format excellon --excellon-separate-th --generate-map --map-format gerberx2 -o "$G/" "$PCB" >/dev/null
+  (cd "$G" && rm -f "../ulpsplit-$SIDE-gerber.zip" && zip -q -r "../ulpsplit-$SIDE-gerber.zip" .)
+  $K pcb export pos --format csv --units mm --side front -o "$OUT/pos-$SIDE.csv" "$PCB" >/dev/null
+  python3 -I ulpsplit/scripts/jlc_assembly.py "$OUT/pos-$SIDE.csv" "$OUT/bom-$SIDE.csv" "$OUT/cpl-$SIDE.csv"
+  $K pcb export svg --layers F.Cu,F.SilkS,F.Fab,Edge.Cuts --page-size-mode 2 --exclude-drawing-sheet -o "$OUT/front-$SIDE.svg" "$PCB" >/dev/null 2>&1 || true
+done
+echo "gerber: $OUT/ulpsplit-left-gerber.zip, $OUT/ulpsplit-right-gerber.zip"

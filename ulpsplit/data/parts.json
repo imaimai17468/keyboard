@@ -93,17 +93,17 @@
  "battery": {
   "w": {
    "value": 20.0,
-   "source": "未確認",
+   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。保護基板を含むかは未確認。届いたら測る）",
    "checked": "2026-11-29"
   },
   "l": {
-   "value": 30.0,
-   "source": "未確認",
+   "value": 36.0,
+   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。保護基板を含むかは未確認。届いたら測る）",
    "checked": "2026-11-29"
   },
   "t": {
    "value": 3.0,
-   "source": "未確認",
+   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。保護基板を含むかは未確認。届いたら測る）",
    "checked": "2026-11-29"
   }
  },

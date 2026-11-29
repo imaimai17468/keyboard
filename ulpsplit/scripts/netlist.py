@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""基板に載せる物の位置と、配線のつながり（ネット）を決める。KiCad に依存しないのでテストできる。
+
+座標はケースの内側の領域（ulpsplit/scripts/outline.py の inner_area、向きは rotated）で、
+原点は打つときの奥・左の内側の角、x は右、y は手前、単位 mm。奥の辺が左右の合わせ目。
+- キーはキーキャップの囲みの左奥を、壁から case.joint_clear 離して置く
+- XIAO nRF52840 Plus はキーの右の帯の奥に表向きで置き、USB-C を右の壁に向ける（口の先を壁の内側の面に合わせる。
+  壁の厚さ分はケースの側で内側から削る）。右手側は全体を左右に鏡写しにし、XIAO は 180° 回して USB-C を左の壁へ
+- 電池は XIAO の手前、ケースの底に直接置く。基板はその分を切り欠く。電池の線は切り欠きの左のパッド BT1 に付ける
+- ダイオードはスイッチの手前、キーキャップどうしの隙間に表向きで置く（押したキーキャップのふちに当たらない）
+- col2row: スイッチのパッド 1 = 列、パッド 2 = ダイオードの陽極（2）、ダイオードの陰極（1）= 行
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from layout import _overlap, _poly_gap, _rot, keycap_corners  # noqa: E402
+from matrix import COL_PINS, ROW_PINS  # noqa: E402
+from outline import inner_area  # noqa: E402
+
+SW_FP_W, SW_FP_D = 14.0, 11.9  # Cherry_ULP_TH の銅箔の外形（x, y）
+DIODE_OFFSET_MM = 9.0  # スイッチの中心から手前へ（キーの向きに沿って）。段の間の隙間の中央
+XIAO_W, XIAO_L = 17.8, 21.0  # XIAO の基板（y, x。フットプリントは長い辺が x）
+XIAO_USB_MM = 12.6  # XIAO の中心から USB-C の口の先まで（macjis の scripts/gen_pcb.py と同じフットプリント）
+# XIAO の端子 → フットプリントのパッド番号（macjis の scripts/matrix.py の表。D0〜D10 は Plus と共通）
+XIAO_PAD = {"D0": "1", "D1": "2", "D2": "3", "D3": "4", "D4": "5", "D5": "6", "D6": "7",
+            "D7": "8", "D8": "9", "D9": "10", "D10": "11"}
+XIAO_POWER = {"28": "BAT+", "29": "GND", "13": "GND"}  # 裏の電池パッド（穴あき）と GND
+PART_GAP_MM = 1.0
+NOTCH_CLEAR_MM = 0.5  # 電池と基板の切り欠きのすき間
+BAT_PAD_FROM_NOTCH_MM = 2.5
+BACK_CORNER_R_MM = 1.0
+COPPER_EDGE_MM = 0.5  # 銅箔と基板の端の距離（.kicad_pro の min_copper_edge_clearance と同じ）
+XIAO_COPPER_HALF_Y = 8.255 + 2.032 / 2  # XIAO の中心から端子のパッドの外側まで（y）
+# XIAO の手前の端子と電池の切り欠きの間に空ける、配線の通り道。XIAO は右が USB-C の壁、上が基板の端、
+# 左がアンテナの下の配線禁止なので、キーへの配線はここを通って左へ出る
+ROUTE_CHANNEL_MM = 5.0
+
+
+def rect_poly(cx: float, cy: float, w: float, h: float, rot_deg: float) -> list[tuple[float, float]]:
+    return keycap_corners({"x_mm": cx, "y_mm": cy, "rot_deg": rot_deg}, {"keycap": {"w": w, "d": h}})
+
+
+def poly_gap(a: list, b: list) -> float:
+    return 0.0 if _overlap(a, b) else _poly_gap(a, b)
+
+
+def _left_keys_in_case(keys: list[dict], parts: dict) -> list[dict]:
+    """キーキャップは壁から case.joint_clear、スイッチの銅箔は基板の端から COPPER_EDGE_MM 離す。"""
+    c = parts["case"]["joint_clear"]
+    caps = [p for k in keys for p in keycap_corners(k, parts)]
+    pads = [p for k in keys for p in rect_poly(k["x_mm"], k["y_mm"], SW_FP_W, SW_FP_D, k["rot_deg"])]
+    dx = max(c - min(p[0] for p in caps), c + COPPER_EDGE_MM - min(p[0] for p in pads))
+    dy = max(c - min(p[1] for p in caps), c + COPPER_EDGE_MM - min(p[1] for p in pads))
+    return [{**k, "x_mm": k["x_mm"] + dx, "y_mm": k["y_mm"] + dy} for k in keys]
+
+
+def _left_items(keys: list[dict], parts: dict) -> dict:
+    iw, id_ = inner_area(parts, "rotated")
+    c = parts["case"]["joint_clear"]
+    ks = _left_keys_in_case(keys, parts)
+    switches, diodes = [], []
+    for i, k in enumerate(ks, start=1):
+        switches.append({"ref": f"SW{i}", "x_mm": k["x_mm"], "y_mm": k["y_mm"], "rot_deg": k["rot_deg"]})
+        ox, oy = _rot(0.0, DIODE_OFFSET_MM, k["rot_deg"])
+        diodes.append({"ref": f"D{i}", "x_mm": k["x_mm"] + ox, "y_mm": k["y_mm"] + oy, "rot_deg": k["rot_deg"]})
+    xiao_y = c + COPPER_EDGE_MM + XIAO_COPPER_HALF_Y
+    xiao = {"x_mm": iw - XIAO_USB_MM, "y_mm": xiao_y, "rot_deg": 0.0, "front": True}
+    bx1 = iw - c
+    by0 = xiao_y + XIAO_COPPER_HALF_Y + COPPER_EDGE_MM + ROUTE_CHANNEL_MM + NOTCH_CLEAR_MM
+    battery = (bx1 - parts["battery"]["w"], by0, bx1, by0 + parts["battery"]["l"])
+    px = battery[0] - NOTCH_CLEAR_MM - BAT_PAD_FROM_NOTCH_MM
+    bat_pads = [{"ref": "BT1", "pad": "1", "net": "BAT+", "x_mm": px, "y_mm": by0 + 4.0},
+                {"ref": "BT1", "pad": "2", "net": "GND", "x_mm": px, "y_mm": by0 + 7.0}]
+    r_front = max(parts["ipad"]["corner_r"] - parts["case"]["wall_t"] - c, BACK_CORNER_R_MM)
+    outline = {"x0": c, "y0": c, "x1": iw - c, "y1": id_ - c, "r_front": r_front, "r_back": BACK_CORNER_R_MM,
+               "notch": (battery[0] - NOTCH_CLEAR_MM, battery[1] - NOTCH_CLEAR_MM, iw - c, battery[3] + NOTCH_CLEAR_MM)}
+    return {"switches": switches, "diodes": diodes, "xiao": xiao, "battery": battery,
+            "bat_pads": bat_pads, "outline": outline}
+
+
+def _mirror(items: dict, iw: float) -> dict:
+    m = lambda d: {**d, "x_mm": iw - d["x_mm"], "rot_deg": -d["rot_deg"]}  # noqa: E731
+    bx0, by0, bx1, by1 = items["battery"]
+    o = items["outline"]
+    nx0, ny0, nx1, ny1 = o["notch"]
+    return {"switches": [m(s) for s in items["switches"]], "diodes": [m(d) for d in items["diodes"]],
+            "xiao": {**items["xiao"], "x_mm": iw - items["xiao"]["x_mm"], "rot_deg": 180.0},
+            "battery": (iw - bx1, by0, iw - bx0, by1),
+            "bat_pads": [{**p, "x_mm": iw - p["x_mm"]} for p in items["bat_pads"]],
+            "outline": {**o, "x0": iw - o["x1"], "x1": iw - o["x0"], "notch": (iw - nx1, ny0, iw - nx0, ny1)}}
+
+
+def board_items(side: str, left_keys: list[dict], parts: dict) -> dict:
+    """左手側のキー（matrix.py の assign 済み）から、side の基板に載せる物の位置を返す。"""
+    items = _left_items(left_keys, parts)
+    return items if side == "left" else _mirror(items, inner_area(parts, "rotated")[0])
+
+
+def xiao_placement(side: str, left_keys: list[dict], parts: dict) -> dict:
+    return board_items(side, left_keys, parts)["xiao"]
+
+
+def nets(keys: list[dict]) -> dict[str, list[tuple[str, str]]]:
+    out: dict[str, list[tuple[str, str]]] = {}
+    add = lambda net, ref, pad: out.setdefault(net, []).append((ref, pad))  # noqa: E731
+    for i, k in enumerate(keys, start=1):
+        add(f"COL{k['matrix_col']}", f"SW{i}", "1")
+        add(f"K{i}_D", f"SW{i}", "2")
+        add(f"K{i}_D", f"D{i}", "2")
+        add(f"ROW{k['matrix_row']}", f"D{i}", "1")
+    for i, p in enumerate(ROW_PINS):
+        add(f"ROW{i}", "U1", XIAO_PAD[p])
+    for i, p in enumerate(COL_PINS):
+        add(f"COL{i}", "U1", XIAO_PAD[p])
+    for pad, net in XIAO_POWER.items():
+        add(net, "U1", pad)
+    add("BAT+", "BT1", "1")
+    add("GND", "BT1", "2")
+    return out

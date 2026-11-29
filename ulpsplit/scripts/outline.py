@@ -12,6 +12,8 @@
 
 usage: .venv/bin/python ulpsplit/scripts/outline.py ulpsplit/build/layout/keys.json ulpsplit/data/parts.json
 """
+from __future__ import annotations
+
 import json
 import sys
 from pathlib import Path

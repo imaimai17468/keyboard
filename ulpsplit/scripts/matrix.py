@@ -10,6 +10,8 @@
 
 usage: .venv/bin/python ulpsplit/scripts/matrix.py ulpsplit/build/layout/keys.json ulpsplit/build/layout/matrix.json
 """
+from __future__ import annotations
+
 import json
 import sys
 from pathlib import Path

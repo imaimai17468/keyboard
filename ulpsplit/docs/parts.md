@@ -13,7 +13,7 @@
    - リフローの温度。CHERRY がプロファイルを公開していない
 2. **電池は秋月電子で買えない。** 秋月電子は LiPo を扱っていない。スイッチサイエンスも普通の LiPo は販売終了で、在庫があるのは 24 mAh の超薄型モジュールだけ（BLE の分割には足りない見込み）。AGENTS.md の「手で付ける部品は秋月電子」の例外として、**Amazon の安めの薄型 LiPo を使う（了承済み）**。
 3. **磁石も秋月電子に無い。** 磁石は半田付けしないので AGENTS.md の対象外とみなし、モノタロウなどで探す（作り手の判断）。
-4. **手元の iPad mini の型（第 5 世代か第 6 世代。第 5 世代は 203.2 × 134.8 × 6.1 mm で磁石の位置も違う）。** 今の Apple の iPad mini は A20 Pro（195.3 × 132.6 × 5.4 mm）。A17 Pro と第 6 世代は 195.4 × 134.8 × 6.3 mm。`parts.json` は A17 Pro の寸法図の値にしてある。
+4. **（2026-11-29 に解決）iPad mini は第 6 世代を中古で買う。** 寸法は A17 Pro と同じ 195.4 × 134.8 × 6.3 mm（https://support.apple.com/en-gb/111886 ）。磁石とセンサーの位置は A17 Pro の寸法図から読んだ値なので、ケースを作る前に第 6 世代の寸法図（https://developer.apple.com/download/files/accessories/dimensional-drawings/ipad-mini-6th-generation.pdf ）で確かめる。 今の Apple の iPad mini は A20 Pro（195.3 × 132.6 × 5.4 mm）。A17 Pro と第 6 世代は 195.4 × 134.8 × 6.3 mm。`parts.json` は A17 Pro の寸法図の値にしてある。
 
 ## 部品
 
@@ -39,7 +39,7 @@
 
 Mask（4×6 の分割、厚さ約 6.7 mm、ステンシルとオーブン）、ULP-Dactyl（ヒートガン）、btrfld_ulp（ホットプレート）、mnhTTn（36 キーの分割、基板 0.6 mm は反りに注意）。JLCPCB などの PCBA で ULP を載せた例は見つからなかった。
 
-## iPad mini（A17 Pro）の磁石とセンサー
+## iPad mini（A17 Pro）の磁石とセンサー（第 6 世代の図で要確認）
 
 Apple の寸法図 ipad-mini-a17-pro.pdf の 3 枚目から読んだ値。原点は画面側から見て左下、単位 mm。小さな文字を拡大して読んだので、使う前に原本で確かめる。
 - ホールセンサー: HES1 (12.54, 45.62)、HES2 (116.59, 40.35)

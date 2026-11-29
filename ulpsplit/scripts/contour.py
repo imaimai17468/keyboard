@@ -28,7 +28,7 @@ from netlist import (COPPER_EDGE_MM, ROUTE_CHANNEL_MM, SW_FP_D, SW_FP_W, XIAO_CO
                      XIAO_USB_MM, rect_poly)
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
-CLOSE_R = 6.0
+CLOSE_R = 20.0  # 大きくして、キーの段差の凸凹と XIAO の横の切れ込みを埋める（2026-11-29）
 CHORD_MM = 0.1
 NOTCH_CLEAR_MM = 0.5
 DIODE_PAD = (4.6, 1.4)

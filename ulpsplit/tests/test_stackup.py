@@ -23,10 +23,11 @@ def test_battery_becomes_inner_when_thickest():
     assert s["inner"] == pytest.approx(4.8)
 
 
-def test_rim_clears_keycap_with_film():
+def test_total_is_floor_plus_key_stack():
+    """持ち歩くときはキーを外に向ける（画面には底を当てる）ので、ふちでキーキャップを囲まない。"""
     s = stackup(P)
-    assert s["rim_top"] == pytest.approx(s["key_stack"] + 0.5 + 0.3)
-    assert s["total"] == pytest.approx(P["case"]["floor_t"] + max(s["inner"], s["rim_top"]))
+    assert "rim_top" not in s
+    assert s["total"] == pytest.approx(P["case"]["floor_t"] + s["inner"])
 
 
 def test_underside_solder_raises_board_parts_but_not_battery():
@@ -36,6 +37,6 @@ def test_underside_solder_raises_board_parts_but_not_battery():
     assert s["battery_stack"] == pytest.approx(3.0)
 
 
-def test_rim_clears_homing_bump():
+def test_homing_bump_counts_in_total():
     s = stackup({**P, "keycap": {"top_above_switch": 1.2, "homing_bump_h": 0.5}})
-    assert s["rim_top"] == pytest.approx(4.0 + 0.5 + 0.5 + 0.3)
+    assert s["total"] == pytest.approx(P["case"]["floor_t"] + 4.0 + 0.5)

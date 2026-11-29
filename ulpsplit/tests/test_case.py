@@ -32,6 +32,8 @@ def test_outer_size_within_ipad_half(cases):
         limit_y = max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + (TONGUE[2] if side == "left" else 0.0)
         assert bb.size.Y <= limit_y + 0.01
         assert bb.size.Z == pytest.approx(case_height(PARTS), abs=0.01)
+        pcb_top = LEDGE_TOP + 0.1 + PARTS["pcb"]["t"]
+        assert case_height(PARTS) == pytest.approx(pcb_top + 2.0)  # 壁は基板の上 2 mm まで（キーキャップは壁より上に出る）
 
 
 def test_case_is_lighter_than_rectangle(cases):

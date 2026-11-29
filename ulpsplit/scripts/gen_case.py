@@ -9,7 +9,8 @@ z = 0 がケースの底面。外形は iPad mini の半分（向きは rotated�
 - 底は肉抜きの窓を開け、柱を通るリブと横のリブを残す（floor_windows）
 - 基板は内周の段（幅 LEDGE_W）と、キーの間の柱（φ2）に載せ、薄い両面テープ（TAPE_T）で留める。ネジは使わない
 - 電池の所は段を切り、電池は底に直接置く
-- USB-C の穴（USB_HOLE）は XIAO の口の前の壁を貫く。口の先は壁の内側の面にあり、壁の厚さは 1.2 mm
+- 壁は低く（基板の上 WALL_ABOVE_PCB まで）、キーキャップを囲まない。持ち歩くときはキーを外に向け、底を画面に当てる
+- USB-C の穴（USB_HOLE）は XIAO の口の前の壁を、上が開いた切り欠きにする。口の先は壁の内側の面
 - 合わせ目: 左の奥の面に凸（TONGUE）、右の奥の面に凹（凸 ＋ すき間 JOINT_CLEAR）。持ち歩くときは右を 180° 回して
   奥の辺どうしを合わせる。凸凹の間に、左右を引き付ける磁石の穴（MAGNET_X）。左右で極を逆にして入れる
 
@@ -36,13 +37,17 @@ POST_D = 2.0
 POST_CLEAR = 0.8  # 柱とスイッチの銅箔の距離
 USB_HOLE = (13.6, 7.6)  # 幅（y）× 高さ（z）。AGENTS.md の 13 × 7 mm 以上に、XIAO の半田付けの位置のずれ（±0.3）を足す
 USB_H = 3.2  # USB-C の口の高さ（XIAO の h_total の上端から下へ半分が口の中心）
-TONGUE = (20.0, 50.0, JOINT_DEPTH_MM, 3.0)  # 凸の x の範囲（左端から。右端からも同じ）、出っ張り、高さ
+TONGUE = (20.0, 50.0, JOINT_DEPTH_MM, 2.0)  # 凸の x の範囲（左端から。右端からも同じ）、出っ張り、高さ
 MAGNET_POCKET_CLEAR = 0.3
 BACK_R = 1.0
 
 
+WALL_ABOVE_PCB = 2.0  # 壁の上端は基板の上 2 mm まで。キーキャップとスイッチの上半分は壁より上に出る
+
+
 def case_height(parts: dict) -> float:
-    return stackup(parts)["total"]
+    """ケースの壁の上端の高さ（底面から）。本体の厚さ（キーキャップの天面まで）は stackup の total。"""
+    return LEDGE_TOP + TAPE_T + parts["pcb"]["t"] + WALL_ABOVE_PCB
 
 
 def _magnet_x(iw: float) -> tuple[float, float]:
@@ -145,7 +150,8 @@ def make_case(side: str, parts: dict, items: dict):
     x = items["xiao"]
     zc = FLOOR_T + parts["pcb"]["underside_clear"] + parts["pcb"]["t"] + parts["xiao"]["h_total"] - USB_H / 2
     xw = iw + wall / 2 if side == "left" else -wall / 2
-    case = case - Pos(xw, x["y_mm"], zc) * Box(wall + 2.0, USB_HOLE[0], USB_HOLE[1])
+    # 壁が口より低いので、上が開いた切り欠きにする（穴の上端より上は全部切る）
+    case = case - Pos(xw, x["y_mm"], (zc - USB_HOLE[1] / 2 + h + 1) / 2) * Box(wall + 2.0, USB_HOLE[0], h + 1 - (zc - USB_HOLE[1] / 2))
 
     # 合わせ目の凸凹（左が凸、右が凹）と磁石の穴
     t0, t1, depth, th = TONGUE

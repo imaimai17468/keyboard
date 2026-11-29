@@ -81,3 +81,25 @@ def test_fits_inside_ipad_half(shapes):
     bb = shapes["left"]["outer"].bounding_box()
     assert bb.size.X <= min(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) + 1e-6
     assert bb.size.Y <= max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + 1e-6
+
+
+def _hull_area(pts):
+    pts = sorted(set(pts))
+    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])  # noqa: E731
+    lo, hi = [], []
+    for p in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p) <= 0:
+            hi.pop()
+        hi.append(p)
+    h = lo[:-1] + hi[:-1]
+    return abs(sum(h[i][0] * h[i - 1][1] - h[i - 1][0] * h[i][1] for i in range(len(h)))) / 2
+
+
+def test_outline_is_smooth_without_deep_notch(shapes):
+    """XIAO の横（親指と電池の間）に深い切れ込みを残さない: 外形の面積が凸包の 90 % 以上。"""
+    outer = shapes["left"]["outer"]
+    assert outer.area >= 0.90 * _hull_area(polygon_points(outer, 1.0))

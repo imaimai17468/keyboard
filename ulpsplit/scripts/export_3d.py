@@ -4,8 +4,8 @@
 座標は配列・基板の座標（mm、Z が上、ulpsplit/scripts/netlist.py と同じ x・y）。STL のまま書き出し、表示する側で
 y を反転して実物の向きにする（gen_case.physical と同じ）。glTF は OCC の書き出しで底面が表示されなかったので使わない。
 - 打つとき: 左右を離して、キーを上に向けて並べる
-- 持ち歩くとき: 左右を裏返し（キーを画面側に）、90° 回して奥の辺（合わせ目）を iPad の中心線に合わせる。
-  ふちの上端が iPad の画面（フィルムの上）に触れる。どちらも回転と平行移動だけで、鏡写しにはしない
+- 持ち歩くとき: 左右を 90° 回して奥の辺（合わせ目）を iPad の中心線に合わせ、底（パッド）を画面に当てる。
+  キーは外を向く。どちらも回転と平行移動だけで、鏡写しにはしない
 
 usage: .venv/bin/python ulpsplit/scripts/export_3d.py ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/build/viewer
 """
@@ -17,10 +17,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_case import FLOOR_T, LEDGE_TOP, TAPE_T, case_height  # noqa: E402
+from gen_case import FLOOR_T, LEDGE_TOP, TAPE_T  # noqa: E402
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 60.0
+PAD_T = 0.5  # 持ち歩くとき画面に当てる、底の柔らかいパッドの厚さ
 
 
 def _joint_y(parts: dict) -> float:
@@ -31,11 +32,11 @@ def carry_matrix(side: str, parts: dict) -> list[list[float]]:
     """CAD の座標の 4 × 4 行列。iPad の画面の中心が X = Y = 0、iPad の底が Z = 0。"""
     iw, _ = inner_area(parts, "rotated")
     jy = _joint_y(parts)
-    zs = case_height(parts) + parts["ipad"]["t"] + parts["film"]["t"]
-    if side == "left":  # (x, y, z) → (y − jy, x − iw/2, −z + zs)
-        return [[0, 1, 0, -jy], [1, 0, 0, -iw / 2], [0, 0, -1, zs], [0, 0, 0, 1]]
-    # (x, y, z) → (−(y − jy), −(x − iw/2), −z + zs)
-    return [[0, -1, 0, jy], [-1, 0, 0, iw / 2], [0, 0, -1, zs], [0, 0, 0, 1]]
+    zs = parts["ipad"]["t"] + parts["film"]["t"] + PAD_T  # 底のパッドが画面（フィルム）に触れる
+    if side == "left":  # (x, y, z) → (−(y − jy), x − iw/2, z + zs)。裏返さず 90° 回すだけ
+        return [[0, -1, 0, jy], [1, 0, 0, -iw / 2], [0, 0, 1, zs], [0, 0, 0, 1]]
+    # (x, y, z) → (y − jy, −(x − iw/2), z + zs)
+    return [[0, 1, 0, -jy], [-1, 0, 0, iw / 2], [0, 0, 1, zs], [0, 0, 0, 1]]
 
 
 def typing_matrix(side: str, parts: dict) -> list[list[float]]:

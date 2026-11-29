@@ -122,6 +122,29 @@ def dtsi(matrix: dict) -> str:
             = {keys}
             ;
     }};
+
+    /* 電源スイッチは無い。NAV 層の左下の長押し（&soft_off_hold）で切り、行 0・列 0 のキー（左は Q、右は P）を
+       押したときだけ復帰する。マトリクス全体を復帰元にすると、持ち歩きで押されたキーでも起きるので、
+       行 0 のピンだけを見張り、列 0 のピンだけを出力にする（col2row。ZMK の「wakeup-only key switch」、
+       macjis の scripts/gen_zmk.py と同じ形） */
+    soft_off_gpio_keys {{
+        compatible = "gpio-keys";
+        soft_off_wake_key: soft_off_wake_key {{
+            gpios = <&xiao_d {ROW_PINS[0][1:]} (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;  /* ROW0 = {ROW_PINS[0]} */
+        }};
+    }};
+
+    wakeup_key: wakeup_key {{
+        compatible = "zmk,gpio-key-wakeup-trigger";
+        trigger = <&soft_off_wake_key>;
+        wakeup-source;
+        extra-gpios = <&xiao_d {COL_PINS[0][1:]} GPIO_ACTIVE_HIGH>;  /* COL0 = {COL_PINS[0]} */
+    }};
+
+    soft_off_wakers {{
+        compatible = "zmk,soft-off-wakeup-sources";
+        wakeup-sources = <&wakeup_key>;
+    }};
 }};
 """
 
@@ -206,7 +229,7 @@ CONF = """# 15 分操作がなければディープスリープ（キー入力�
 CONFIG_ZMK_SLEEP=y
 CONFIG_ZMK_IDLE_SLEEP_TIMEOUT=900000
 
-# 電源スイッチの代わりにキーで電源を切る（NAV 層の左下を 1 秒押し続ける）
+# 電源スイッチの代わりにキーで電源を切る（NAV 層の左下を 1 秒押し続ける）。行 0・列 0 のキー（Q / P）で復帰
 CONFIG_ZMK_PM_SOFT_OFF=y
 """
 

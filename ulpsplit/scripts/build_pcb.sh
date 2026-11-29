@@ -8,8 +8,10 @@ mkdir -p "$OUT"
 for SIDE in left right; do
   PCB=ulpsplit/pcb/$SIDE.kicad_pcb
   echo "== $SIDE"
+  # パイプにすると set -e が生成の失敗を見逃すので、ログに書いて終了コードを見る
   scripts/kicad_python.sh ulpsplit/scripts/gen_pcb.py $SIDE ulpsplit/data/parts.json ulpsplit/data/layout_params.json "$PCB" \
-    2>&1 | grep -v stdpbase
+    > "$OUT/gen-$SIDE.log" 2>&1 || { cat "$OUT/gen-$SIDE.log"; echo "gen_pcb failed ($SIDE)"; exit 1; }
+  grep -v -e stdpbase -e "^未確認" "$OUT/gen-$SIDE.log" || true
   scripts/kicad_python.sh scripts/route.py "$PCB" 300 > "$OUT/route-$SIDE.log" 2>&1 || { tail -20 "$OUT/route-$SIDE.log"; exit 1; }
   grep -E '^routed' "$OUT/route-$SIDE.log" || true
   $K pcb drc --format json --severity-error -o "$OUT/drc-$SIDE.json" "$PCB" >/dev/null

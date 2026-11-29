@@ -9,6 +9,7 @@ ulp_cap.stp（Keeb Supply 配布、ulpsplit/build/ref/cherry/）をそのまま�
   逃げ（内側 14.0 mm）は埋めて、内側を 13.2 mm にそろえる（スイッチの幅は最大 13.08 mm）
 - 天板の上に 0.4 mm 足して TOP_T_MM にする（純正は 0.4 mm）
 - 外の縦の角と天面のふちを丸める
+カムの側（+x）のスカートの下端に、向きの印の小さな切り欠きを付ける。
 homing が True なら、天面に F・J の突起（4.0 × 1.0 × 高さ 0.5 mm、macjis と同じ）を足す。
 
 座標: 天面が +Z、スイッチ側（開いた側）が −Z。原点は内側の中心、Z = 0 が純正の天板の下面。
@@ -35,12 +36,17 @@ CORNER_R_MM = 0.6
 TOP_EDGE_R_MM = 0.3
 HOMING = (4.0, 1.0, 0.5)
 FUSE_TOL_MM = 1e-3
+# 向きの印: カムの側（+x）の壁の下端の中央に付ける切り欠き（幅 y, 奥行き x, 高さ z）。
+# 180° 逆にもはまるので、付けるときにこの印でカムの側を見分ける（向きを間違えるとスイッチを傷める）
+NOTCH = (1.2, 0.4, 0.4)
 
 
 @lru_cache(maxsize=1)
 def _cherry():
     """純正のキャップを、天面 +Z・内側の中心が原点になるように置いた物と、その天面・下端の Z を返す。"""
-    cap = Rot(90, 0, 0) * import_step(str(CHERRY_STEP))  # STEP は Y が天面の向き
+    # STEP は Y が天面の向きで、内側の 13.85 mm（スイッチの 13.6 mm の方向）が X に来る。
+    # 天面を +Z にしてから Z まわりに 90° 回し、13.2 mm（4 つの角でつかむ方向）を X（基板の 13.08 mm の方向）に合わせる
+    cap = Rot(0, 0, 90) * (Rot(90, 0, 0) * import_step(str(CHERRY_STEP)))
     bb = cap.bounding_box()
     sec = section(cap, Plane.XY.offset(bb.min.Z + 0.7))
     face = max(sec.faces(), key=lambda f: f.area)
@@ -61,6 +67,8 @@ def make_keycap(outer_w: float, outer_d: float, homing: bool):
     cavity = Pos(0, 0, bottom / 2 - 0.05) * Box(INNER_W_MM, INNER_D_MM, -bottom + 0.1)
     # 純正の内側の面と、足した肉の面がぴったり重なるので、許容誤差つきで結合する（無いと結合に失敗する）
     part = (cap & outer).solids()[0].fuse(outer - cavity, tol=FUSE_TOL_MM)
+    nw, nd, nh = NOTCH
+    part = part - Pos(outer_w / 2 - nd / 2 + 0.01, 0, bottom + nh / 2 - 0.01) * Box(nd + 0.02, nw, nh + 0.02)
     if homing:
         hw, hd, hh = HOMING
         part = part.fuse(Pos(0, 0, new_top + hh / 2) * Box(hw, hd, hh), tol=FUSE_TOL_MM)

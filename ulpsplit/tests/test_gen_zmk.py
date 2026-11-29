@@ -30,7 +30,8 @@ def test_overlay_uses_only_assigned_pins():
 def test_shared_rows_use_assigned_pins():
     from gen_zmk import dtsi
     d = dtsi(MATRIX)
-    assert set(re.findall(r"&xiao_d (\d+)", d)) == {"0", "1", "2", "3"}
+    rows = d[d.index("row-gpios"):d.index(";", d.index("row-gpios"))]
+    assert set(re.findall(r"&xiao_d (\d+)", rows)) == {"0", "1", "2", "3"}
     assert 'diode-direction = "col2row"' in d and "rows = <4>" in d and "columns = <10>" in d
 
 
@@ -46,3 +47,12 @@ def test_keymap_layers_have_36_bindings():
     km = keymap()
     for layer in re.findall(r"bindings = <(.*?)>;", km, re.S):
         assert len(re.findall(r"&\w+", layer)) == 36
+
+
+def test_soft_off_wakes_only_on_row0_col0_key():
+    from gen_zmk import dtsi
+    d = dtsi(MATRIX)
+    assert 'compatible = "zmk,soft-off-wakeup-sources"' in d
+    assert 'compatible = "zmk,gpio-key-wakeup-trigger"' in d
+    assert "gpios = <&xiao_d 0 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>" in d  # 行 0 = D0
+    assert "extra-gpios = <&xiao_d 4 GPIO_ACTIVE_HIGH>" in d  # 列 0 = D4

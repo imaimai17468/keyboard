@@ -74,7 +74,7 @@ def _left_items(keys: list[dict], parts: dict) -> dict:
     battery = (bx1 - parts["battery"]["w"], by0, bx1, by0 + parts["battery"]["l"])
     px = battery[0] - NOTCH_CLEAR_MM - BAT_PAD_FROM_NOTCH_MM
     bat_pads = [{"ref": "BT1", "pad": "1", "net": "BAT+", "x_mm": px, "y_mm": by0 + 4.0},
-                {"ref": "BT1", "pad": "2", "net": "GND", "x_mm": px, "y_mm": by0 + 7.0}]
+                {"ref": "BT1", "pad": "2", "net": "GND", "x_mm": px, "y_mm": by0 + 4.0 + 2.54}]
     r_front = max(parts["ipad"]["corner_r"] - parts["case"]["wall_t"] - c, BACK_CORNER_R_MM)
     outline = {"x0": c, "y0": c, "x1": iw - c, "y1": id_ - c, "r_front": r_front, "r_back": BACK_CORNER_R_MM,
                "notch": (battery[0] - NOTCH_CLEAR_MM, battery[1] - NOTCH_CLEAR_MM, iw - c, battery[3] + NOTCH_CLEAR_MM)}

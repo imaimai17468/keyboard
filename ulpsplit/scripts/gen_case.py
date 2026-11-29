@@ -27,7 +27,7 @@ import json
 import sys
 from pathlib import Path
 
-from build123d import Box, Circle, Cylinder, Kind, Plane, Pos, RectangleRounded, Rot, Vector, export_step, export_stl, extrude, \
+from build123d import Box, Circle, Cone, Cylinder, Kind, Plane, Pos, RectangleRounded, Rot, Vector, export_step, export_stl, extrude, \
     mirror, offset
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,8 +44,20 @@ USB_RELIEF_MM = 1.6  # 壁の内面から奥へ削り込み、プラグの樹脂
 TONGUE = (8.0, 33.0, JOINT_DEPTH_MM, 2.0)  # 1 つ目の凸の x の範囲（空洞の左端から）、出っ張り、高さ
 TONGUE_2 = (40.0, 65.0)  # 2 つ目の凸
 MAGNET_POCKET_CLEAR = 0.3
-PILOT_D = 1.6  # M2 タッピングネジの下穴
+# M2 のインサート（真鍮、外径 3 × 長さ 3 mm、macjis の残り）。カバーの柱の φ3.2 の穴に 5 分硬化エポキシで接着する。
+# 樹脂（SLA）は熱で溶けないので熱圧入はしない。穴は contour.INSERT_HOLE_D（φ3.2）。ネジは M2 × 4 の低頭皿小ねじ（MISUMI 0 番 1 種、頭 φ3.0 × 0.6）
+INSERT_D = 3.0
+INSERT_L = 3.0
+INSERT_Z0 = 1.0  # インサートの下の端（底板の下面から）。底板の上面から 0.2 mm 上
+INSERT_TOP_SKIN = 0.5  # 穴の上に残す上面の厚さ
+SCREW_L = 4.0
 PLATE_HOLE_D = 2.2
+# ネジの頭を底板の中に沈める（底板より下に何も出さない）。M2 低頭皿ねじ（0 番、頭 φ3.0 × 高さ 0.6 mm、
+# MISUMI）。JLCPCB の 90° 皿穴は、残りの厚さを 0.2 mm より多く残す決まり
+SCREW_HEAD_D = 3.0
+SCREW_HEAD_H = 0.6
+CSK_D = 3.3  # 皿穴の入口の径。頭 ＋ 片側 0.15
+CSK_DEPTH = (CSK_D - PLATE_HOLE_D) / 2  # 90° なので 0.55 mm。残り 0.25 mm
 
 # Apple iPad mini 6 寸法図 PDF p.5。縦向きの左下からの X・Y と、鉄片用ポケットの長さ。
 # https://developer.apple.com/download/files/accessories/dimensional-drawings/ipad-mini-6th-generation.pdf
@@ -87,7 +99,7 @@ def _mirror_x(shape, parts: dict):
 
 
 def _shell_left(side: str, parts: dict, li: dict):
-    from contour import BOSS_D, contour, screw_positions
+    from contour import BOSS_D, INSERT_HOLE_D, contour, screw_positions
 
     z = zlevels(parts)
     wall = parts["case"]["wall_t"]
@@ -108,12 +120,12 @@ def _shell_left(side: str, parts: dict, li: dict):
     for p in li["bat_pads"]:
         lip = lip - Pos(p["x_mm"], p["y_mm"], 0) * Box(4.0, 4.0, 20)
     shell = shell + lip
-    # ネジ: 手前は上面から下がる柱（基板の上面まで）、奥は厚い壁。どちらも下穴
+    # ネジの柱とインサートの穴。柱は外側の壁と一体で、底板から上面まで。外周からはみ出す分は削る
+    top = z["deck_top"] - INSERT_TOP_SKIN
     for sx, sy in screw_positions(li, parts, shp):
-        if sy > 0:
-            shell = shell + Pos(sx, sy, (z["pcb_top"] + z["deck_bot"]) / 2 + 0.01) * Cylinder(BOSS_D / 2, z["deck_bot"] - z["pcb_top"] + 0.02)
-        top = z["deck_top"] - 0.5
-        shell = shell - Pos(sx, sy, (z["plate_t"] - 1 + top) / 2) * Cylinder(PILOT_D / 2, top - z["plate_t"] + 1)
+        boss = Pos(sx, sy, (z["plate_t"] + z["deck_bot"]) / 2 + 0.01) * Cylinder(BOSS_D / 2, z["deck_bot"] - z["plate_t"] + 0.02)
+        shell = shell + (boss & Pos(0, 0, z["plate_t"]) * extrude(outer, h))
+        shell = shell - Pos(sx, sy, (z["plate_t"] - 1 + top) / 2) * Cylinder(INSERT_HOLE_D / 2, top - z["plate_t"] + 1)
     # USB-C（奥の壁、上が開いた切り欠き）
     x = li["xiao"]
     zc = z["pcb_top"] + parts["xiao"]["h_total"] - USB_H / 2
@@ -201,7 +213,7 @@ def make_case(side: str, parts: dict, items: dict):
 FOOT_D = 8.0  # ゴム足（粘着付きシリコンゴム 1 mm を φ8 に抜く）。底板の下面に貼る
 FOOT_T = 1.0  # 市販の 2 mm のゴム足に替えるときはここを変える
 FOOT_EDGE = 1.5  # 足の縁から底板の外周まで
-FOOT_SCREW_GAP = 7.0  # 足の中心からネジの中心まで（足の半径 4 ＋ 超低頭ネジの頭の半径 2 ＋ 1）
+FOOT_SCREW_GAP = 7.0  # 足の中心からネジの中心まで（足の半径 4 ＋ 皿穴の半径 1.65 ＋ 余裕）
 FOOT_LONG_EDGE = 90.0  # これより長い辺は、中ほどにも足を置く
 
 
@@ -327,9 +339,14 @@ def plate_face(side: str, parts: dict, items: dict):
 
 def make_plate(side: str, parts: dict, items: dict):
     z = zlevels(parts)
+    from contour import contour, screw_positions
+
     p = extrude(plate_face(side, parts, items), z["plate_t"])
     if p.bounding_box().min.Z < -1e-6:  # 鏡写しで面の向きが逆になったとき
         p = Pos(0, 0, z["plate_t"]) * p
+    for sx, sy in screw_positions(items, parts, contour(items, parts, side)):
+        p = p - Pos(sx, sy, CSK_DEPTH / 2) * Cone(CSK_D / 2, PLATE_HOLE_D / 2, CSK_DEPTH)
+        p = p - Pos(sx, sy, -0.5) * Cylinder(CSK_D / 2, 1.0)
     return p
 
 

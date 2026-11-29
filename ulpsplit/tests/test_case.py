@@ -3,7 +3,7 @@ import math
 from pathlib import Path
 
 import pytest
-from build123d import Box, Circle, Kind, Pos, Rot, extrude, offset
+from build123d import Box, Circle, Cylinder, Kind, Pos, Rot, extrude, offset
 
 from contour import contour, screw_positions
 from gen_case import IPAD_WINDOW_W, PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, cover_outline, foot_positions, ipad_windows, joint_layout, \
@@ -124,7 +124,10 @@ def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
     outer_area = cover_outline(side, PARTS, it).area
     hole_area = len(screws) * math.pi * (PLATE_HOLE_D / 2) ** 2
     window_area = ipad_windows(side, PARTS, it).area
-    assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"], abs=1e-2)
+    from gen_case import CSK_D, CSK_DEPTH
+    r0, r1, h = CSK_D / 2, PLATE_HOLE_D / 2, CSK_DEPTH
+    csk = math.pi * h / 3 * (r0 * r0 + r0 * r1 + r1 * r1) - math.pi * r1 * r1 * h
+    assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"] - len(screws) * csk, abs=1e-2)
     bx0, by0, bx1, by1 = it["battery"]
     under = Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0.4) * Box(bx1 - bx0 - 1, by1 - by0 - 1, 0.6)
     assert (p & under).volume == pytest.approx(under.volume, rel=1e-3)  # 電池の下は塞ぐ
@@ -170,13 +173,41 @@ def test_rubber_feet_avoid_screws_and_windows_and_hold_the_plate(plates, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_shell_has_screw_pilots(shells, side):
+def test_screw_heads_sink_into_the_plate(plates, side):
+    """底板より下には何も出さない。皿ねじの頭（φ3.0、90°）を裏の面から 0.05 mm 引っ込めても底板に当たらない。
+    JLCPCB の皿穴の決まり（残りの厚さ 0.2 mm より多く）も守る。"""
+    from build123d import Cone
+    from gen_case import CSK_DEPTH, SCREW_HEAD_D
+
+    assert Z["plate_t"] - CSK_DEPTH > 0.2
     it = board_items(side, LEFT, PARTS)
     for sx, sy in screw_positions(it, PARTS, _shp(side)):
-        pilot = Pos(sx, sy, Z["deck_bot"] - 0.3) * Box(1.0, 1.0, 0.4)
-        assert (shells[side] & pilot).volume < 1e-6  # 下穴
-        ring = Pos(sx + 1.4, sy, Z["deck_bot"] - 0.3) * Box(0.3, 0.3, 0.4)
-        assert (shells[side] & ring).volume > 1e-3  # 下穴のまわりは肉がある
+        cone_h = (SCREW_HEAD_D - 2.0) / 2  # 90° の頭の円すい部（首の径 2.0 まで）
+        head = Pos(sx, sy, 0.05 + cone_h / 2) * Cone(SCREW_HEAD_D / 2, 1.0, cone_h)
+        assert (plates[side] & head).volume < 1e-6
+    assert plates[side].bounding_box().min.Z == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_shell_has_insert_holes(shells, side):
+    """柱にインサート（φ3 × 3）が入る穴がある。穴のまわりと上には肉が残る。インサートは基板にも当たらない。"""
+    from contour import INSERT_HOLE_D
+    from gen_case import INSERT_D, INSERT_L, INSERT_TOP_SKIN, INSERT_Z0, SCREW_L
+
+    it = board_items(side, LEFT, PARTS)
+    pcb = Pos(0, 0, Z["pcb_top"] - PARTS["pcb"]["t"]) * extrude(_shp(side)["pcb"], PARTS["pcb"]["t"])
+    for sx, sy in screw_positions(it, PARTS, _shp(side)):
+        insert = Pos(sx, sy, INSERT_Z0 + INSERT_L / 2) * Cylinder(INSERT_D / 2, INSERT_L)
+        assert (shells[side] & insert).volume < 1e-6
+        assert (pcb & insert).volume < 1e-6  # 基板は柱のまわりを切り欠いてある
+        ring = Pos(sx + INSERT_HOLE_D / 2 + 0.6, sy, INSERT_Z0 + INSERT_L - 0.5) * Box(0.6, 0.6, 0.4)
+        assert (shells[side] & ring).volume == pytest.approx(ring.volume)  # 穴のまわりに 1.4 mm の肉
+        skin = Pos(sx, sy, Z["deck_top"] - INSERT_TOP_SKIN / 2) * Box(1.0, 1.0, INSERT_TOP_SKIN - 0.02)
+        assert (shells[side] & skin).volume == pytest.approx(skin.volume)  # 上面に穴が抜けない
+        # M2 × 4 の皿ねじ: 頭の面は皿穴で 0.15 上がり、先は穴の中に収まり、インサートに 2 mm 以上かかる
+        tip = 0.15 + SCREW_L
+        assert tip < Z["deck_top"] - INSERT_TOP_SKIN
+        assert tip - INSERT_Z0 >= 2.0
 
 
 def test_tongue_fits_groove_when_joined(shells):

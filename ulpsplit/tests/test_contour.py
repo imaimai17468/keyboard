@@ -141,20 +141,26 @@ def test_deck_opening_exposes_keys_and_xiao(shapes, side):
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_screws_clear_parts(shapes, side):
-    """ネジは奥の壁に 2 本、手前に 1 本以上。手前のネジは上面の下（開口の外）で、基板の銅箔・部品から離れる。"""
-    from contour import BOSS_D, screw_positions
+    """ネジは 4 本で、どれもキーの間には置かない。柱はキーの開口から離れ、基板は柱のまわりを切り欠いて部品から離れる。
+    右手側は左手側の鏡写し。"""
+    from build123d import Circle, Pos
+
+    from contour import BACK_BOSS_CLEAR, BOSS_D, PART_CLEAR, screw_positions
     it = board_items(side, LEFT, PARTS)
     sc = screw_positions(it, PARTS, shapes[side])
-    back = [p for p in sc if p[1] < 0]
-    front = [p for p in sc if p[1] > 0]
-    assert len(back) == 2 and len(front) >= 1
-    from build123d import Circle, Pos
-    for x, y in front:
+    assert len(sc) == 4
+    assert len([p for p in sc if p[1] < 0]) == 2
+    for x, y in sc:
         boss = Pos(x, y) * Circle(BOSS_D / 2)
         over = boss & shapes[side]["opening"]
         assert over is None or over.area < 1e-3
-        assert _inside(boss.faces()[0], shapes[side]["cavity"])
+        notch = Pos(x, y) * Circle(BOSS_D / 2 + BACK_BOSS_CLEAR - 0.01)
+        over = notch & shapes[side]["pcb"]
+        assert over is None or over.area < 1e-3  # 基板は切り欠いてある
         for s in it["switches"]:
-            assert poly_gap(rect_poly(x, y, 2 * 2.7, 2 * 2.7, 0.0), rect_poly(s["x_mm"], s["y_mm"], SW_FP_W, SW_FP_D, s["rot_deg"])) > 0
-        for d in it["diodes"]:
-            assert poly_gap(rect_poly(x, y, 2 * 2.7, 2 * 2.7, 0.0), rect_poly(d["x_mm"], d["y_mm"], 4.6, 1.4, d["rot_deg"])) > 0
+            gap = poly_gap(rect_poly(x, y, 0.01, 0.01, 0.0), rect_poly(s["x_mm"], s["y_mm"], SW_FP_W, SW_FP_D, s["rot_deg"]))
+            assert gap >= BOSS_D / 2 + BACK_BOSS_CLEAR + PART_CLEAR - 0.02
+    if side == "right":
+        iw = inner_area(PARTS, "rotated")[0]
+        left = screw_positions(board_items("left", LEFT, PARTS), PARTS, shapes["left"])
+        assert sorted((round(iw - x, 2), round(y, 2)) for x, y in left) == sorted((round(x, 2), round(y, 2)) for x, y in sc)

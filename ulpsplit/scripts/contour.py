@@ -15,7 +15,7 @@ import json
 import sys
 from pathlib import Path
 
-from build123d import Face, Kind, Plane, Polyline, Pos, Rectangle, make_face, mirror, offset
+from build123d import Circle, Face, Kind, Plane, Polyline, Pos, Rectangle, make_face, mirror, offset
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout import keycap_corners  # noqa: E402
@@ -27,8 +27,11 @@ BACK_CORNER_R = 3.0
 CHORD_MM = 0.1
 KEY_OPEN_CLEAR = 0.5  # 上面の開口とキーキャップのすき間
 XIAO_WINDOW_CLEAR = 0.8  # 上面の XIAO の窓と XIAO のすき間
-BOSS_D = 4.4  # 上面から下がるネジの柱（M2 のタッピングネジ、下穴 φ1.6）
-SCREW_KEEPOUT = 2.7  # 手前のネジ（基板を貫く）と、基板の銅箔・部品の距離
+BOSS_D = 6.0  # ネジの柱。M2 のインサート（外径 3 × 長さ 3 mm、macjis の残り）を φ3.2 の穴にエポキシで接着する
+INSERT_HOLE_D = 3.2
+HOLE_WALL = 0.8  # インサートの穴とカバーの外面の間に残す肉
+BACK_BOSS_CLEAR = 0.6  # 柱（壁から内側へふくらむ）と基板の切り欠きのすき間
+PART_CLEAR = 0.3  # 基板の切り欠きと部品（スイッチ・ダイオード・XIAO・電池）の距離
 DIODE_PAD = (4.6, 1.4)
 
 
@@ -134,8 +137,14 @@ def _left(items: dict, parts: dict) -> dict:
     case_profile = face_from_points(_hull(main_corners + thumb_pts))
 
     outer = outer_with_back(case_profile, parts)
-    return {"cavity": cavity, "pcb": pcb, "outer": outer, "profile": case_profile,
-            "opening": opening, "screw_keepout": screw_keepout}
+    d = {"cavity": cavity, "pcb": pcb, "outer": outer, "profile": case_profile,
+         "opening": opening, "screw_keepout": screw_keepout}
+    # ネジはすべてカバーの外側の壁に置き、柱を内側へふくらませる。基板は柱のまわりを切り欠く
+    d["screws"] = _find_screws(items, parts, d)
+    for sx, sy in d["screws"]:
+        pcb = _fuse((pcb - Pos(sx, sy) * Circle(BOSS_D / 2 + BACK_BOSS_CLEAR)).faces())
+    d["pcb"] = pcb
+    return d
 
 
 def outer_with_back(profile: Face, parts: dict) -> Face:
@@ -160,6 +169,9 @@ def contour(items: dict, parts: dict, side: str) -> dict:
     plane = Plane.YZ.offset(iw / 2)
     out = {}
     for k, v in left.items():
+        if k == "screws":
+            out[k] = [(round(iw - x, 3), y) for x, y in v]
+            continue
         fs = []
         for f in mirror(v, plane).faces():
             if f.normal_at().Z < 0:  # 鏡写しで表裏が逆になるので、押し出しの向き（+Z）にそろえる
@@ -202,22 +214,40 @@ def _dist_to_poly(px, py, poly):
 
 
 def screw_positions(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:
-    """上面カバーと底板を留めるネジ。奥の壁（厚い）に 2 本、手前は上面の下で部品から離れた所に左右 1 本ずつ。
-    手前のネジは基板の穴も通り、基板を上面の柱と底板で挟んで締める。"""
+    """上面カバーと底板を留めるネジ（contour が決めた位置）。"""
+    return list(shp["screws"])
+
+
+def _find_screws(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:
+    """左手側の座標で、ネジ 4 本の位置を決める。キーの間には置かない（柱が入らず、ドライバーも通らない）。
+    - 奥の壁に 2 本（左右の角にいちばん近い所）
+    - 手前の左右に 1 本ずつ: カバーの外周の内側で、インサートの穴の外に HOLE_WALL の肉が残り、
+      柱がキーの開口・部品・鉄片の窓から離れる所のうち、左手前・右手前の角にいちばん近い所
+    柱は外側の壁と一体にし、内側へふくらんだ分は基板を切り欠く。"""
     import numpy as np
 
+    from gen_case import _cover_outer, _ipad_window
+
     wall, c = parts["case"]["wall_t"], parts["case"]["joint_clear"]
-    back_y = -(wall + JOINT_DEPTH_MM + c) / 2
+    back_t = wall + JOINT_DEPTH_MM + c
     cb = shp["cavity"].bounding_box()
-    out = [(cb.min.X + 4.0, back_y), (cb.max.X - 4.0, back_y)]
-    cav = polygon_points(shp["cavity"], 0.5)
-    opns = [polygon_points(f, 0.5) for f in shp["screw_keepout"].faces()]
-    gx, gy = np.meshgrid(np.arange(cb.min.X, cb.max.X, 0.5), np.arange(cb.min.Y, cb.max.Y, 0.5))
-    px, py = gx.ravel(), gy.ravel()
+    back_y = -back_t + INSERT_HOLE_D / 2 + HOLE_WALL
+
+    cover = polygon_points(_cover_outer(parts, shp), 0.5)
+    ob = _cover_outer(parts, shp).bounding_box()
+    gx, gy = np.meshgrid(np.arange(ob.min.X, ob.max.X, 0.5), np.arange(ob.min.Y, ob.max.Y, 0.5))
+    px, py = np.append(gx.ravel(), np.arange(ob.min.X, ob.max.X, 0.25)), np.append(gy.ravel(), np.full(len(np.arange(ob.min.X, ob.max.X, 0.25)), back_y))
     r = BOSS_D / 2
-    ok = _pts_in_poly(px, py, cav) & (_dist_to_poly(px, py, cav) >= r)
-    for opn in opns:
+    ok = _pts_in_poly(px, py, cover) & (_dist_to_poly(px, py, cover) >= INSERT_HOLE_D / 2 + HOLE_WALL)
+    is_back = np.abs(py - back_y) < 1e-9
+    # 手前はキーの並び全体（キーの間を含む）を避ける。奥はキー 1 つずつの開口を避ける（列の段差の上の角も使う）
+    for f in shp["screw_keepout"].faces():
+        opn = polygon_points(f, 0.5)
+        ok &= is_back | (~_pts_in_poly(px, py, opn) & (_dist_to_poly(px, py, opn) >= r + 0.3))
+    for f in shp["opening"].faces():
+        opn = polygon_points(f, 0.5)
         ok &= ~_pts_in_poly(px, py, opn) & (_dist_to_poly(px, py, opn) >= r + 0.3)
+    notch = r + BACK_BOSS_CLEAR + PART_CLEAR
     obstacles = [rect_poly(s["x_mm"], s["y_mm"], SW_FP_W, SW_FP_D, s["rot_deg"]) for s in items["switches"]]
     obstacles += [rect_poly(d["x_mm"], d["y_mm"], *DIODE_PAD, d["rot_deg"]) for d in items["diodes"]]
     bx0, by0, bx1, by1 = items["battery"]
@@ -226,18 +256,26 @@ def screw_positions(items: dict, parts: dict, shp: dict) -> list[tuple[float, fl
     obstacles.append(rect_poly(x["x_mm"], x["y_mm"], XIAO_L, 2 * XIAO_COPPER_HALF_Y, x["rot_deg"]))
     for p in items["bat_pads"]:
         obstacles.append(rect_poly(p["x_mm"], p["y_mm"], 3.0, 3.0, 0.0))
-    for ob in obstacles:
-        ok &= ~_pts_in_poly(px, py, ob) & (_dist_to_poly(px, py, ob) >= SCREW_KEEPOUT * 1.42)
-    # XIAO から電池へ向かう配線を塞がないよう、前側の縁で離れた 2 か所を使う。
+    for o in obstacles:
+        ok &= ~_pts_in_poly(px, py, o) & (_dist_to_poly(px, py, o) >= notch)
+    for s in ("left", "right"):  # 鉄片の窓（右手側の窓も左手側の座標に置いて避ける）
+        wb = _ipad_window(s, parts, shp["outer"]).bounding_box()
+        win = [(wb.min.X, wb.min.Y), (wb.max.X, wb.min.Y), (wb.max.X, wb.max.Y), (wb.min.X, wb.max.Y)]
+        ok &= ~_pts_in_poly(px, py, win) & (_dist_to_poly(px, py, win) >= INSERT_HOLE_D / 2 + HOLE_WALL)
+    mid = (cb.min.X + cb.max.X) / 2
+    # 奥: 奥の壁の中ほどの高さで、左右の角にいちばん近い所
+    back = [q for q in zip(px[ok & is_back], py[ok & is_back])]
+    out = [min((q for q in back if q[0] <= mid), key=lambda q: q[0]),
+           max((q for q in back if q[0] > mid), key=lambda q: q[0])]
     ok &= py >= (cb.min.Y + cb.max.Y) / 2
     cand = list(zip(px[ok], py[ok]))
-    if cand:
-        xs = [q[0] for q in cand]
-        mid = (min(xs) + max(xs)) / 2
-        for pick in ([q for q in cand if q[0] <= mid], [q for q in cand if q[0] > mid]):
-            if pick:
-                target = min(xs) if pick[0][0] <= mid else max(xs)
-                out.append(max(pick, key=lambda q: (q[1], -abs(q[0] - target))))
+    # 左は左手前の角、右は右手前の角にいちばん近い所（底板の四隅を押さえる）
+    left = [q for q in cand if q[0] <= mid]
+    right = [q for q in cand if q[0] > mid]
+    if left:
+        out.append(max(left, key=lambda q: q[1] - q[0]))
+    if right:
+        out.append(max(right, key=lambda q: q[1] + q[0]))
     return [(round(float(a), 3), round(float(b), 3)) for a, b in out]
 
 

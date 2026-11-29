@@ -10,7 +10,7 @@ for SIDE in left right; do
   echo "== $SIDE"
   scripts/kicad_python.sh ulpsplit/scripts/gen_pcb.py $SIDE ulpsplit/data/parts.json ulpsplit/data/layout_params.json "$PCB" \
     2>&1 | grep -v stdpbase
-  scripts/kicad_python.sh scripts/route.py "$PCB" > "$OUT/route-$SIDE.log" 2>&1 || { tail -20 "$OUT/route-$SIDE.log"; exit 1; }
+  scripts/kicad_python.sh scripts/route.py "$PCB" 300 > "$OUT/route-$SIDE.log" 2>&1 || { tail -20 "$OUT/route-$SIDE.log"; exit 1; }
   grep -E '^routed' "$OUT/route-$SIDE.log" || true
   $K pcb drc --format json --severity-error -o "$OUT/drc-$SIDE.json" "$PCB" >/dev/null
   python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); v=len(d.get('violations',[])); u=len(d.get('unconnected_items',[])); print(f'drc: {v} errors, {u} unconnected'); sys.exit(1 if v or u else 0)" "$OUT/drc-$SIDE.json"

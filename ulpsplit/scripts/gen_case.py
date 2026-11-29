@@ -27,8 +27,8 @@ import json
 import sys
 from pathlib import Path
 
-from build123d import Box, Circle, Cylinder, Kind, Plane, Pos, RectangleRounded, Rot, export_step, export_stl, extrude, mirror, \
-    offset
+from build123d import Box, Circle, Cylinder, Kind, Plane, Pos, RectangleRounded, Rot, Vector, export_step, export_stl, extrude, \
+    mirror, offset
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
@@ -198,6 +198,122 @@ def make_case(side: str, parts: dict, items: dict):
     return shell
 
 
+FOOT_D = 8.0  # ゴム足（粘着付きシリコンゴム 1 mm を φ8 に抜く）。底板の下面に貼る
+FOOT_T = 1.0  # 市販の 2 mm のゴム足に替えるときはここを変える
+FOOT_EDGE = 1.5  # 足の縁から底板の外周まで
+FOOT_SCREW_GAP = 7.0  # 足の中心からネジの中心まで（足の半径 4 ＋ 超低頭ネジの頭の半径 2 ＋ 1）
+FOOT_LONG_EDGE = 90.0  # これより長い辺は、中ほどにも足を置く
+
+
+def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
+    """ゴム足の中心（side の座標）。外形の角の内側に置き、ネジの頭と鉄片の窓を避けて辺に沿ってずらす。
+    長い辺は中ほどにも置く。左手側で決めて、右は鏡写し。"""
+    import numpy as np
+
+    from contour import contour, screw_positions
+
+    li = _left_items(side, items, parts)
+    shp = contour(li, parts, "left")
+    outline = _cover_outer(parts, shp)
+    poly = np.array([(p.X, p.Y) for p in outline.outer_wire().positions([i / 400 for i in range(400)])])
+    hull = np.array(_hull_points(poly))
+    # 短い辺（丸めた角）を 1 つの角にまとめる
+    keep = [hull[0]]
+    for p in hull[1:]:
+        if np.linalg.norm(p - keep[-1]) > 4:
+            keep.append(p)
+    if np.linalg.norm(keep[0] - keep[-1]) <= 4:
+        keep.pop()
+    hull = np.array(keep)
+    inset = FOOT_D / 2 + FOOT_EDGE
+    screws = [np.array(p) for p in screw_positions(li, parts, shp)]
+    wb = _ipad_window("left", parts, shp["outer"]).bounding_box()
+
+    def cross(a, b):
+        return a[0] * b[1] - a[1] * b[0]
+
+    def inside(q):
+        n, c = len(poly), False
+        for k in range(n):
+            a, b = poly[k], poly[(k + 1) % n]
+            if (a[1] > q[1]) != (b[1] > q[1]) and q[0] < a[0] + (q[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+                c = not c
+        return c
+
+    def edge_dist(q):
+        d = np.inf
+        for k in range(len(poly)):
+            a, b = poly[k], poly[(k + 1) % len(poly)]
+            t = np.clip(np.dot(q - a, b - a) / max(np.dot(b - a, b - a), 1e-12), 0, 1)
+            d = min(d, np.linalg.norm(q - (a + t * (b - a))))
+        return d
+
+    def ok(q):
+        if not inside(q) or edge_dist(q) < inset - 1e-6:
+            return False
+        if any(np.linalg.norm(q - p) < FOOT_SCREW_GAP for p in screws):
+            return False
+        r = FOOT_D / 2 + 0.5
+        return not (wb.min.X - r < q[0] < wb.max.X + r and wb.min.Y - r < q[1] < wb.max.Y + r)
+
+    def place(q0, dirs):
+        for d in np.arange(0, 30, 0.5):
+            for v in dirs:
+                if ok(q0 + d * v):
+                    return q0 + d * v
+        return None
+
+    feet = []
+    n = len(hull)
+    for k in range(n):
+        a, b, c = hull[k - 1], hull[k], hull[(k + 1) % n]
+        u, w = (a - b) / np.linalg.norm(a - b), (c - b) / np.linalg.norm(c - b)
+        if abs(cross(u, w)) < 0.05:  # ほぼまっすぐな所（3° 未満）は角ではない
+            continue
+        bis = (u + w) / np.linalg.norm(u + w)
+        q = place(b + bis * inset / max(abs(cross(u, bis)), 0.3), (u, w))
+        if q is not None:
+            feet.append(q)
+    for k in range(n):
+        a, c = hull[k], hull[(k + 1) % n]
+        e = c - a
+        if np.linalg.norm(e) > FOOT_LONG_EDGE:
+            t = e / np.linalg.norm(e)
+            nrm = np.array([-t[1], t[0]])
+            m = (a + c) / 2
+            if not inside(m + nrm):
+                nrm = -nrm
+            q = place(m + nrm * inset, (t, -t))
+            if q is not None:
+                feet.append(q)
+    merged = []  # 丸めた角で近くに 2 つできたものは 1 つにする
+    for q in feet:
+        if all(np.linalg.norm(q - m) > FOOT_D + 2 for m in merged):
+            merged.append(q)
+    out = [(round(float(x), 3), round(float(y), 3)) for x, y in merged]
+    if side == "right":
+        iw = inner_area(parts, "rotated")[0]
+        out = [(round(iw - x, 3), y) for x, y in out]
+    return out
+
+
+def _hull_points(pts):
+    pts = sorted(set(map(tuple, pts)))
+    if len(pts) <= 2:
+        return pts
+
+    def half(seq):
+        h = []
+        for p in seq:
+            while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (p[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0]) <= 0:
+                h.pop()
+            h.append(p)
+        return h
+
+    lower, upper = half(pts), half(reversed(pts))
+    return lower[:-1] + upper[:-1]
+
+
 def plate_face(side: str, parts: dict, items: dict):
     """上面カバーの外周と同じ外形の底板。開口はネジ穴と鉄片の窓だけ。"""
     from contour import contour, screw_positions
@@ -253,6 +369,7 @@ def main() -> None:
             "thickness": zlevels(parts)["plate_t"],
             "outline": _wire_points(face.outer_wire()),
             "windows": [_wire_points(w.outer_wire()) for w in ipad_windows(side, parts, items).faces()],
+            "feet": [[x, y, FOOT_D] for x, y in foot_positions(side, parts, items)],
             "screws": screw_positions(items, parts, contour(items, parts, side)),
         }
         for name, shape in ((f"case_{side}", make_case(side, parts, items)), (f"plate_{side}", make_plate(side, parts, items))):

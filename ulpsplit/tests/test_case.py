@@ -3,11 +3,11 @@ import math
 from pathlib import Path
 
 import pytest
-from build123d import Box, Kind, Pos, Rot, extrude, offset
+from build123d import Box, Circle, Kind, Pos, Rot, extrude, offset
 
 from contour import contour, screw_positions
-from gen_case import IPAD_WINDOW_W, PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, cover_outline, ipad_windows, joint_layout, make_case, \
-    make_plate, zlevels
+from gen_case import IPAD_WINDOW_W, PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, cover_outline, foot_positions, ipad_windows, joint_layout, \
+    make_case, make_plate, zlevels
 from layout import generate, keycap_corners
 from matrix import assign
 from netlist import XIAO_L, board_items
@@ -137,6 +137,36 @@ def test_plate_follows_the_cover_outline(shells, plates, side):
     assert p.min.X == pytest.approx(c.min.X, abs=0.01)
     assert p.max.X == pytest.approx(c.max.X, abs=0.01)
     assert p.max.Y == pytest.approx(c.max.Y, abs=0.01)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_rubber_feet_avoid_screws_and_windows_and_hold_the_plate(plates, side):
+
+    from gen_case import FOOT_D, FOOT_EDGE, FOOT_SCREW_GAP
+
+    it = board_items(side, LEFT, PARTS)
+    feet = foot_positions(side, PARTS, it)
+    assert len(feet) >= 5
+    inner = offset(cover_outline(side, PARTS, it), -(FOOT_EDGE - 0.01), kind=Kind.ARC)
+    win = ipad_windows(side, PARTS, it)
+    for fx, fy in feet:
+        disc = Pos(fx, fy) * Circle(FOOT_D / 2)
+        assert (disc - inner).area < 1e-3  # 外周から 1.5 mm 内側
+        assert (disc & win).area < 1e-6  # 鉄片の窓に掛からない
+        for sx, sy in screw_positions(it, PARTS, _shp(side)):
+            assert math.hypot(fx - sx, fy - sy) >= FOOT_SCREW_GAP - 1e-6  # ネジの頭に掛からない
+    for (ax, ay), (bx, by) in [(a, b) for i, a in enumerate(feet) for b in feet[i + 1:]]:
+        assert math.hypot(ax - bx, ay - by) > FOOT_D + 2
+    # 足が囲む範囲に底板の重心が入る（押してもがたつかない）
+    import numpy as np
+    pts = np.array(feet)
+    c = plates[side].center()
+    from gen_case import _hull_points
+    hull = _hull_points(pts)
+    n = len(hull)
+    signs = [(hull[(k + 1) % n][0] - hull[k][0]) * (c.Y - hull[k][1]) - (hull[(k + 1) % n][1] - hull[k][1]) * (c.X - hull[k][0])
+             for k in range(n)]
+    assert all(v > 0 for v in signs) or all(v < 0 for v in signs)
 
 
 @pytest.mark.parametrize("side", ["left", "right"])

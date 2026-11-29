@@ -18,12 +18,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_case import zlevels  # noqa: E402
+from gen_case import FOOT_D, FOOT_T, zlevels  # noqa: E402
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 50.0  # 「打つとき」の左右のケース内側どうしの距離
 BLACK_SOLDER_MASK = (0.018, 0.018, 0.02)
-PAD_T = 0.5  # 持ち歩くとき画面に当てる、底の柔らかいパッドの厚さ
+PAD_T = FOOT_T  # 底のゴム足。持ち歩くときはこれが画面（フィルム）に触れる
 
 
 def _joint_y(parts: dict) -> float:
@@ -66,10 +66,10 @@ def _place(x: float, y: float, z: float, rot_deg: float = 0.0) -> list[list[floa
 
 
 def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
-    from build123d import Box, Circle, Kind, Pos, export_stl, extrude, offset
+    from build123d import Box, Circle, Cylinder, Kind, Pos, export_stl, extrude, offset
 
     from contour import contour, screw_positions
-    from gen_case import PLATE_HOLE_D, ipad_windows, make_case, make_plate
+    from gen_case import PLATE_HOLE_D, foot_positions, ipad_windows, make_case, make_plate
     from gen_keycap import make_keycap
     from netlist import XIAO_L, XIAO_W, board_items
 
@@ -109,6 +109,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     save(ipad, "ipad", (0.42, 0.43, 0.46))
     screen = Pos(0, 0, ip["t"] + 0.01) * Box(max(ip["w"], ip["h"]) - 16, min(ip["w"], ip["h"]) - 16, 0.02)
     save(screen, "screen", (0.05, 0.06, 0.08))
+    save(Pos(0, 0, -FOOT_T / 2) * Cylinder(FOOT_D / 2, FOOT_T), "plate_foot", (0.30, 0.31, 0.33))
 
     scene: dict = {"units": "mm", "halves": {}, "ipad": {"assets": ["ipad", "screen"]}, "colors": colors}
     first_outline = contour(board_items("left", left_keys, parts), parts, "left")["outer"]
@@ -132,6 +133,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"iron_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]
+        for fx, fy in foot_positions(side, parts, items):
+            inst.append({"asset": "plate_foot", "m": _place(fx, fy, 0)})
         for i, (key, s) in enumerate(zip(left_keys, items["switches"])):
             homing = key["kind"] == "main" and key["row"] == 1 and key["col"] == 3
             inst.append({"asset": "switch", "m": _place(s["x_mm"], s["y_mm"], pcb_top, s["rot_deg"])})

@@ -13,7 +13,7 @@ for SIDE in left right; do
   "$K" pcb drc --severity-error --exit-code-violations -o "$OUT/drc-$SIDE.txt" "$PCB"
   G="$OUT/gerber-$SIDE"
   rm -rf "$G" && mkdir -p "$G"
-  $K pcb export gerbers --layers F.Cu,B.Cu,F.Mask,B.Mask,Edge.Cuts --no-x2 -o "$G" "$PCB" >/dev/null
+  $K pcb export gerbers --layers F.Cu,B.Cu,F.Mask,B.Mask,B.Silkscreen,Edge.Cuts --no-x2 -o "$G" "$PCB" >/dev/null
   "$K" pcb export drill --format excellon --excellon-separate-th -o "$G/" "$PCB" >/dev/null
   (cd "$G" && rm -f "../ulpsplit-plate-$SIDE-gerber.zip" && zip -q -r "../ulpsplit-plate-$SIDE-gerber.zip" .)
 done

@@ -1,0 +1,61 @@
+# 部品表（ulpsplit）
+
+確かめた日: 2026-11-29。寸法の値と出典は `ulpsplit/data/parts.json` が元データ。ここは入手性と、決めることの一覧。
+
+**`parts.json` の未確認の値: 6 個**（ulp.reflow_peak_c、battery.w / l / t、magnet.d / t）
+
+## 決まらないと先に進めない項目
+
+1. **ULP を JLCPCB に渡す方法 → 「自分で送る（委託）」が結論。** JLCPCB の部品調達（Global Sourcing）は、DigiKey に在庫が無く（納期 13 週）、調達できる見込みが薄い。JLCPCB のライブラリにある登録（C9900098333）は在庫 0・購入不可。だから Keeb Supply で買い、香港の倉庫に送る。ただし次の点が未確認で、**JLCPCB への問い合わせが要る**（文面は下）。
+   - 海外から送るときの料金。申告額の 2%（最低 $10）か、「50 品目 $70 ＋ $15」か
+   - テープに貼られていないばらの部品で受け付けるか。1 個 $0.142 の追加料金がかかるか
+   - 機械で載せられるか、手で載せることになるか
+   - リフローの温度。CHERRY がプロファイルを公開していない
+2. **電池は秋月電子で買えない。** 秋月電子は LiPo を扱っていない。スイッチサイエンスも普通の LiPo は販売終了で、在庫があるのは 24 mAh の超薄型モジュールだけ（BLE の分割には足りない見込み）。AGENTS.md の「手で付ける部品は秋月電子」の**例外として、ほかの店（macjis の EEMB と同じ入手先、Amazon など）で買う了承が要る**。
+3. **磁石も秋月電子に無い。** 磁石は半田付けしないので AGENTS.md の対象外とみなし、モノタロウなどで探す（作り手の判断）。
+4. **手元の iPad mini の型。** 今の Apple の iPad mini は A20 Pro（195.3 × 132.6 × 5.4 mm）。A17 Pro と第 6 世代は 195.4 × 134.8 × 6.3 mm。`parts.json` は A17 Pro の寸法図の値にしてある。
+
+## 部品
+
+| 部品 | 型番 | 買う所 | 値段 | 在庫 | 区分 | 出典 |
+|---|---|---|---|---|---|---|
+| スイッチ | CHERRY MX ULP Tactile **MX6C-T3NB** | Keeb Supply（ドイツ、日本に発送あり。10〜20 営業日） | 10 個 €7.00（36 個で約 €25.2 ＋送料） | ページのデータ上は在庫あり（数は未確認） | AGENTS.md の例外（了承済み）。PCBA に委託で載せる | https://keeb.supply/products/cherry-mx-ulp 、https://keeb.supply/legal/shipping |
+| （参考）同上 | 36 個入りキット | CHERRY 公式 | €28.99〜 | 在庫切れ。日本に送らない | — | https://shop.cherry.de/cherry-mx-ulp-tactile-switch-kit.html |
+| ダイオード | 1N4148W（SOD-123） | JLCPCB PCBA | $0.0123 | JLCPCB 4,096,639 / LCSC 2,596,850 | **Basic**（LCSC C81598） | https://jlcpcb.com/partdetail/C81598 |
+| マイコン | Seeed XIAO nRF52840（Plus でない方）× 2 | 秋月電子（販売コード 117341） | ¥1,780 | 438 | AGENTS.md の例外（了承済み）。秋月電子にあるので例外の範囲は小さい | https://akizukidenshi.com/catalog/g/g117341/ |
+| 電池 | 未定（厚さ 3 mm 前後の LiPo × 2） | 未定 | — | — | 秋月電子に無い（上の 2） | — |
+| 磁石 | 未定（薄いネオジム磁石） | 未定 | — | — | 半田付けしない | — |
+| キーキャップ | 自作（JLC3DP 黒樹脂） | JLC3DP | — | — | — | CHERRY の Schnittstelle MX-ULP と ulp_cap.stp を元に作る |
+
+## ULP の資料の食い違い
+
+- **高さ:** 新しいデータシートは 3.9 mm（Total Height）、旧データシートとデザインガイドラインは 3.5 mm。`parts.json` は厚い方の 3.9 にした。届いたら測る。
+- **フットプリント:** CHERRY が公開している図面の寸法（12.2 / 6.4 / 2 mm）が、pashutk のフットプリントのどこに当たるかは未確認。位置決めの穴の間隔は、pashutk では 6.52 mm、図面では 6.4 mm。pashutk のリポジトリの中でも、SMD 版と TH 版でパッドが 0.05〜0.2 mm ずれている。**基板を作る前に、届いたスイッチを測って確かめる**（第 2 期）。
+- **キーキャップ:** 裏の突起は高さ 0.38 mm（ガイドライン p.5〜7）。キーキャップの内側の幅は 13.2 mm で、スイッチの 13.08 mm にかぶさる。ガイドラインは全 17 頁のうち 13 頁しか配られていない。
+
+資料（git の管理外）: `ulpsplit/build/ref/cherry/`（データシート、ガイドライン、Schnittstelle、ulp_cap.stp）、`ulpsplit/build/ref/Cherry_MX_ULP/`
+
+## 自作の例（ULP）
+
+Mask（4×6 の分割、厚さ約 6.7 mm、ステンシルとオーブン）、ULP-Dactyl（ヒートガン）、btrfld_ulp（ホットプレート）、mnhTTn（36 キーの分割、基板 0.6 mm は反りに注意）。JLCPCB などの PCBA で ULP を載せた例は見つからなかった。
+
+## iPad mini（A17 Pro）の磁石とセンサー
+
+Apple の寸法図 ipad-mini-a17-pro.pdf の 3 枚目から読んだ値。原点は画面側から見て左下、単位 mm。小さな文字を拡大して読んだので、使う前に原本で確かめる。
+- ホールセンサー: HES1 (12.54, 45.62)、HES2 (116.59, 40.35)
+- 左辺の磁石: y 21.87〜53.84、80.13〜97.72、154.62〜173.58
+- 右辺の磁石: y 45.25〜64.10、130.45〜138.48
+- 右辺の y 77.72〜117.72 には磁石を置かない（Apple の指定）
+- Smart Folio がどの磁石を使うかは未確認
+
+## JLCPCB への問い合わせ（案）
+
+> Hello JLCPCB team,
+> I plan a small PCBA order (2 boards, 18 switches each) using the CHERRY MX ULP Tactile key switch, MPN MX6C-T3NB (SMD, approx. 13.1 × 13.6 × 3.9 mm, metal frame, ~0.5 g). It is not in stock in your library (C9900098333 shows 0 stock / not purchasable).
+> 1. Can you source MX6C-T3NB via Global Sourcing? If not, I will consign the parts from Japan.
+> 2. For consignment from Japan, which fee schedule applies now: the 2 % handling fee (min. USD 10) with a refundable duty/VAT deposit, or "USD 70 per 50 items + USD 15" in the Consignment Terms?
+> 3. The switches come loose (not on tape/reel). Is loose packaging accepted, what packaging/labeling do you require, and does the USD 0.142/pc separated-component fee apply?
+> 4. Can this part be placed by your SMT line, or will it be placed manually? Is there a feeder/extended-part fee for consigned parts?
+> 5. The manufacturer does not publish a reflow profile. Will you use your standard lead-free profile, or should I request a specific peak temperature?
+> 6. How long after the parts arrive at your warehouse can they be used in an order?
+> Thank you.

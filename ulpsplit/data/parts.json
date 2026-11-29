@@ -1,0 +1,175 @@
+{
+ "ulp": {
+  "body_w": {
+   "value": 13.08,
+   "source": "CHERRY MX6C-T3NB datasheet https://pim.cherry-world.net/datasheet/23175 p.3-4 / Schnittstelle MX-ULP p.1",
+   "checked": "2026-11-29"
+  },
+  "body_d": {
+   "value": 13.6,
+   "source": "CHERRY MX6C-T3NB datasheet https://pim.cherry-world.net/datasheet/23175 p.3-4",
+   "checked": "2026-11-29"
+  },
+  "height_above_pcb": {
+   "value": 3.9,
+   "source": "CHERRY MX6C-T3NB datasheet https://pim.cherry-world.net/datasheet/23175 p.3-4（Total Height。旧データシートとガイドラインは 3.5。厚い方を使う）",
+   "checked": "2026-11-29"
+  },
+  "travel": {
+   "value": 1.8,
+   "source": "CHERRY MX6C-T3NB datasheet https://pim.cherry-world.net/datasheet/23175 p.3-4",
+   "checked": "2026-11-29"
+  },
+  "footprint_w": {
+   "value": 14.0,
+   "source": "pashutk/Cherry_MX_ULP Cherry_ULP.pretty/Cherry_ULP_SMD.kicad_mod（銅箔の外形を計算）",
+   "checked": "2026-11-29"
+  },
+  "footprint_d": {
+   "value": 11.9,
+   "source": "pashutk/Cherry_MX_ULP Cherry_ULP.pretty/Cherry_ULP_SMD.kicad_mod（銅箔の外形を計算）",
+   "checked": "2026-11-29"
+  },
+  "reflow_peak_c": {
+   "value": 245,
+   "source": "未確認",
+   "checked": "2026-11-29"
+  }
+ },
+ "keycap": {
+  "w": {
+   "value": 15.25,
+   "source": "Keeb Supply の CHERRY 純正 ULP キーキャップ 1U https://keeb.supply/products/cherry-mx-ulp",
+   "checked": "2026-11-29"
+  },
+  "d": {
+   "value": 15.25,
+   "source": "同上",
+   "checked": "2026-11-29"
+  },
+  "top_above_switch": {
+   "value": 1.85,
+   "source": "CHERRY ulp_cap.stp（Keeb Supply 配布）を build123d で測った厚さ。スイッチの天面に全部の厚さが載るとみなした安全側の値",
+   "checked": "2026-11-29"
+  },
+  "pitch_x": {
+   "value": 17.0,
+   "source": "作り手の判断（キーキャップ 15.25 ＋ すき間 1.75。フットプリント 14.0 が収まる）",
+   "checked": "2026-11-29"
+  },
+  "pitch_y": {
+   "value": 17.0,
+   "source": "作り手の判断（同上）",
+   "checked": "2026-11-29"
+  }
+ },
+ "xiao": {
+  "w": {
+   "value": 17.8,
+   "source": "Seeed wiki https://wiki.seeedstudio.com/XIAO_BLE/",
+   "checked": "2026-11-29"
+  },
+  "l": {
+   "value": 21.0,
+   "source": "Seeed wiki",
+   "checked": "2026-11-29"
+  },
+  "h_total": {
+   "value": 4.46,
+   "source": "Seeed の 3D モデル（Sense 版 STEP）を測った値。裏のパッド面から USB-C の頂上まで",
+   "checked": "2026-11-29"
+  },
+  "usb_inset": {
+   "value": -1.53,
+   "source": "同上。USB-C の口の面は基板の端から 1.53 mm 外に出る（負の値）",
+   "checked": "2026-11-29"
+  }
+ },
+ "battery": {
+  "w": {
+   "value": 20.0,
+   "source": "未確認",
+   "checked": "2026-11-29"
+  },
+  "l": {
+   "value": 30.0,
+   "source": "未確認",
+   "checked": "2026-11-29"
+  },
+  "t": {
+   "value": 3.0,
+   "source": "未確認",
+   "checked": "2026-11-29"
+  }
+ },
+ "pcb": {
+  "t": {
+   "value": 0.8,
+   "source": "作り手の判断（JLCPCB の標準の選択肢。macjis は 1.6）",
+   "checked": "2026-11-29"
+  }
+ },
+ "ipad": {
+  "w": {
+   "value": 134.75,
+   "source": "Apple 寸法図 ipad-mini-a17-pro.pdf（2024-10-21）。手元の型は未確認",
+   "checked": "2026-11-29"
+  },
+  "h": {
+   "value": 195.43,
+   "source": "同上",
+   "checked": "2026-11-29"
+  },
+  "t": {
+   "value": 6.32,
+   "source": "同上",
+   "checked": "2026-11-29"
+  },
+  "corner_r": {
+   "value": 13.0,
+   "source": "同上 Detail K から読んだ近似（角は曲率の変わる曲線）",
+   "checked": "2026-11-29"
+  }
+ },
+ "film": {
+  "t": {
+   "value": 0.33,
+   "source": "ガラスフィルムの例 エレコム TB-A21SFLGG 0.33 mm。貼る製品は未定なので厚い方",
+   "checked": "2026-11-29"
+  }
+ },
+ "magnet": {
+  "d": {
+   "value": 6.0,
+   "source": "未確認",
+   "checked": "2026-11-29"
+  },
+  "t": {
+   "value": 1.5,
+   "source": "未確認",
+   "checked": "2026-11-29"
+  }
+ },
+ "case": {
+  "floor_t": {
+   "value": 1.0,
+   "source": "作り手の判断（樹脂の 3D 造形の底）",
+   "checked": "2026-11-29"
+  },
+  "wall_t": {
+   "value": 1.2,
+   "source": "作り手の判断",
+   "checked": "2026-11-29"
+  },
+  "rim_gap": {
+   "value": 0.5,
+   "source": "作り手の判断（閉じたときのキーキャップとフィルムのすき間）",
+   "checked": "2026-11-29"
+  },
+  "joint_clear": {
+   "value": 0.4,
+   "source": "AGENTS.md（樹脂の外形は片側 0.4 mm 以上）",
+   "checked": "2026-11-29"
+  }
+ }
+}

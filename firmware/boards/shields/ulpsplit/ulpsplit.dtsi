@@ -69,10 +69,10 @@ RC(3,1) RC(3,2) RC(3,3) RC(3,8) RC(3,7) RC(3,6)
             , <&key_physical_attrs 100 100 1233 225 0 1283 275>
             , <&key_physical_attrs 100 100 1333 239 0 1383 289>
             , <&key_physical_attrs 100 100 311 367 0 361 417>
-            , <&key_physical_attrs 100 100 417 377 1000 467 427>
-            , <&key_physical_attrs 100 100 517 411 2000 567 461>
-            , <&key_physical_attrs 100 100 817 411 (-2000) 867 461>
-            , <&key_physical_attrs 100 100 917 377 (-1000) 967 427>
+            , <&key_physical_attrs 100 100 417 372 700 467 422>
+            , <&key_physical_attrs 100 100 517 401 1400 567 451>
+            , <&key_physical_attrs 100 100 817 401 (-1400) 867 451>
+            , <&key_physical_attrs 100 100 917 372 (-700) 967 422>
             , <&key_physical_attrs 100 100 1022 367 0 1072 417>
             ;
     };

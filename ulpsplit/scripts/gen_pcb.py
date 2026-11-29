@@ -5,7 +5,7 @@
 KiCad 同梱の Python で実行する:
   scripts/kicad_python.sh ulpsplit/scripts/gen_pcb.py left ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/pcb/left.kicad_pcb
 
-回転: layout の rot_deg は y が下向きで時計回りが正。KiCad の向きは反時計回りが正なので、符号を反転して渡す。
+回転: layout の rot_deg は y が下向きで時計回りが正。KiCad の向きは反時計回りが正なので、符号を反転して渡す。XIAO の rot_deg は KiCad の向き。
 """
 import json
 import sys
@@ -25,7 +25,7 @@ _spec.loader.exec_module(_macjis)
 Builder, load, mm = _macjis.Builder, _macjis.load, _macjis.mm
 from layout import generate  # noqa: E402
 from matrix import assign  # noqa: E402
-from netlist import XIAO_L, XIAO_USB_MM, XIAO_W, board_items, nets  # noqa: E402
+from netlist import ANTENNA_KEEPOUT_MM, XIAO_L, XIAO_USB_MM, XIAO_W, board_items, nets  # noqa: E402
 from parts import load_parts  # noqa: E402
 
 ULP_LIB = ROOT / "ulpsplit/pcb/lib/ulp.pretty"
@@ -65,13 +65,31 @@ def _edge_keepout(b: Builder, pts: list, w: float, step: int = 1) -> None:
     b.keepout(rects)
 
 
+def _mount_hole(b: Builder, ref: str, x: float, y: float) -> None:
+    b.place(load(STOCK_LIB / "MountingHole.pretty", "MountingHole_2.2mm_M2_ISO14580"), ref, x, y)
+
+
+def _plate(side: str, layout: Path, dst: Path) -> None:
+    spec = json.loads(layout.read_text())[side]
+    b = Builder()
+    b.board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(spec["thickness"]))
+    _outline(b, spec["outline"])
+    for i, (x, y) in enumerate(spec["screws"], start=1):
+        _mount_hole(b, f"H{i}", x, y)
+    b.board.Save(str(dst))
+
+
 def main() -> None:
+    if sys.argv[1] == "--plate":
+        _plate(sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]))
+        return
     side, parts_path, params_path, dst = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
     parts = load_parts(parts_path)
     left = assign(generate(json.loads(params_path.read_text()), parts, "left"))
     it = board_items(side, left, parts)
     pads = _pad_map(nets(left))
     b = Builder()
+    b.board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(parts["pcb"]["t"]))
 
     for s in it["switches"]:
         b.place(load(ULP_LIB, "Cherry_ULP_TH"), s["ref"], s["x_mm"], s["y_mm"], -s["rot_deg"], pads=pads[s["ref"]])
@@ -83,35 +101,42 @@ def main() -> None:
     b.place(load(MACJIS_LIB, "XIAO-nRF52840-Plus-SMD"), "U1", x["x_mm"], x["y_mm"], x["rot_deg"], pads=pads["U1"])
     # アンテナ部（USB と反対側の端から先）の下と、その先 7 mm は両面とも配線しない。
     # 裏に露出したパッドがあるので、モジュールの中央の下の表面にも配線を通さない（macjis と同じ）
-    sgn = 1.0 if x["rot_deg"] == 0.0 else -1.0  # USB-C の向き（+x か -x）
-    end = x["x_mm"] - sgn * XIAO_L / 2
-    ant = x["x_mm"] - sgn * XIAO_ANTENNA_MM
-    far = end - sgn * 7.0
-    ya, yb = x["y_mm"] - XIAO_W / 2, x["y_mm"] + XIAO_W / 2
-    b.keepout([(min(end, ant), ya + 2.6, max(end, ant), yb - 2.6), (min(far, end), ya, max(far, end), yb)])
-    b.keepout([(x["x_mm"] - XIAO_L / 2, x["y_mm"] - 5.0, x["x_mm"] + XIAO_L / 2, x["y_mm"] + 5.0)],
-              cu=(pcbnew.F_Cu,), vias=False)
+    end = x["y_mm"] + XIAO_L / 2
+    ant = x["y_mm"] + XIAO_ANTENNA_MM
+    xa, xb = x["x_mm"] - XIAO_W / 2, x["x_mm"] + XIAO_W / 2
+    b.keepout([(xa + 2.6, ant, xb - 2.6, end), (xa, end, xb, end + ANTENNA_KEEPOUT_MM)])
+    b.keepout([(x["x_mm"] - 5.0, x["y_mm"] - XIAO_L / 2,
+                x["x_mm"] + 5.0, end)], cu=(pcbnew.F_Cu,), vias=False)
 
     p1, p2 = it["bat_pads"]
     b.place(load(STOCK_LIB / "Connector_PinHeader_2.54mm.pretty", "PinHeader_1x02_P2.54mm_Vertical"), "BT1",
             p1["x_mm"], p1["y_mm"], 0.0, pads=pads["BT1"])
 
-    pts = json.loads(CONTOUR.read_text())[side]["pcb"]
+    outline = json.loads(CONTOUR.read_text())[side]
+    for i, (sx, sy) in enumerate(((sx, sy) for sx, sy in outline["screws"] if sy > 0), start=1):
+        _mount_hole(b, f"H{i}", sx, sy)
+        clearance = 2.7
+        b.keepout([(sx - clearance, sy - clearance, sx + clearance, sy + clearance)])
+    pts = outline["pcb"]
     _outline(b, pts)
     _edge_keepout(b, pts, EDGE_KEEPOUT_MM)
 
     dst.parent.mkdir(parents=True, exist_ok=True)
     b.board.Save(str(dst))
     ds = b.board.GetDesignSettings()
-    dst.with_suffix(".kicad_pro").write_text(json.dumps({
-        "meta": {"filename": dst.with_suffix(".kicad_pro").name, "version": 1},
-        "board": {"design_settings": {"rules": {
-            "min_track_width": pcbnew.ToMM(ds.m_TrackMinWidth),
-            "min_clearance": pcbnew.ToMM(ds.m_MinClearance),
-            "min_copper_edge_clearance": 0.5,
-        }}},
-    }, indent=2))
-    print(f"wrote {dst}: {len(it['switches'])} switches, {len(b.nets)} nets, USB-C at x={x['x_mm'] + sgn * XIAO_USB_MM:.2f}")
+    project_path = dst.with_suffix(".kicad_pro")
+    original = project_path.read_text() if project_path.exists() else "{}"
+    project = json.loads(original)
+    project.setdefault("meta", {"filename": project_path.name, "version": 1})
+    rules = project.setdefault("board", {}).setdefault("design_settings", {}).setdefault("rules", {})
+    rules.update({
+        "min_track_width": pcbnew.ToMM(ds.m_TrackMinWidth),
+        "min_clearance": pcbnew.ToMM(ds.m_MinClearance),
+        "min_copper_edge_clearance": 0.5,
+    })
+    if project != json.loads(original):
+        project_path.write_text(json.dumps(project, indent=2) + "\n")
+    print(f"wrote {dst}: {len(it['switches'])} switches, {len(b.nets)} nets, USB-C at ({x['x_mm']:.2f}, {x['y_mm'] - XIAO_USB_MM:.2f})")
 
 
 if __name__ == "__main__":

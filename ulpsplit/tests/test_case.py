@@ -1,15 +1,15 @@
 import json
+import math
 from pathlib import Path
 
 import pytest
-from build123d import Axis, Box, Pos, Rot
+from build123d import Box, Kind, Pos, Rot, extrude, offset
 
-from contour import contour
-from gen_case import (FLOOR_T, JOINT_CLEAR, LEDGE_TOP, MAGNET_X, POST_D, TONGUE, USB_HOLE, case_height, make_case,
-                      post_positions)
-from layout import generate
+from contour import contour, screw_positions
+from gen_case import IPAD_EDGE_BOTTOM, PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, joint_layout, make_case, make_plate, zlevels
+from layout import generate, keycap_corners
 from matrix import assign
-from netlist import SW_FP_D, SW_FP_W, board_items, poly_gap, rect_poly
+from netlist import XIAO_L, board_items
 from outline import inner_area
 from parts import load_parts
 
@@ -18,123 +18,171 @@ PARTS = load_parts(DATA / "parts.json")
 LEFT = assign(generate(json.loads((DATA / "layout_params.json").read_text()), PARTS, "left"))
 IW, ID = inner_area(PARTS, "rotated")
 WALL = PARTS["case"]["wall_t"]
+Z = zlevels(PARTS)
 
 
 @pytest.fixture(scope="module")
-def cases():
+def shells():
     return {s: make_case(s, PARTS, board_items(s, LEFT, PARTS)) for s in ("left", "right")}
 
 
-def test_outer_size_within_ipad_half(cases):
-    for side, c in cases.items():
+@pytest.fixture(scope="module")
+def plates():
+    return {s: make_plate(s, PARTS, board_items(s, LEFT, PARTS)) for s in ("left", "right")}
+
+
+def _shp(side):
+    return contour(board_items(side, LEFT, PARTS), PARTS, side)
+
+
+def test_zlevels_stack_up():
+    assert Z["plate_t"] == pytest.approx(0.8)
+    assert Z["pcb_top"] == pytest.approx(0.8 + 0.5 + 0.8)
+    assert Z["deck_bot"] >= 0.8 + PARTS["battery"]["t"] + 0.3 - 1e-9  # 電池の上にふくらみの分
+    assert Z["deck_top"] == pytest.approx(Z["deck_bot"] + 1.0)
+
+
+def test_single_solids(shells, plates):
+    for c in list(shells.values()) + list(plates.values()):
+        assert len(c.solids()) == 1
+
+
+def test_size_within_ipad_half(shells):
+    for side, c in shells.items():
         bb = c.bounding_box()
         assert bb.size.X <= min(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) + 0.01
         limit_y = max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + (TONGUE[2] if side == "left" else 0.0)
         assert bb.size.Y <= limit_y + 0.01
-        assert bb.size.Z == pytest.approx(case_height(PARTS), abs=0.01)
-        pcb_top = LEDGE_TOP + 0.1 + PARTS["pcb"]["t"]
-        assert case_height(PARTS) == pytest.approx(pcb_top + 2.0)  # 壁は基板の上 2 mm まで（キーキャップは壁より上に出る）
-
-
-def test_case_is_lighter_than_rectangle(cases):
-    """キーの形に沿わせ、底を肉抜きして、長方形のトレイ（約 20 cm³）より軽い。"""
-    for c in cases.values():
-        assert c.volume < 13_000
-
-
-def test_single_solid(cases):
-    for c in cases.values():
-        assert len(c.solids()) == 1
-
-
-def _pcb_slab(side, z0, h):
-    from build123d import extrude, Plane
-    face = contour(board_items(side, LEFT, PARTS), PARTS, side)["pcb"]
-    return Pos(0, 0, z0) * extrude(face, h)
+        assert bb.max.Z == pytest.approx(Z["deck_top"])
+        assert bb.min.Z == pytest.approx(IPAD_EDGE_BOTTOM)
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_pcb_fits_without_collision(cases, side):
-    assert (cases[side] & _pcb_slab(side, LEDGE_TOP + 0.01, PARTS["pcb"]["t"])).volume < 1e-6
-
-
-@pytest.mark.parametrize("side", ["left", "right"])
-def test_pcb_rests_on_supports(cases, side):
-    assert (cases[side] & _pcb_slab(side, LEDGE_TOP - 0.05, 0.05)).volume > 1.0
-
-
-def test_posts_clear_switch_pads():
-    items = board_items("left", LEFT, PARTS)
-    posts = post_positions(items, PARTS)
-    assert len(posts) >= 6
-    for x, y in posts:
-        post = rect_poly(x, y, 2.0, 2.0, 0.0)
-        for s in items["switches"]:
-            assert poly_gap(post, rect_poly(s["x_mm"], s["y_mm"], SW_FP_W, SW_FP_D, s["rot_deg"])) >= 0.8
-        bx0, by0, bx1, by1 = items["battery"]
-        assert not (bx0 - 1 < x < bx1 + 1 and by0 - 1 < y < by1 + 1)
-
-
-@pytest.mark.parametrize("side", ["left", "right"])
-def test_usb_hole_passes_plug_overmold(cases, side):
-    items = board_items(side, LEFT, PARTS)
-    w, h = USB_HOLE
-    assert w >= 13.0 and h >= 7.0  # AGENTS.md: USB-C の穴は 13 × 7 mm 以上
-    x = items["xiao"]
-    xw = IW + WALL / 2 if side == "left" else -WALL / 2
-    z = FLOOR_T + PARTS["pcb"]["underside_clear"] + PARTS["pcb"]["t"] + PARTS["xiao"]["h_total"] - 1.6
-    plug = Pos(xw, x["y_mm"], z) * Box(WALL + 2.0, 12.35, 6.5)  # USB-C プラグの根元の最大寸法
-    assert (cases[side] & plug).volume < 1e-6
-
-
-def test_tongue_fits_groove_when_joined(cases):
-    """持ち歩くとき: 右を縦の軸で 180° 回して奥の辺どうしを合わせると、重ならずに凸が凹に入る。"""
-    joint_y = -(WALL + 2.0 + JOINT_CLEAR)
-    right = Pos(IW / 2, joint_y, 0) * (Rot(0, 0, 180) * (Pos(-IW / 2, -joint_y, 0) * cases["right"]))
-    assert (cases["left"] & right).volume < 1e-6
-    bl, br = cases["left"].bounding_box(), right.bounding_box()
-    assert bl.min.X == pytest.approx(br.min.X, abs=0.01) and bl.max.X == pytest.approx(br.max.X, abs=0.01)
-
-
-def test_magnets_between_tongues():
-    for x in MAGNET_X:
-        for x0, x1 in ((TONGUE[0], TONGUE[1]), (IW - TONGUE[1], IW - TONGUE[0])):
-            assert not (x0 - 4 < x < x1 + 4)
-
-
-@pytest.mark.parametrize("side", ["left", "right"])
-def test_pcb_edge_rests_on_ledge(cases, side):
-    """基板の縁（幅 0.4 mm の帯）の下に段がある。柱だけで支えていない。"""
-    from build123d import Kind, extrude, offset
-    face = contour(board_items(side, LEFT, PARTS), PARTS, side)["pcb"]
+def test_pcb_fits_and_lip_holds_its_edge(shells, side):
+    face = _shp(side)["pcb"]
+    max_pcb = offset(face, 0.59, kind=Kind.ARC)
+    pcb = Pos(0, 0, Z["pcb_top"] - PARTS["pcb"]["t"]) * extrude(max_pcb, PARTS["pcb"]["t"])
+    assert (shells[side] & pcb).volume < 1e-3
+    # 基板の縁のすぐ上（0.05 mm）に、縁の出っ張りがある
     ring = face - offset(face, -0.4, kind=Kind.ARC)
-    band = Pos(0, 0, LEDGE_TOP - 0.05) * extrude(ring, 0.05)
-    assert (cases[side] & band).volume > 0.5 * band.volume
+    band = Pos(0, 0, Z["pcb_top"]) * extrude(ring, 0.05)
+    assert (shells[side] & band).volume > 0.3 * band.volume
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_floor_has_windows_and_posts_stand_on_ribs(cases, side):
-    from gen_case import floor_windows
-    items = board_items(side, LEFT, PARTS)
-    w = floor_windows(items, PARTS, side)
-    assert w is not None and w.area > 1500  # 底の肉抜き（mm²）
-    for x, y in post_positions(items, PARTS):
-        # 柱の真下は窓ではない
-        from build123d import Rectangle
-        under = (Pos(x, y) * Rectangle(POST_D, POST_D)) & w
-        assert under is None or under.area < 1e-3
+def test_battery_and_xiao_clear(shells, side):
+    it = board_items(side, LEFT, PARTS)
+    bx0, by0, bx1, by1 = it["battery"]
+    bat = Pos((bx0 + bx1) / 2, (by0 + by1) / 2, Z["plate_t"] + PARTS["battery"]["t"] / 2) * Box(bx1 - bx0, by1 - by0, PARTS["battery"]["t"])
+    assert (shells[side] & bat).volume < 1e-3
+    x = it["xiao"]
+    xiao = Pos(x["x_mm"], x["y_mm"], Z["pcb_top"] + PARTS["xiao"]["h_total"] / 2) * Box(17.8, XIAO_L, PARTS["xiao"]["h_total"])
+    assert (shells[side] & xiao).volume < 1e-3
 
 
-def test_physical_case_is_right_handed(cases):
-    """書き出すケースは実物の向き（Z が上、y は奥が正）。配列の座標（y は手前が正）のままだと鏡像になる。
-    左手側: 上から見て、USB-C の穴は右（+x）、合わせ目の凸は奥（+y）、親指のキーは手前（−y）。"""
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_keycaps_move_freely(shells, side):
+    """キーキャップのスカートが全ストローク下がっても、上面カバーに当たらない。"""
+    from contour import face_from_points
+    from gen_keycap import make_keycap
+
+    k = PARTS["keycap"]
+    skirt_bottom = make_keycap(k["w"], k["d"], False).bounding_box().min.Z
+    pressed_bottom = Z["pcb_top"] + PARTS["ulp"]["height_above_pcb"] + skirt_bottom - PARTS["ulp"]["travel"]
+    for s in board_items(side, LEFT, PARTS)["switches"]:
+        cap = Pos(0, 0, pressed_bottom) * extrude(face_from_points(keycap_corners(s, PARTS)), 10)
+        assert (shells[side] & cap).volume < 1e-3
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_usb_plug_reaches_receptacle(shells, plates, side):
+    """ケーブルの根元が、底板を取り付けた状態でコネクタの入口まで通る。"""
+    x = board_items(side, LEFT, PARTS)["xiao"]
+    zc = Z["pcb_top"] + PARTS["xiao"]["h_total"] - USB_H / 2
+    # 樹脂の造形誤差 0.2 mm と XIAO のはんだ付けずれ 0.3 mm を見込む。
+    allowance = 0.5
+    # フットプリント上の入口と Seeed の寸法から見積もった入口のうち、奥にある方を使う。
+    connector_y = max(0.0, x["y_mm"] - XIAO_L / 2 + PARTS["xiao"]["usb_inset"]) + allowance
+    outside = -10.0
+    plug = Pos(x["x_mm"], (outside + connector_y) / 2, zc) * Box(
+        12.35 + 2 * allowance, connector_y - outside, 6.5 + 2 * allowance,
+    )
+    assert USB_HOLE[0] >= 13.0
+    assert (shells[side] & plug).volume < 1e-3
+    assert (plates[side] & plug).volume < 1e-3
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
+    it = board_items(side, LEFT, PARTS)
+    p = plates[side]
+    screws = screw_positions(it, PARTS, _shp(side))
+    for sx, sy in screws:
+        rod = Pos(sx, sy, 0.4) * Box(1.4, 1.4, 2.0)  # 角までの半径 0.99 mm（穴は φ2.2）
+        assert (p & rod).volume < 1e-6  # 穴が開いている
+    outer_area = _shp(side)["outer"].area
+    hole_area = len(screws) * math.pi * (PLATE_HOLE_D / 2) ** 2
+    assert p.volume == pytest.approx((outer_area - hole_area) * Z["plate_t"], abs=1e-3)
+    bx0, by0, bx1, by1 = it["battery"]
+    under = Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0.4) * Box(bx1 - bx0 - 1, by1 - by0 - 1, 0.6)
+    assert (p & under).volume == pytest.approx(under.volume, rel=1e-3)  # 電池の下は塞ぐ
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_shell_has_screw_pilots(shells, side):
+    it = board_items(side, LEFT, PARTS)
+    for sx, sy in screw_positions(it, PARTS, _shp(side)):
+        pilot = Pos(sx, sy, Z["deck_bot"] - 0.3) * Box(1.0, 1.0, 0.4)
+        assert (shells[side] & pilot).volume < 1e-6  # 下穴
+        ring = Pos(sx + 1.4, sy, Z["deck_bot"] - 0.3) * Box(0.3, 0.3, 0.4)
+        assert (shells[side] & ring).volume > 1e-3  # 下穴のまわりは肉がある
+
+
+def test_tongue_fits_groove_when_joined(shells):
+    """持ち歩くとき: 右を縦の軸で 180° 回して奥の辺どうしを合わせると、重ならずに凸が凹に入る。"""
+    joint_y = -(WALL + 2.0 + 0.4)
+    right = Pos(IW / 2, joint_y, 0) * (Rot(0, 0, 180) * (Pos(-IW / 2, -joint_y, 0) * shells["right"]))
+    assert (shells["left"] & right).volume < 1e-6
+    bl, br = shells["left"].bounding_box(), right.bounding_box()
+    assert bl.min.X == pytest.approx(br.min.X, abs=0.01)
+
+
+def test_joint_features_avoid_usb():
+    jl = joint_layout(PARTS, board_items("left", LEFT, PARTS))
+    ux = board_items("left", LEFT, PARTS)["xiao"]["x_mm"]
+    for a, b in jl["tongues"]:
+        assert b < ux - USB_HOLE[0] / 2 - 2 or a > ux + USB_HOLE[0] / 2 + 2
+    for mx in jl["magnets"]:
+        assert abs(mx - ux) > USB_HOLE[0] / 2 + 3
+
+
+def test_physical_case_is_right_handed(shells):
+    """書き出すケースは実物の向き（Z が上、y は奥が正）。左手側: 合わせ目の凸は奥（+y）、親指は手前（−y）。"""
     from gen_case import physical
-    p = physical(cases["left"])
-    bb = p.bounding_box()
-    assert bb.max.Y == pytest.approx(WALL + 2.4 + TONGUE[2], abs=0.01)  # 奥の面 ＋ 凸
-    assert bb.min.Y < -80  # 手前（親指の側）
-    # USB-C の穴は右の壁: 右の壁の XIAO の高さの所を通る棒が、ケースに当たらない
-    items = board_items("left", LEFT, PARTS)
-    z = FLOOR_T + PARTS["pcb"]["underside_clear"] + PARTS["pcb"]["t"] + PARTS["xiao"]["h_total"] - 1.6
-    rod = Pos(IW + WALL / 2, -items["xiao"]["y_mm"], z) * Box(WALL + 2, 1.0, 1.0)
-    assert (p & rod).volume < 1e-6
+    bb = physical(shells["left"]).bounding_box()
+    assert bb.max.Y == pytest.approx(WALL + 2.4 + TONGUE[2], abs=0.01)
+    assert bb.min.Y < -80
+
+
+@pytest.mark.parametrize("side, ipad_x, ipad_y", [("left", 56.09, 130.52), ("right", 133.45, 130.80)])
+def test_ipad_pockets_align_with_magnets_and_clear_the_plate(shells, plates, side, ipad_x, ipad_y):
+    from export_3d import carry_matrix, carry_y_offset, ipad_outline
+
+    assert (shells[side] & plates[side]).volume < 1e-6
+    bb = shells[side].bounding_box()
+    edge = bb.max.X - 0.7 if side == "left" else bb.min.X + 0.7
+    side_strip = Pos(edge, 34, Z["deck_top"] - 0.2) * Box(0.6, 48, 0.2)
+    assert (shells[side] & side_strip).volume == pytest.approx(side_strip.volume)
+
+    ipad = PARTS["ipad"]
+    m = carry_matrix(side, PARTS, carry_y_offset(PARTS, _shp("left")["outer"]))
+    carried = Pos(m[0][3], m[1][3]) * Rot(0, 0, 90 if side == "left" else -90) * shells[side]
+    boundary = extrude(offset(ipad_outline(PARTS), -1.0, kind=Kind.ARC), 10)
+    assert (carried - boundary).volume < 1e-6
+
+    x = ipad_x - ipad["h"] / 2
+    y = ipad_y - ipad["w"] / 2
+    insert = Pos(x, y, 0.5) * Box(3.8, 2.8, 0.5)
+    cover_above_insert = Pos(x, y, 1.5) * Box(3.8, 2.8, 0.5)
+    assert (carried & insert).volume < 1e-6
+    assert (carried & cover_above_insert).volume == pytest.approx(cover_above_insert.volume)

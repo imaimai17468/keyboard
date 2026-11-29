@@ -4,10 +4,9 @@
 座標はケースの内側の領域（ulpsplit/scripts/outline.py の inner_area、向きは rotated）で、
 原点は打つときの奥・左の内側の角、x は右、y は手前、単位 mm。奥の辺が左右の合わせ目。
 - キーはキーキャップの囲みの左奥を、壁から case.joint_clear 離して置く
-- XIAO nRF52840 Plus はキーの右の帯の奥に表向きで置き、USB-C を右の壁に向ける（口の先を壁の内側の面に合わせる。
-  壁の厚さ分はケースの側で内側から削る）。右手側は全体を左右に鏡写しにし、XIAO は 180° 回して USB-C を左の壁へ
-- 電池は XIAO の手前、ケースの底に直接置く。基板はその分を切り欠く。電池の線は切り欠きの左のパッド BT1 に付ける
-- ダイオードはスイッチの手前、キーキャップどうしの隙間に表向きで置く（押したキーキャップのふちに当たらない）
+- XIAO nRF52840 Plus は主のキーの内側に表向きで置き、USB-C を左右とも奥の壁に向ける
+- 電池は XIAO の手前、底板に直接置く。基板は電池の逃げを切り欠き、線は隣のパッド BT1 に付ける
+- ダイオードは主のキーでは手前、親指のキーでは奥に表向きで置く
 - col2row: スイッチのパッド 1 = 列、パッド 2 = ダイオードの陽極（2）、ダイオードの陰極（1）= 行
 """
 from __future__ import annotations
@@ -33,6 +32,9 @@ PART_GAP_MM = 1.0
 NOTCH_CLEAR_MM = 0.5  # 電池と基板の切り欠きのすき間
 BAT_PAD_FROM_NOTCH_MM = 2.5
 BACK_CORNER_R_MM = 1.0
+KEY_TO_BATTERY_MM = 0.6
+KEY_TO_XIAO_MM = 3.0  # キーキャップと XIAO 基板の端の間。窓の間にカバーを残す
+ANTENNA_KEEPOUT_MM = 7.0  # XIAO のアンテナの先に部品と配線を置かない長さ（macjis と同じ）
 COPPER_EDGE_MM = 0.5  # 銅箔と基板の端の距離（.kicad_pro の min_copper_edge_clearance と同じ）
 XIAO_COPPER_HALF_Y = 8.255 + 2.032 / 2  # XIAO の中心から端子のパッドの外側まで（y）
 # XIAO の手前の端子と電池の切り欠きの間に空ける、配線の通り道。XIAO は右が USB-C の壁、上が基板の端、
@@ -68,14 +70,19 @@ def _left_items(keys: list[dict], parts: dict) -> dict:
         # 親指は手前に出すと外形が iPad の半分からはみ出すので、奥側（主のキーとの間）に置く
         ox, oy = _rot(0.0, -DIODE_OFFSET_MM if k.get("kind") == "thumb" else DIODE_OFFSET_MM, k["rot_deg"])
         diodes.append({"ref": f"D{i}", "x_mm": k["x_mm"] + ox, "y_mm": k["y_mm"] + oy, "rot_deg": k["rot_deg"]})
-    xiao_y = c + COPPER_EDGE_MM + XIAO_COPPER_HALF_Y
-    xiao = {"x_mm": iw - XIAO_USB_MM, "y_mm": xiao_y, "rot_deg": 0.0, "front": True}
-    bx1 = iw - c
-    by0 = xiao_y + XIAO_COPPER_HALF_Y + COPPER_EDGE_MM + ROUTE_CHANNEL_MM + NOTCH_CLEAR_MM
-    battery = (bx1 - parts["battery"]["w"], by0, bx1, by0 + parts["battery"]["l"])
-    px = battery[0] - NOTCH_CLEAR_MM - BAT_PAD_FROM_NOTCH_MM
-    bat_pads = [{"ref": "BT1", "pad": "1", "net": "BAT+", "x_mm": px, "y_mm": by0 + 4.0},
-                {"ref": "BT1", "pad": "2", "net": "GND", "x_mm": px, "y_mm": by0 + 4.0 + 2.54}]
+    # XIAO は主のキーの右にすき間を空けて置き、USB-C を奥の壁（y = 0 が壁の内側の面）へ向ける。
+    # KiCad の向き 90° で、フットプリントの +x（USB-C）が −y（奥）を向く。アンテナは手前を向く
+    main_right = max(p[0] for k in ks if k.get("kind", "main") == "main" for p in keycap_corners(k, parts))
+    xiao_x = main_right + KEY_TO_XIAO_MM + XIAO_W / 2
+    xiao = {"x_mm": xiao_x, "y_mm": XIAO_USB_MM, "rot_deg": 90.0, "front": True}
+    # 電池は XIAO の手前、アンテナの先 ANTENNA_KEEPOUT_MM を空けて縦に置く（主キーと親指の間）
+    bx0 = main_right + KEY_TO_BATTERY_MM
+    by0 = XIAO_USB_MM + XIAO_L / 2 + ANTENNA_KEEPOUT_MM + NOTCH_CLEAR_MM
+    battery = (bx0, by0, bx0 + parts["battery"]["w"], by0 + parts["battery"]["l"])
+    # 電池の線のパッドは電池の奥の端の右
+    px = battery[2] + NOTCH_CLEAR_MM + BAT_PAD_FROM_NOTCH_MM
+    bat_pads = [{"ref": "BT1", "pad": "1", "net": "BAT+", "x_mm": px, "y_mm": by0 + 2.0},
+                {"ref": "BT1", "pad": "2", "net": "GND", "x_mm": px, "y_mm": by0 + 2.0 + 2.54}]
     r_front = max(parts["ipad"]["corner_r"] - parts["case"]["wall_t"] - c, BACK_CORNER_R_MM)
     outline = {"x0": c, "y0": c, "x1": iw - c, "y1": id_ - c, "r_front": r_front, "r_back": BACK_CORNER_R_MM,
                "notch": (battery[0] - NOTCH_CLEAR_MM, battery[1] - NOTCH_CLEAR_MM, iw - c, battery[3] + NOTCH_CLEAR_MM)}
@@ -89,7 +96,7 @@ def _mirror(items: dict, iw: float) -> dict:
     o = items["outline"]
     nx0, ny0, nx1, ny1 = o["notch"]
     return {"switches": [m(s) for s in items["switches"]], "diodes": [m(d) for d in items["diodes"]],
-            "xiao": {**items["xiao"], "x_mm": iw - items["xiao"]["x_mm"], "rot_deg": 180.0},
+            "xiao": {**items["xiao"], "x_mm": iw - items["xiao"]["x_mm"]},  # USB-C は左右とも奥（向きはそのまま）
             "battery": (iw - bx1, by0, iw - bx0, by1),
             "bat_pads": [{**p, "x_mm": iw - p["x_mm"]} for p in items["bat_pads"]],
             "outline": {**o, "x0": iw - o["x1"], "x1": iw - o["x0"], "notch": (iw - nx1, ny0, iw - nx0, ny1)}}

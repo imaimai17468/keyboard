@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""左右のケース（樹脂の 3D 造形、JLC3DP）を作る。
+"""左右のケース（上面カバー ＋ 底板）を作る。2026-11-29 に、使う人と決めた構造（案 A）。
 
-座標は ulpsplit/scripts/netlist.py と同じ（ケースの内側の左奥の角が原点、x 右、y 手前、z 上、mm）。
+- 上面カバー（樹脂の 3D 造形、JLC3DP）: 壁と上面が一体。上面にはキーごとの開口と XIAO の窓を設け、
+  キーの間と電池の上を覆う。壁の内側の縁の出っ張り（LIP）で基板の縁を上から押さえる
+- 底板（FR-4 0.8 mm、JLCPCB で銅の無い基板として作る）: 外形は上面カバーの本体に沿う。ネジ穴以外は閉じ、基板と電池の裏を覆う
+- 基板は底板の上の絶縁フォーム（0.5 mm）に載り、上面カバーの縁の出っ張りと、手前のネジの柱で押さえられる
+- ネジ（M2 タッピング）は底板の下から上面カバーへ。奥の厚い壁に 2 本、手前は部品を避けた所に 1〜2 本（contour.screw_positions）。
+  手前のネジは基板の穴も通る
+- 電池は基板の切り欠きから底板の上に直接置く。上面は電池の上にふくらみの分（BAT_SWELL）を空ける
+- USB-C は奥の壁（合わせ目の側）。上が開いた切り欠き
+- 合わせ目: 左の奥の面に凸（TONGUE）、右に凹（凸 ＋ すき間 JOINT_CLEAR）。凸凹と磁石の位置は左手側で決め、右は鏡写し。
+  持ち歩くときは左右を 90° 回して奥の辺どうしを合わせる（右から見ると左を 180° 回した向き）
+- iPad 側の固定: 片方の長辺にある画面側の磁石に、左右のケース側縁の裏の鉄片を吸着させる
+
+座標は ulpsplit/scripts/netlist.py と同じ（上から見て x 右、y 手前、z 上、mm。z = 0 が底板の下面）。
 書き出すときだけ physical() で y を反転して、実物の向き（右手系）にする（そのままだと鏡像）。
-z = 0 がケースの底面。外形は iPad mini の半分（向きは rotated）: 幅 = 短い辺、奥行き = 長い辺 / 2。
-- 外形・空洞はキーの形に沿う（ulpsplit/scripts/contour.py）。奥の辺だけはまっすぐで、左右の合わせ目
-- 奥の壁の厚さ = 壁 + 凸の出っ張り + すき間（outline.py の inner_area と同じ）
-- 底は肉抜きの窓を開け、柱を通るリブと横のリブを残す（floor_windows）
-- 基板は内周の段（幅 LEDGE_W）と、キーの間の柱（φ2）に載せ、薄い両面テープ（TAPE_T）で留める。ネジは使わない
-- 電池の所は段を切り、電池は底に直接置く
-- 壁は低く（基板の上 WALL_ABOVE_PCB まで）、キーキャップを囲まない。持ち歩くときはキーを外に向け、底を画面に当てる
-- USB-C の穴（USB_HOLE）は XIAO の口の前の壁を、上が開いた切り欠きにする。口の先は壁の内側の面
-- 合わせ目: 左の奥の面に凸（TONGUE）、右の奥の面に凹（凸 ＋ すき間 JOINT_CLEAR）。持ち歩くときは右を 180° 回して
-  奥の辺どうしを合わせる。凸凹の間に、左右を引き付ける磁石の穴（MAGNET_X）。左右で極を逆にして入れる
 
 usage: .venv/bin/python ulpsplit/scripts/gen_case.py ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/build/case
 """
@@ -22,161 +24,203 @@ import json
 import sys
 from pathlib import Path
 
-from build123d import Axis, Box, Cylinder, Pos, Rot, export_step, export_stl, fillet
+from build123d import Box, Circle, Cylinder, Kind, Plane, Pos, RectangleRounded, Rot, export_step, export_stl, extrude, mirror, \
+    offset
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
-from stackup import stackup  # noqa: E402
 
-FLOOR_T = 1.0  # parts.json の case.floor_t と同じ（テストで使うので定数にも置く）
-JOINT_CLEAR = 0.4  # case.joint_clear と同じ
-TAPE_T = 0.1  # 基板を留める両面テープの厚さ
-LEDGE_W = 0.8
-LEDGE_TOP = FLOOR_T + 0.5 - TAPE_T  # 底 ＋ 裏のはんだのすき間（pcb.underside_clear）− テープ
-POST_D = 2.0
-POST_CLEAR = 0.8  # 柱とスイッチの銅箔の距離
-USB_HOLE = (13.6, 7.6)  # 幅（y）× 高さ（z）。AGENTS.md の 13 × 7 mm 以上に、XIAO の半田付けの位置のずれ（±0.3）を足す
-USB_H = 3.2  # USB-C の口の高さ（XIAO の h_total の上端から下へ半分が口の中心）
-TONGUE = (20.0, 50.0, JOINT_DEPTH_MM, 2.0)  # 凸の x の範囲（左端から。右端からも同じ）、出っ張り、高さ
+PCB_FIT_ALLOWANCE = 0.2  # 樹脂カバー側を片側 0.2 mm 広げ、基板外形には手を加えない
+BAT_SWELL = 0.3  # 電池のふくらみに空ける分
+DECK_T = 1.0  # 上面の厚さ
+LIP_W = 0.8  # 縁の出っ張りが基板の縁にかかる幅
+LIP_H = 0.5
+USB_HOLE = (13.6, 7.6)  # 幅（x）× 高さ（z）。AGENTS.md の 13 × 7 mm 以上に、XIAO の半田付けの位置のずれを足す
+USB_H = 3.2
+USB_RELIEF_MM = 1.6  # 壁の内面から奥へ削り込み、プラグの樹脂部を通す
+TONGUE = (8.0, 33.0, JOINT_DEPTH_MM, 2.0)  # 1 つ目の凸の x の範囲（空洞の左端から）、出っ張り、高さ
+TONGUE_2 = (40.0, 65.0)  # 2 つ目の凸
 MAGNET_POCKET_CLEAR = 0.3
-BACK_R = 1.0
+PILOT_D = 1.6  # M2 タッピングネジの下穴
+PLATE_HOLE_D = 2.2
+
+# Apple iPad mini 6 寸法図 PDF p.5。縦向きの左下からの X・Y と、鉄片用ポケットの長さ。
+# https://developer.apple.com/download/files/accessories/dimensional-drawings/ipad-mini-6th-generation.pdf
+IPAD_FRONT_MAGNETS = {"left": (130.52, 56.09, 12.0), "right": (130.80, 133.45, 5.0)}
+IPAD_EDGE_END_Y = 61.0  # 側縁の直線部分が親指側の斜辺につながる位置
+IPAD_EDGE_BOTTOM = 0.20  # 底板の下面より上に置き、画面との間に保護材を入れる
+IPAD_POCKET_W = 3.6
+IPAD_POCKET_D = 0.65
 
 
-WALL_ABOVE_PCB = 2.0  # 壁の上端は基板の上 2 mm まで。キーキャップとスイッチの上半分は壁より上に出る
+def zlevels(parts: dict) -> dict:
+    plate_t = parts["case"]["floor_t"]
+    pcb_z0 = plate_t + parts["pcb"]["underside_clear"]
+    pcb_top = pcb_z0 + parts["pcb"]["t"]
+    deck_bot = max(plate_t + parts["battery"]["t"] + BAT_SWELL, pcb_top + LIP_H + 0.5)
+    return {"plate_t": plate_t, "pcb_z0": pcb_z0, "pcb_top": pcb_top, "deck_bot": deck_bot, "deck_top": deck_bot + DECK_T}
 
 
-def case_height(parts: dict) -> float:
-    """ケースの壁の上端の高さ（底面から）。本体の厚さ（キーキャップの天面まで）は stackup の total。"""
-    return LEDGE_TOP + TAPE_T + parts["pcb"]["t"] + WALL_ABOVE_PCB
-
-
-def _magnet_x(iw: float) -> tuple[float, float]:
-    return (iw / 2 - 12.0, iw / 2 + 12.0)
-
-
-MAGNET_X = _magnet_x(134.75 - 2 * 1.2)  # テスト用（parts.json の値での位置）
-
-
-def _rounded_box(x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, r_front: float, r_back: float):
-    b = Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(x1 - x0, y1 - y0, z1 - z0)
-    verts = b.edges().filter_by(Axis.Z)
-    front = [e for e in verts if e.center().Y > (y0 + y1) / 2]
-    back = [e for e in verts if e.center().Y <= (y0 + y1) / 2]
-    b = fillet(front, r_front)
-    if r_back > 0:
-        b = fillet([e for e in b.edges().filter_by(Axis.Z) if e.center().Y <= (y0 + y1) / 2], r_back)
-    return b
-
-
-def post_positions(items: dict, parts: dict) -> list[tuple[float, float]]:
-    """主のキーの 2 × 2 の組の真ん中に柱を立てる。スイッチの銅箔と電池から離れた所だけ。"""
-    from netlist import SW_FP_D, SW_FP_W, poly_gap, rect_poly
-
-    sw = items["switches"]
-    out = []
-    for c in range(4):
-        for r in range(2):
-            ks = [sw[(c + dc) * 3 + (r + dr)] for dc in (0, 1) for dr in (0, 1)]
-            x = sum(k["x_mm"] for k in ks) / 4
-            y = sum(k["y_mm"] for k in ks) / 4
-            post = rect_poly(x, y, POST_D, POST_D, 0.0)
-            if any(poly_gap(post, rect_poly(s["x_mm"], s["y_mm"], SW_FP_W, SW_FP_D, s["rot_deg"])) < POST_CLEAR
-                   for s in sw):
-                continue
-            bx0, by0, bx1, by1 = items["battery"]
-            if bx0 - 1 < x < bx1 + 1 and by0 - 1 < y < by1 + 1:
-                continue
-            out.append((x, y))
-    return out
-
-
-WINDOW_MARGIN = 1.5  # 窓と段・柱・電池の間に残す底の幅
-RIB_W = 1.6  # 柱を通る縦のリブと、横のリブの幅
-RIB_PITCH_Y = 22.0  # 横のリブの間隔
-
-
-def floor_windows(items: dict, parts: dict, side: str):
-    """底に開ける窓（肉抜き）の面。段の内側から WINDOW_MARGIN 離し、電池の下と柱のまわりは残す。
-    柱は縦のリブ（柱の x を通る）で前後の枠につながり、横のリブで縦のリブどうしをつなぐ。"""
-    from build123d import Circle, Kind, Rectangle, offset
-
+def joint_layout(parts: dict, left_items: dict) -> dict:
+    """左手側の座標で、合わせ目の凸・磁石の位置（右はこの鏡写し）。"""
     from contour import contour
 
-    cav = contour(items, parts, side)["cavity"]
-    region = offset(cav, -(LEDGE_W + WINDOW_MARGIN), kind=Kind.ARC)
-    bx0, by0, bx1, by1 = items["battery"]
-    m = WINDOW_MARGIN
-    keep = [Pos((bx0 + bx1) / 2, (by0 + by1) / 2) * Rectangle(bx1 - bx0 + 2 * m, by1 - by0 + 2 * m)]
-    bb = cav.bounding_box()
-    for x, y in post_positions(items, parts):
-        keep.append(Pos(x, y) * Circle(POST_D / 2 + m))
-        keep.append(Pos(x, (bb.min.Y + bb.max.Y) / 2) * Rectangle(RIB_W, bb.size.Y + 10))
-    y = bb.min.Y + RIB_PITCH_Y
-    while y < bb.max.Y:
-        keep.append(Pos((bb.min.X + bb.max.X) / 2, y) * Rectangle(bb.size.X + 10, RIB_W))
-        y += RIB_PITCH_Y
-    w = region
-    for k in keep:
-        w = w - k
-    return w
+    cb = contour(left_items, parts, "left")["cavity"].bounding_box()
+    x0 = cb.min.X
+    ux = left_items["xiao"]["x_mm"]
+    mags = [x0 + (TONGUE[1] + TONGUE_2[0]) / 2]
+    m2 = x0 + TONGUE_2[1] + 7.0
+    if abs(m2 - ux) > USB_HOLE[0] / 2 + 3:
+        mags.append(m2)
+    return {"tongues": [(x0 + TONGUE[0], x0 + TONGUE[1]), (x0 + TONGUE_2[0], x0 + TONGUE_2[1])], "magnets": mags}
+
+
+def _left_items(side: str, items: dict, parts: dict) -> dict:
+    from contour import _unmirror
+
+    return items if side == "left" else _unmirror(items, inner_area(parts, "rotated")[0])
+
+
+def _mirror_x(shape, parts: dict):
+    return mirror(shape, Plane.YZ.offset(inner_area(parts, "rotated")[0] / 2))
+
+
+def _shell_left(side: str, parts: dict, li: dict):
+    from contour import BOSS_D, contour, screw_positions
+
+    z = zlevels(parts)
+    wall = parts["case"]["wall_t"]
+    shp = contour(li, parts, "left")
+    cavity = offset(shp["cavity"], PCB_FIT_ALLOWANCE, kind=Kind.ARC)
+    outer = _cover_outer(parts, shp)
+    h = z["deck_top"] - z["plate_t"]
+    shell = Pos(0, 0, z["plate_t"]) * extrude(outer, h)
+    # 側縁を底板の下端近くまで伸ばす。底板との間は片側 0.6 mm 空ける。
+    skirt = outer - offset(shp["outer"], 0.6, kind=Kind.ARC)
+    shell = shell + Pos(0, 0, IPAD_EDGE_BOTTOM) * extrude(skirt, z["plate_t"] - IPAD_EDGE_BOTTOM + 0.01)
+    pocket = _ipad_pocket(side, parts, shp["outer"])
+    recess = Pos(0, 0, IPAD_EDGE_BOTTOM - 1) * extrude(pocket, IPAD_POCKET_D + 1)
+    shell = shell - recess
+    shell = shell - Pos(0, 0, z["plate_t"] - 1) * extrude(cavity, z["deck_bot"] - z["plate_t"] + 1)
+    # 上面の開口（空洞の中だけを切る）
+    shell = shell - Pos(0, 0, z["deck_bot"] - 1) * extrude(shp["opening"] & cavity, DECK_T + 2)
+    # 縁の出っ張り: 空洞の内周から LIP_W + すき間の幅、基板の上面から LIP_H。電池と電池の線のパッドのまわりは切る
+    c = parts["case"]["joint_clear"]
+    ring = cavity - offset(shp["cavity"], -(c + LIP_W), kind=Kind.ARC)
+    lip = Pos(0, 0, z["pcb_top"]) * extrude(ring, LIP_H)
+    bx0, by0, bx1, by1 = li["battery"]
+    lip = lip - Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0) * Box(bx1 - bx0 + 1.0, by1 - by0 + 1.0, 20)
+    for p in li["bat_pads"]:
+        lip = lip - Pos(p["x_mm"], p["y_mm"], 0) * Box(4.0, 4.0, 20)
+    shell = shell + lip
+    # ネジ: 手前は上面から下がる柱（基板の上面まで）、奥は厚い壁。どちらも下穴
+    for sx, sy in screw_positions(li, parts, shp):
+        if sy > 0:
+            shell = shell + Pos(sx, sy, (z["pcb_top"] + z["deck_bot"]) / 2 + 0.01) * Cylinder(BOSS_D / 2, z["deck_bot"] - z["pcb_top"] + 0.02)
+        top = z["deck_top"] - 0.5
+        shell = shell - Pos(sx, sy, (z["plate_t"] - 1 + top) / 2) * Cylinder(PILOT_D / 2, top - z["plate_t"] + 1)
+    # USB-C（奥の壁、上が開いた切り欠き）
+    x = li["xiao"]
+    zc = z["pcb_top"] + parts["xiao"]["h_total"] - USB_H / 2
+    back_t = wall + JOINT_DEPTH_MM + c
+    z_lo = zc - USB_HOLE[1] / 2
+    y_out, y_in = -back_t - 1.0, USB_RELIEF_MM
+    z_hi = z["deck_top"] + 1.0
+    plug_relief = Pos(x["x_mm"], (y_out + y_in) / 2, (z_lo + z_hi) / 2) * Box(
+        USB_HOLE[0], y_in - y_out, z_hi - z_lo,
+    )
+    shell = shell - plug_relief
+    # 左右を引き付ける磁石の穴（奥の面）
+    md = parts["magnet"]["d"] + MAGNET_POCKET_CLEAR
+    mt = parts["magnet"]["t"] + 0.2
+    zm = (z["plate_t"] + z["deck_top"]) / 2
+    for mx in joint_layout(parts, li)["magnets"]:
+        shell = shell - Pos(mx, -back_t + mt / 2 - 0.01, zm) * (Rot(90, 0, 0) * Cylinder(md / 2, mt + 0.02))
+    return shell
+
+
+def _cover_outer(parts: dict, shp: dict):
+    from contour import _hull, face_from_points, outer_with_back
+
+    bb = shp["outer"].bounding_box()
+    center = (bb.min.X + bb.max.X) / 2
+    magnet_x = max(location[0] for location in IPAD_FRONT_MAGNETS.values())
+    edge = center + magnet_x - parts["ipad"]["w"] / 2 + IPAD_POCKET_W / 2 + 0.9
+    profile_edge = edge - parts["case"]["wall_t"]
+    points = [(v.X, v.Y) for v in shp["profile"].vertices()]
+    profile = face_from_points(_hull(points + [(profile_edge, 0.0), (profile_edge, IPAD_EDGE_END_Y)]))
+    return outer_with_back(profile, parts)
+
+
+def _ipad_pocket(side: str, parts: dict, core_outline):
+    # 合体時はケースの奥辺が iPad の長手方向の中央に来る。右カバーの形は後で x 方向に反転する。
+    bb = core_outline.bounding_box()
+    magnet_x, magnet_y, length = IPAD_FRONT_MAGNETS[side]
+    x = (bb.min.X + bb.max.X) / 2 + magnet_x - parts["ipad"]["w"] / 2
+    joint_wall = parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
+    y = abs(magnet_y - parts["ipad"]["h"] / 2) - joint_wall
+    return Pos(x, y) * RectangleRounded(IPAD_POCKET_W, length, 0.45)
 
 
 def make_case(side: str, parts: dict, items: dict):
-    from build123d import Kind, extrude, offset
-
-    from contour import contour
-
-    iw, id_ = inner_area(parts, "rotated")
-    wall = parts["case"]["wall_t"]
-    h = case_height(parts)
-    joint_y = -(wall + JOINT_DEPTH_MM + JOINT_CLEAR)  # 奥の外の面
-    shp = contour(items, parts, side)
-
-    case = extrude(shp["outer"], h)
-    case = case - Pos(0, 0, FLOOR_T) * extrude(shp["cavity"], h)
-    # 段（空洞の内周、幅 LEDGE_W）。電池の所は切る
-    ring = shp["cavity"] - offset(shp["cavity"], -LEDGE_W, kind=Kind.ARC)
-    ledge = Pos(0, 0, FLOOR_T - 0.01) * extrude(ring, LEDGE_TOP - FLOOR_T + 0.01)
-    bx0, by0, bx1, by1 = items["battery"]
-    m = 0.5
-    ledge = ledge - Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0) * Box(bx1 - bx0 + 2 * m + 2 * LEDGE_W, by1 - by0 + 2 * m, 20)
-    case = case + ledge
-    for x, y in post_positions(items, parts):
-        case = case + Pos(x, y, (FLOOR_T + LEDGE_TOP) / 2) * Cylinder(POST_D / 2, LEDGE_TOP - FLOOR_T + 0.02)
-    # 底の肉抜き
-    case = case - Pos(0, 0, -0.1) * extrude(floor_windows(items, parts, side), FLOOR_T + 0.2)
-
-    # USB-C の穴
-    x = items["xiao"]
-    zc = FLOOR_T + parts["pcb"]["underside_clear"] + parts["pcb"]["t"] + parts["xiao"]["h_total"] - USB_H / 2
-    xw = iw + wall / 2 if side == "left" else -wall / 2
-    # 壁が口より低いので、上が開いた切り欠きにする（穴の上端より上は全部切る）
-    case = case - Pos(xw, x["y_mm"], (zc - USB_HOLE[1] / 2 + h + 1) / 2) * Box(wall + 2.0, USB_HOLE[0], h + 1 - (zc - USB_HOLE[1] / 2))
-
-    # 合わせ目の凸凹（左が凸、右が凹）と磁石の穴
-    t0, t1, depth, th = TONGUE
-    for a, b in ((t0, t1), (iw - t1, iw - t0)):
+    """上面カバー（side の座標）。"""
+    z = zlevels(parts)
+    li = _left_items(side, items, parts)
+    shell = _shell_left(side, parts, li)
+    if side == "right":
+        shell = _mirror_x(shell, parts)
+    cl = parts["case"]["joint_clear"]
+    joint_y = -(parts["case"]["wall_t"] + JOINT_DEPTH_MM + cl)
+    zm = (z["plate_t"] + z["deck_top"]) / 2
+    depth, th = TONGUE[2], TONGUE[3]
+    iw = inner_area(parts, "rotated")[0]
+    for a, b in joint_layout(parts, li)["tongues"]:
         if side == "left":
-            case = case + Pos((a + b) / 2, joint_y - depth / 2, h / 2) * Box(b - a, depth + 0.02, th)
+            shell = shell + Pos((a + b) / 2, joint_y - depth / 2, zm) * Box(b - a, depth + 0.02, th)
         else:
-            c = JOINT_CLEAR
-            case = case - Pos((a + b) / 2, joint_y + (depth + c) / 2 - 0.01, h / 2) * Box(b - a + 2 * c, depth + c + 0.02, th + 2 * c)
-    md = parts["magnet"]["d"] + MAGNET_POCKET_CLEAR
-    mt = parts["magnet"]["t"] + 0.2
-    for mx in _magnet_x(iw):
-        case = case - Pos(mx, joint_y + mt / 2 - 0.01, h / 2) * (Rot(90, 0, 0) * Cylinder(md / 2, mt + 0.02))
-    return case
+            a, b = iw - b, iw - a
+            shell = shell - Pos((a + b) / 2, joint_y + (depth + cl) / 2 - 0.01, zm) * Box(b - a + 2 * cl, depth + cl + 0.02, th + 2 * cl)
+    return shell
+
+
+def plate_face(side: str, parts: dict, items: dict):
+    """上面カバーの外周に沿う底板。開口はネジ穴だけ。"""
+    from contour import contour, screw_positions
+
+    shp = contour(items, parts, side)
+    face = shp["outer"]
+    for sx, sy in screw_positions(items, parts, shp):
+        face = face - Pos(sx, sy) * Circle(PLATE_HOLE_D / 2)
+    return face
+
+
+def make_plate(side: str, parts: dict, items: dict):
+    z = zlevels(parts)
+    p = extrude(plate_face(side, parts, items), z["plate_t"])
+    if p.bounding_box().min.Z < -1e-6:  # 鏡写しで面の向きが逆になったとき
+        p = Pos(0, 0, z["plate_t"]) * p
+    return p
 
 
 def physical(shape):
     """配列・基板の座標（上から見て y が手前、KiCad と同じ）で作った形を、実物の向き（Z が上の右手系、
     y は奥が正）にする。そのままの座標で Z を上にすると鏡像になるので、書き出す前に y を反転する。"""
-    from build123d import Plane, mirror
-
     return mirror(shape, Plane.XZ)
 
 
+def _wire_points(wire):
+    """短い線や角を落とさないよう各辺の端から点を取る。"""
+    points = []
+    for edge in wire.order_edges():
+        steps = max(1, int(edge.length / 0.3) + 1)
+        for i in range(steps):
+            pt = edge.position_at(i / steps)
+            points.append([round(pt.X, 5), round(pt.Y, 5)])
+    return points
+
+
 def main() -> None:
+    from contour import contour, screw_positions
     from layout import generate
     from matrix import assign
     from netlist import board_items
@@ -186,13 +230,33 @@ def main() -> None:
     left = assign(generate(json.loads(Path(sys.argv[2]).read_text()), parts, "left"))
     out = Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
+    plate_layout = {}
     for side in ("left", "right"):
-        c = physical(make_case(side, parts, board_items(side, left, parts)))
-        assert len(c.solids()) == 1, f"{side}: {len(c.solids())} solids"
-        export_step(c, str(out / f"case_{side}.step"))
-        export_stl(c, str(out / f"case_{side}.stl"))
-        bb = c.bounding_box()
-        print(f"case {side}: {bb.size.X:.2f} × {bb.size.Y:.2f} × {bb.size.Z:.2f} mm, {c.volume / 1000:.1f} cm³")
+        items = board_items(side, left, parts)
+        face = plate_face(side, parts, items).faces()[0]
+        plate_layout[side] = {
+            "thickness": zlevels(parts)["plate_t"],
+            "outline": _wire_points(face.outer_wire()),
+            "screws": screw_positions(items, parts, contour(items, parts, side)),
+        }
+        for name, shape in ((f"case_{side}", make_case(side, parts, items)), (f"plate_{side}", make_plate(side, parts, items))):
+            assert len(shape.solids()) == 1, f"{name}: {len(shape.solids())} solids"
+            ph = physical(shape)
+            export_step(ph, str(out / f"{name}.step"))
+            export_stl(ph, str(out / f"{name}.stl"))
+            bb = shape.bounding_box()
+            print(f"{name}: {bb.size.X:.2f} × {bb.size.Y:.2f} × {bb.size.Z:.2f} mm, {shape.volume / 1000:.1f} cm³")
+        # 底板は JLCPCB の FR-4 として作るので、輪郭（外形・窓・ネジ穴）を点の列にして KiCad に渡す
+        # （座標は基板と同じ上から見た座標。KiCad の Python では build123d が使えない）
+        f = plate_face(side, parts, items)
+        loops = []
+        for face in f.faces():
+            for w in [face.outer_wire(), *face.inner_wires()]:
+                n = max(int(w.length / 0.5), 8)
+                loops.append([(round(w.position_at(i / n).X, 4), round(w.position_at(i / n).Y, 4)) for i in range(n)])
+        (out / f"plate_{side}.json").write_text(json.dumps({"loops": loops}))
+
+    (out / "plate_layout.json").write_text(json.dumps(plate_layout))
 
 
 if __name__ == "__main__":

@@ -22,12 +22,12 @@
   {
    "dx_mm": 3.0,
    "dy_mm": 22.0,
-   "rot_deg": 10.0
+   "rot_deg": 7.0
   },
   {
    "dx_mm": 21.0,
-   "dy_mm": 26.0,
-   "rot_deg": 20.0
+   "dy_mm": 27.1,
+   "rot_deg": 14.0
   }
  ],
  "min_gap_mm": 3.0

@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
-"""ケースの空洞・基板・ケースの外形の輪郭を、キーの形に沿って作る（iPad の半分の長方形にしない）。
+"""ケースの空洞・基板・ケースの外形の輪郭を作る。直線的な形（主の長方形 ＋ 親指を囲む凸多角形）にする。
 
 座標は ulpsplit/scripts/netlist.py と同じ（左手側。原点は奥の辺の左端、x 右、y 手前、mm）。
-- 空洞 = 次を合わせた形を、半径 CLOSE_R で「広げてから縮め」（クロージング）、隙間を埋めて丸めたもの
-  - キーキャップ ＋ 壁とのすき間（case.joint_clear）
-  - スイッチ・ダイオードの銅箔 ＋ 基板の端の 0.5 mm ＋ すき間
-  - XIAO と USB-C の口、電池、電池の線のパッド
-  - 奥の帯（キーの奥の辺から XIAO と配線の通り道の手前まで、全幅）。奥の辺を合わせ目としてまっすぐにする
-  その後、奥（y < 0）と USB-C の口より外（左手側は x > iw）を切る。USB-C の口の先が壁の内側の面に来る
-- 基板 = 空洞を joint_clear だけ内側へ縮め、電池の所（＋0.5 mm）を切り欠いたもの
-- 外形 = 空洞を壁の厚さだけ広げ、奥に合わせ目の厚い壁（壁 ＋ 凸の出っ張り ＋ すき間）を足したもの
+- 空洞 = 主のキー・XIAO・電池を囲む長方形と、親指側の凸多角形の和
+- 基板 = 空洞を joint_clear だけ内側へ縮め、電池の逃げを切ったもの
+- 外形 = 空洞を壁の厚さだけ広げ、奥に合わせ目の厚い壁を足したもの
 右手側は左手側の鏡写し。
 
 usage: .venv/bin/python ulpsplit/scripts/contour.py ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/build/layout/contour.json
@@ -24,13 +19,16 @@ from build123d import Face, Kind, Plane, Polyline, Pos, Rectangle, make_face, mi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout import keycap_corners  # noqa: E402
-from netlist import (COPPER_EDGE_MM, ROUTE_CHANNEL_MM, SW_FP_D, SW_FP_W, XIAO_COPPER_HALF_Y, XIAO_L,  # noqa: E402
-                     XIAO_USB_MM, rect_poly)
+from netlist import (COPPER_EDGE_MM, NOTCH_CLEAR_MM, SW_FP_D, SW_FP_W, XIAO_COPPER_HALF_Y,  # noqa: E402
+                     XIAO_L, XIAO_W, rect_poly)
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
-CLOSE_R = 20.0  # 大きくして、キーの段差の凸凹と XIAO の横の切れ込みを埋める（2026-11-29）
+BACK_CORNER_R = 3.0
 CHORD_MM = 0.1
-NOTCH_CLEAR_MM = 0.5
+KEY_OPEN_CLEAR = 0.5  # 上面の開口とキーキャップのすき間
+XIAO_WINDOW_CLEAR = 0.8  # 上面の XIAO の窓と XIAO のすき間
+BOSS_D = 4.4  # 上面から下がるネジの柱（M2 のタッピングネジ、下穴 φ1.6）
+SCREW_KEEPOUT = 2.7  # 手前のネジ（基板を貫く）と、基板の銅箔・部品の距離
 DIODE_PAD = (4.6, 1.4)
 
 
@@ -63,38 +61,93 @@ def _grow(shape, r: float) -> Face:
     return _fuse(offset(shape, r, kind=Kind.ARC).faces())
 
 
+def _hull(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """点の集まりの凸包（反時計回り）。"""
+    pts = sorted(set((round(x, 6), round(y, 6)) for x, y in pts))
+    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])  # noqa: E731
+    lo, hi = [], []
+    for p in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p) <= 0:
+            hi.pop()
+        hi.append(p)
+    return lo[:-1] + hi[:-1]
+
+
+def _key_points(s: dict, d: dict, parts: dict, c: float, m: float) -> list:
+    """キー 1 つ分（キーキャップ ＋ すき間、スイッチとダイオードの銅箔 ＋ 余白）が占める点。"""
+    k = parts["keycap"]
+    return (rect_poly(s["x_mm"], s["y_mm"], k["w"] + 2 * c, k["d"] + 2 * c, s["rot_deg"])
+            + rect_poly(s["x_mm"], s["y_mm"], SW_FP_W + 2 * m, SW_FP_D + 2 * m, s["rot_deg"])
+            + rect_poly(d["x_mm"], d["y_mm"], DIODE_PAD[0] + 2 * m, DIODE_PAD[1] + 2 * m, d["rot_deg"]))
+
+
 def _left(items: dict, parts: dict) -> dict:
+    """直線的な輪郭: 主のキー・XIAO・電池を囲む長方形と、親指のキーを囲む凸多角形を合わせる。"""
     iw, _ = inner_area(parts, "rotated")
     c = parts["case"]["joint_clear"]
-    wall = parts["case"]["wall_t"]
-    m = COPPER_EDGE_MM + c + CHORD_MM  # 輪郭を 0.5 mm ごとの点で結ぶと曲がった所で内側に入る分を足す
-    parts_list = []
-    for s in items["switches"]:
-        parts_list.append(_grow(face_from_points(keycap_corners(s, parts)), c))
-        parts_list.append(_grow(face_from_points(rect_poly(s["x_mm"], s["y_mm"], SW_FP_W, SW_FP_D, s["rot_deg"])), m))
-    for d in items["diodes"]:
-        parts_list.append(_grow(face_from_points(rect_poly(d["x_mm"], d["y_mm"], *DIODE_PAD, d["rot_deg"])), m))
+    m = COPPER_EDGE_MM + c + CHORD_MM
+    sw, di = items["switches"], items["diodes"]
+    n_main = 15  # 列 0〜4 × 段 0〜2（layout.generate の順）。残りの 3 つが親指
+    main_pts = [p for s, d in zip(sw[:n_main], di[:n_main]) for p in _key_points(s, d, parts, c, m)]
     x = items["xiao"]
-    xiao_back = x["y_mm"] - XIAO_COPPER_HALF_Y
-    channel_end = x["y_mm"] + XIAO_COPPER_HALF_Y + COPPER_EDGE_MM + ROUTE_CHANNEL_MM
-    parts_list.append(_rect(x["x_mm"] - XIAO_L / 2 - m, xiao_back - m, x["x_mm"] + XIAO_USB_MM, channel_end))
+    half = XIAO_COPPER_HALF_Y + m
+    main_pts += [(x["x_mm"] - half, 0.0), (x["x_mm"] + half, x["y_mm"] + XIAO_L / 2 + m)]
     bx0, by0, bx1, by1 = items["battery"]
-    parts_list.append(_rect(bx0 - c, by0 - c, bx1 + c, by1 + c))
+    main_pts += [(bx0 - c, by0 - c), (bx1 + c, by1 + c)]
     for p in items["bat_pads"]:
-        parts_list.append(_rect(p["x_mm"] - 1.5 - m, p["y_mm"] - 1.5 - m, p["x_mm"] + 1.5 + m, p["y_mm"] + 1.5 + m))
-    parts_list.append(_rect(0.0, 0.0, iw, channel_end))  # 奥の帯（全幅）
-    raw = _union(parts_list)
-    closed = _fuse(offset(_grow(raw, CLOSE_R), -CLOSE_R, kind=Kind.ARC).faces())
-    cavity = _fuse((closed & _rect(0.0, 0.0, iw, 1000.0)).faces())
+        main_pts += [(p["x_mm"] - 1.5 - m, p["y_mm"] - 1.5 - m), (p["x_mm"] + 1.5 + m, p["y_mm"] + 1.5 + m)]
+    xs, ys = [q[0] for q in main_pts], [q[1] for q in main_pts]
+    rect = _rect(min(xs), 0.0, max(xs), max(ys))
+    # 親指: 親指のキーと、それに続く主の列 3・4 の下の段を凸多角形で囲む
+    thumb_pts = [p for s, d in zip(sw[n_main:], di[n_main:]) for p in _key_points(s, d, parts, c, m)]
+    thumb_pts += [p for i in (3 * 3 + 2, 4 * 3 + 2) for p in _key_points(sw[i], di[i], parts, c, m)]
+    hull = face_from_points(_hull(thumb_pts))
+    cavity = _fuse((rect.fuse(hull)).clean().faces())
 
     pcb = _fuse(offset(cavity, -c, kind=Kind.ARC).faces())
-    pcb = _fuse((pcb - _rect(bx0 - NOTCH_CLEAR_MM, by0 - NOTCH_CLEAR_MM, bx1 + 10.0, by1 + NOTCH_CLEAR_MM)).faces())
+    pcb = _fuse((pcb - _rect(bx0 - NOTCH_CLEAR_MM, by0 - NOTCH_CLEAR_MM, bx1 + NOTCH_CLEAR_MM, by1 + NOTCH_CLEAR_MM)).faces())
 
-    back_t = wall + JOINT_DEPTH_MM + c
-    outer = _grow(cavity, wall)
-    outer = _fuse((outer & _rect(-wall - 1, -wall, iw + wall + 1, 1000.0)).faces())
-    outer = _fuse([outer, _rect(-wall, -back_t, iw + wall, 0.0)])
-    return {"cavity": cavity, "pcb": pcb, "outer": outer}
+    # キーごとに開口し、キーの間に基板を隠す上面を残す。
+    k = parts["keycap"]
+    cap_openings = [
+        rect_poly(s["x_mm"], s["y_mm"], k["w"] + 2 * KEY_OPEN_CLEAR,
+                  k["d"] + 2 * KEY_OPEN_CLEAR, s["rot_deg"])
+        for s in sw
+    ]
+    w2 = XIAO_W / 2 + XIAO_WINDOW_CLEAR
+    xiao_window = _rect(x["x_mm"] - w2, -1.0, x["x_mm"] + w2,
+                        x["y_mm"] + XIAO_L / 2 + XIAO_WINDOW_CLEAR)
+    opening = _union([*(face_from_points(points) for points in cap_openings), xiao_window])
+
+    # ネジ柱はキーの間の細い桟を避け、上面の広い部分に置く。
+    mx, my = zip(*(point for cap in cap_openings[:n_main] for point in cap))
+    main_area = _rect(min(mx), min(my), max(mx), max(my))
+    thumb_area = face_from_points(_hull([point for cap in cap_openings[n_main:] for point in cap]))
+    screw_keepout = _union([main_area, thumb_area, xiao_window])
+
+    # 主キー側と電池側から親指の張り出しまで、外装をそれぞれ直線でつなぐ。
+    main_corners = [(min(xs), 0.0), (max(xs), 0.0), (min(xs), max(ys)), (max(xs), max(ys))]
+    case_profile = face_from_points(_hull(main_corners + thumb_pts))
+
+    outer = outer_with_back(case_profile, parts)
+    return {"cavity": cavity, "pcb": pcb, "outer": outer, "profile": case_profile,
+            "opening": opening, "screw_keepout": screw_keepout}
+
+
+def outer_with_back(profile: Face, parts: dict) -> Face:
+    """外周の壁を加え、奥の縁を厚くして角を丸める。"""
+    wall = parts["case"]["wall_t"]
+    back_t = wall + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
+    outer = _grow(profile, wall)
+    bb = outer.bounding_box()
+    outer = _fuse((outer & _rect(bb.min.X - 1, -wall, bb.max.X + 1, 1000.0)).faces())
+    outer = _fuse([outer, _rect(bb.min.X, -back_t, bb.max.X, 0.0)])
+    back_corners = [v for v in outer.vertices() if abs(v.Y + back_t) < 1e-6]
+    return outer.fillet_2d(BACK_CORNER_R, back_corners)
 
 
 def contour(items: dict, parts: dict, side: str) -> dict:
@@ -107,10 +160,12 @@ def contour(items: dict, parts: dict, side: str) -> dict:
     plane = Plane.YZ.offset(iw / 2)
     out = {}
     for k, v in left.items():
-        f = mirror(v, plane).faces()[0]
-        if f.normal_at().Z < 0:  # 鏡写しで表裏が逆になるので、押し出しの向き（+Z）にそろえる
-            f = Face(f.wrapped.Reversed())
-        out[k] = f
+        fs = []
+        for f in mirror(v, plane).faces():
+            if f.normal_at().Z < 0:  # 鏡写しで表裏が逆になるので、押し出しの向き（+Z）にそろえる
+                f = Face(f.wrapped.Reversed())
+            fs.append(f)
+        out[k] = fs[0] if len(fs) == 1 else _union(fs)
     return out
 
 
@@ -118,9 +173,72 @@ def _unmirror(items: dict, iw: float) -> dict:
     m = lambda d: {**d, "x_mm": iw - d["x_mm"], "rot_deg": -d["rot_deg"]}  # noqa: E731
     bx0, by0, bx1, by1 = items["battery"]
     return {**items, "switches": [m(s) for s in items["switches"]], "diodes": [m(d) for d in items["diodes"]],
-            "xiao": {**items["xiao"], "x_mm": iw - items["xiao"]["x_mm"], "rot_deg": 0.0},
+            "xiao": {**items["xiao"], "x_mm": iw - items["xiao"]["x_mm"]},
             "battery": (iw - bx1, by0, iw - bx0, by1),
             "bat_pads": [{**p, "x_mm": iw - p["x_mm"]} for p in items["bat_pads"]]}
+
+
+def _pts_in_poly(px, py, poly):
+    import numpy as np
+    x, y = np.asarray(poly)[:, 0], np.asarray(poly)[:, 1]
+    x2, y2 = np.roll(x, -1), np.roll(y, -1)
+    inside = np.zeros(px.shape, bool)
+    for a, b, c, d in zip(x, y, x2, y2):
+        cond = ((b > py) != (d > py)) & (px < (c - a) * (py - b) / ((d - b) if d != b else 1e-12) + a)
+        inside ^= cond
+    return inside
+
+
+def _dist_to_poly(px, py, poly):
+    import numpy as np
+    p = np.asarray(poly)
+    a, b = p, np.roll(p, -1, axis=0)
+    best = np.full(px.shape, np.inf)
+    for (ax, ay), (bx, by) in zip(a, b):
+        vx, vy = bx - ax, by - ay
+        t = np.clip(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy + 1e-12), 0, 1)
+        best = np.minimum(best, np.hypot(px - ax - t * vx, py - ay - t * vy))
+    return best
+
+
+def screw_positions(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:
+    """上面カバーと底板を留めるネジ。奥の壁（厚い）に 2 本、手前は上面の下で部品から離れた所に左右 1 本ずつ。
+    手前のネジは基板の穴も通り、基板を上面の柱と底板で挟んで締める。"""
+    import numpy as np
+
+    wall, c = parts["case"]["wall_t"], parts["case"]["joint_clear"]
+    back_y = -(wall + JOINT_DEPTH_MM + c) / 2
+    cb = shp["cavity"].bounding_box()
+    out = [(cb.min.X + 4.0, back_y), (cb.max.X - 4.0, back_y)]
+    cav = polygon_points(shp["cavity"], 0.5)
+    opns = [polygon_points(f, 0.5) for f in shp["screw_keepout"].faces()]
+    gx, gy = np.meshgrid(np.arange(cb.min.X, cb.max.X, 0.5), np.arange(cb.min.Y, cb.max.Y, 0.5))
+    px, py = gx.ravel(), gy.ravel()
+    r = BOSS_D / 2
+    ok = _pts_in_poly(px, py, cav) & (_dist_to_poly(px, py, cav) >= r)
+    for opn in opns:
+        ok &= ~_pts_in_poly(px, py, opn) & (_dist_to_poly(px, py, opn) >= r + 0.3)
+    obstacles = [rect_poly(s["x_mm"], s["y_mm"], SW_FP_W, SW_FP_D, s["rot_deg"]) for s in items["switches"]]
+    obstacles += [rect_poly(d["x_mm"], d["y_mm"], *DIODE_PAD, d["rot_deg"]) for d in items["diodes"]]
+    bx0, by0, bx1, by1 = items["battery"]
+    obstacles.append([(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)])
+    x = items["xiao"]
+    obstacles.append(rect_poly(x["x_mm"], x["y_mm"], XIAO_L, 2 * XIAO_COPPER_HALF_Y, x["rot_deg"]))
+    for p in items["bat_pads"]:
+        obstacles.append(rect_poly(p["x_mm"], p["y_mm"], 3.0, 3.0, 0.0))
+    for ob in obstacles:
+        ok &= ~_pts_in_poly(px, py, ob) & (_dist_to_poly(px, py, ob) >= SCREW_KEEPOUT * 1.42)
+    # XIAO から電池へ向かう配線を塞がないよう、前側の縁で離れた 2 か所を使う。
+    ok &= py >= (cb.min.Y + cb.max.Y) / 2
+    cand = list(zip(px[ok], py[ok]))
+    if cand:
+        xs = [q[0] for q in cand]
+        mid = (min(xs) + max(xs)) / 2
+        for pick in ([q for q in cand if q[0] <= mid], [q for q in cand if q[0] > mid]):
+            if pick:
+                target = min(xs) if pick[0][0] <= mid else max(xs)
+                out.append(max(pick, key=lambda q: (q[1], -abs(q[0] - target))))
+    return [(round(float(a), 3), round(float(b), 3)) for a, b in out]
 
 
 def polygon_points(face: Face, step: float = 0.5) -> list[tuple[float, float]]:
@@ -142,7 +260,8 @@ def main() -> None:
     out = {}
     for side in ("left", "right"):
         shp = contour(board_items(side, left, parts), parts, side)
-        out[side] = {k: polygon_points(v) for k, v in shp.items()}
+        out[side] = {k: polygon_points(shp[k]) for k in ("cavity", "pcb", "outer")}
+        out[side]["screws"] = screw_positions(board_items(side, left, parts), parts, shp)
         print(f"contour {side}: outer {shp['outer'].area / 100:.1f} cm², pcb {shp['pcb'].area / 100:.1f} cm²")
     Path(sys.argv[3]).write_text(json.dumps(out))
 

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from layout import generate, keycap_corners
 from matrix import assign
-from netlist import (SW_FP_D, SW_FP_W, XIAO_USB_MM, board_items, nets, poly_gap, rect_poly,
+from netlist import (SW_FP_D, SW_FP_W, XIAO_L, XIAO_USB_MM, XIAO_W, board_items, nets, poly_gap, rect_poly,
                      xiao_placement)
 from outline import inner_area
 from parts import load_parts
@@ -37,15 +37,14 @@ def test_every_switch_reaches_xiao():
 
 def test_right_xiao_on_front():
     p = xiao_placement("right", LEFT, PARTS)
-    assert p["front"] is True and p["rot_deg"] == pytest.approx(180.0)
+    assert p["front"] is True and p["rot_deg"] == pytest.approx(90.0)  # USB-C は奥（−y）
 
 
-def test_xiao_usb_reaches_outer_wall():
-    iw, _ = inner_area(PARTS, "rotated")
-    left = xiao_placement("left", LEFT, PARTS)
-    right = xiao_placement("right", LEFT, PARTS)
-    assert left["x_mm"] + XIAO_USB_MM == pytest.approx(iw)
-    assert right["x_mm"] - XIAO_USB_MM == pytest.approx(0.0)
+def test_xiao_usb_reaches_back_wall():
+    """USB-C は奥の壁（合わせ目の側、y = 0 が壁の内側の面）に向け、口の先を壁の内側の面に合わせる。"""
+    for side in ("left", "right"):
+        x = xiao_placement(side, LEFT, PARTS)
+        assert x["y_mm"] - XIAO_USB_MM == pytest.approx(0.0)
 
 
 def _keycaps(items):
@@ -57,7 +56,7 @@ def _keycaps(items):
 def test_xiao_and_battery_clear_keys(side):
     it = board_items(side, LEFT, PARTS)
     x = it["xiao"]
-    xiao = rect_poly(x["x_mm"], x["y_mm"], 21.0, 17.8, 0.0)
+    xiao = rect_poly(x["x_mm"], x["y_mm"], 21.0, 17.8, x["rot_deg"])
     bx0, by0, bx1, by1 = it["battery"]
     batt = [(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)]
     for cap in _keycaps(it):
@@ -116,12 +115,23 @@ def test_xiao_copper_clears_pcb_edge(side):
     assert it["xiao"]["y_mm"] - XIAO_COPPER_HALF_Y >= it["outline"]["y0"] + 0.5 - 1e-9
 
 
-def test_routing_channel_between_xiao_and_battery_notch():
-    from netlist import ROUTE_CHANNEL_MM, XIAO_COPPER_HALF_Y
+def test_xiao_and_battery_sit_next_to_keys():
+    """主キーの右に、XIAO の窓をキーの開口から離せるすき間を取る。"""
     it = board_items("left", LEFT, PARTS)
-    notch_top = it["outline"]["notch"][1]
-    assert notch_top - (it["xiao"]["y_mm"] + XIAO_COPPER_HALF_Y) >= ROUTE_CHANNEL_MM + 0.5 - 1e-9
-    assert ROUTE_CHANNEL_MM >= 5.0
+    main_right = max(p[0] for s in it["switches"][:15] for p in keycap_corners(s, PARTS))
+    x = it["xiao"]
+    assert x["x_mm"] - XIAO_W / 2 - main_right == pytest.approx(3.0)
+    bx0, _, bx1, _ = it["battery"]
+    assert bx0 - main_right < 1.5
+    assert max(bx1, x["x_mm"] + XIAO_W / 2) < 115.0
+
+
+def test_antenna_gap_before_battery():
+    """XIAO のアンテナ（USB と反対の端）の先 7 mm には電池を置かない。"""
+    it = board_items("left", LEFT, PARTS)
+    x = it["xiao"]
+    antenna_end = x["y_mm"] + XIAO_L / 2
+    assert it["battery"][1] - antenna_end >= 7.0
 
 
 def test_thumb_diodes_behind_thumb_keys():

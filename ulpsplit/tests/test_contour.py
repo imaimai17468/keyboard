@@ -7,7 +7,7 @@ from build123d import Face, offset, Kind
 from contour import contour, face_from_points, polygon_points
 from layout import generate, keycap_corners
 from matrix import assign
-from netlist import SW_FP_D, SW_FP_W, XIAO_COPPER_HALF_Y, XIAO_L, XIAO_USB_MM, board_items, rect_poly
+from netlist import SW_FP_D, SW_FP_W, XIAO_COPPER_HALF_Y, XIAO_L, XIAO_USB_MM, board_items, poly_gap, rect_poly
 from outline import inner_area
 from parts import load_parts
 
@@ -54,13 +54,17 @@ def test_battery_in_cavity_not_under_pcb(shapes, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_usb_wall_at_receptacle(shapes, side):
-    """USB-C の口の先（x = iw、右手側は 0）が、空洞の外の端にある（壁が口のすぐ前に来る）。"""
-    bb = shapes[side]["cavity"].bounding_box()
-    if side == "left":
-        assert bb.max.X == pytest.approx(IW, abs=0.01)
-    else:
-        assert bb.min.X == pytest.approx(0.0, abs=0.01)
+def test_usb_at_back_wall(shapes, side):
+    """USB-C の口の先（y = 0）が空洞の奥の辺にある（壁が口のすぐ前に来る）。"""
+    assert shapes[side]["cavity"].bounding_box().min.Y == pytest.approx(0.0, abs=0.01)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_cavity_is_straight_edged(shapes, side):
+    """空洞の輪郭は直線の組み合わせ（主の長方形 ＋ 親指を囲む凸多角形）で、辺の数が少ない。"""
+    edges = shapes[side]["cavity"].outer_wire().edges()
+    assert len(edges) <= 14
+    assert all(e.geom_type.name == "LINE" for e in edges)
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
@@ -83,6 +87,17 @@ def test_fits_inside_ipad_half(shapes):
     assert bb.size.Y <= max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + 1e-6
 
 
+def test_case_connects_to_thumb_without_notches(shapes):
+    cavity = shapes["left"]["cavity"]
+    bb = cavity.bounding_box()
+    item = board_items("left", LEFT, PARTS)
+    y = item["battery"][3] + C + 3.0
+    for x in (bb.min.X + 42.0, bb.max.X - 3.0):
+        sample = face_from_points([(x - 0.2, y), (x + 0.2, y),
+                                   (x + 0.2, y + 0.4), (x - 0.2, y + 0.4)])
+        assert _inside(sample, shapes["left"]["outer"])
+
+
 def _hull_area(pts):
     pts = sorted(set(pts))
     cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])  # noqa: E731
@@ -103,3 +118,43 @@ def test_outline_is_smooth_without_deep_notch(shapes):
     """XIAO の横（親指と電池の間）に深い切れ込みを残さない: 外形の面積が凸包の 90 % 以上。"""
     outer = shapes["left"]["outer"]
     assert outer.area >= 0.90 * _hull_area(polygon_points(outer, 1.0))
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_deck_opening_exposes_keys_and_xiao(shapes, side):
+    """上面の開口: キーキャップ（＋0.5 mm）と XIAO の窓を開け、電池の上は覆う。"""
+    it = board_items(side, LEFT, PARTS)
+    op = shapes[side]["opening"]
+    openings = op.faces()
+    assert len(openings) == len(it["switches"]) + 1
+    for s in it["switches"]:
+        cap = face_from_points(keycap_corners(s, PARTS))
+        assert _inside(cap, op)
+    x = it["xiao"]
+    xiao = face_from_points(rect_poly(x["x_mm"], x["y_mm"], XIAO_L, 17.8, x["rot_deg"]))
+    xiao_opening = next(f for f in openings if _inside(xiao, f))
+    assert min(xiao_opening.distance_to(f) for f in openings if f is not xiao_opening) >= 1.69
+    bx0, by0, bx1, by1 = it["battery"]
+    over = face_from_points([(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)]) & op
+    assert over is None or over.area < 1.0
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_screws_clear_parts(shapes, side):
+    """ネジは奥の壁に 2 本、手前に 1 本以上。手前のネジは上面の下（開口の外）で、基板の銅箔・部品から離れる。"""
+    from contour import BOSS_D, screw_positions
+    it = board_items(side, LEFT, PARTS)
+    sc = screw_positions(it, PARTS, shapes[side])
+    back = [p for p in sc if p[1] < 0]
+    front = [p for p in sc if p[1] > 0]
+    assert len(back) == 2 and len(front) >= 1
+    from build123d import Circle, Pos
+    for x, y in front:
+        boss = Pos(x, y) * Circle(BOSS_D / 2)
+        over = boss & shapes[side]["opening"]
+        assert over is None or over.area < 1e-3
+        assert _inside(boss.faces()[0], shapes[side]["cavity"])
+        for s in it["switches"]:
+            assert poly_gap(rect_poly(x, y, 2 * 2.7, 2 * 2.7, 0.0), rect_poly(s["x_mm"], s["y_mm"], SW_FP_W, SW_FP_D, s["rot_deg"])) > 0
+        for d in it["diodes"]:
+            assert poly_gap(rect_poly(x, y, 2 * 2.7, 2 * 2.7, 0.0), rect_poly(d["x_mm"], d["y_mm"], 4.6, 1.4, d["rot_deg"])) > 0

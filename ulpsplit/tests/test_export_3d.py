@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from export_3d import PAD_T, carry_matrix, typing_matrix
+from export_3d import PAD_T, carry_matrix, carry_y_offset, ipad_outline, typing_matrix
 from outline import inner_area
 from parts import load_parts
 
@@ -44,7 +44,33 @@ def test_carry_halves_on_opposite_sides():
     assert l[1] == pytest.approx(r[1], abs=IW)  # 同じ帯に並ぶ
 
 
-def test_typing_halves_apart():
-    l = _apply(typing_matrix("left", PARTS), (IW, 0.0, 0.0))
-    r = _apply(typing_matrix("right", PARTS), (0.0, 0.0, 0.0))
-    assert r[0] - l[0] > 30
+@pytest.fixture(scope="module")
+def outlines():
+    from contour import contour
+    from layout import generate
+    from matrix import assign
+    from netlist import board_items
+
+    params = json.loads((DATA / "layout_params.json").read_text())
+    keys = assign(generate(params, PARTS, "left"))
+    return {side: contour(board_items(side, keys, PARTS), PARTS, side)["outer"] for side in ("left", "right")}
+
+
+def test_typing_halves_apart(outlines):
+    left_x = outlines["left"].bounding_box().max.X
+    right_x = outlines["right"].bounding_box().min.X
+    left_edge = _apply(typing_matrix("left", outlines["left"]), (left_x, 0, 0))
+    right_edge = _apply(typing_matrix("right", outlines["right"]), (right_x, 0, 0))
+    assert left_edge[0] == pytest.approx(-25.0)
+    assert right_edge[0] == pytest.approx(25.0)
+
+
+def test_joined_case_fits_within_ipad_rounded_outline(outlines):
+    from build123d import Kind, Pos, Rot, offset
+
+    y_offset = carry_y_offset(PARTS, outlines["left"])
+    ipad_inner = offset(ipad_outline(PARTS), -0.4, kind=Kind.ARC)
+    for side, face in outlines.items():
+        matrix = carry_matrix(side, PARTS, y_offset)
+        applied = Pos(matrix[0][3], matrix[1][3]) * Rot(0, 0, 90 if side == "left" else -90) * face
+        assert (applied - ipad_inner).area < 1e-5

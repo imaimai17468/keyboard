@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ulpsplit 3D 組み立て図</title>
+<style>
+  :root { color-scheme: light; font: 15px/1.5 system-ui, sans-serif; background: #f3f2ee; color: #232821; }
+  body { margin: 0 auto; max-width: 1100px; padding: 24px 18px; }
+  h1 { margin: 0 0 14px; font-size: 1.35rem; }
+  nav, fieldset { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 0; margin: 0 0 12px; border: 0; }
+  button { font: inherit; cursor: pointer; border: 1px solid #9da79a; background: white; padding: 6px 12px; border-radius: 5px; }
+  button[aria-pressed="true"] { background: #254d3c; color: white; border-color: #254d3c; }
+  #stage { position: relative; height: clamp(320px, 65vh, 680px); overflow: hidden; border: 1px solid #c2c9c0; border-radius: 8px; background: #e6ebe4; }
+  canvas { display: block; }
+  #status { position: absolute; inset: auto 12px 10px; margin: 0; }
+  fieldset { margin: 12px 0 0; }
+  legend { padding: 0; margin-bottom: 6px; }
+</style>
+<h1>ulpsplit 3D 組み立て図</h1>
+<nav aria-label="視点">
+  <button data-mode="typing" aria-pressed="true">打つとき</button>
+  <button data-mode="carry" aria-pressed="false">持ち歩くとき</button>
+  <button data-mode="bottom" aria-pressed="false">裏から</button>
+</nav>
+<div id="stage"><p id="status" role="status">3D モデルを読み込んでいます</p></div>
+<fieldset>
+  <legend>表示する部品</legend>
+  <label><input type="checkbox" value="case" checked>上面カバー</label>
+  <label><input type="checkbox" value="plate" checked>底板</label>
+  <label><input type="checkbox" value="pcb" checked>基板</label>
+  <label><input type="checkbox" value="keycap" checked>キーキャップ</label>
+  <label><input type="checkbox" value="ipad" checked>iPad</label>
+</fieldset>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script id="model-data" type="application/json">__MODEL_DATA__</script>
+<script>
+try {
+  const { model, assets } = JSON.parse(document.querySelector("#model-data").textContent);
+  const stage = document.querySelector("#stage");
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe6ebe4);
+  const root = new THREE.Group();
+  root.scale.y = -1; // KiCad と同じ座標から、Z が上の実物の向きへ
+  scene.add(root);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+  camera.up.set(0, 0, 1);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.prepend(renderer.domElement);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb5bdb6, 1.65));
+  const lamp = new THREE.DirectionalLight(0xffffff, 1.15);
+  lamp.position.set(-130, -100, 300);
+  scene.add(lamp);
+
+  const loader = new THREE.STLLoader();
+  const geometries = {};
+  const materials = {};
+  for (const [name, encoded] of Object.entries(assets)) {
+    const data = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+    geometries[name] = loader.parse(data.buffer);
+    materials[name] = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(...model.colors[name]),
+      roughness: 0.75
+    });
+  }
+  const visible = new Map();
+  function add(parent, name, transform, category = name.split("_")[0]) {
+    const mesh = new THREE.Mesh(geometries[name], materials[name]);
+    if (transform) {
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.set(...transform.flat());
+    }
+    parent.add(mesh);
+    if (!visible.has(category)) visible.set(category, []);
+    visible.get(category).push(mesh);
+  }
+  const halves = {};
+  for (const [side, half] of Object.entries(model.halves)) {
+    halves[side] = new THREE.Group();
+    halves[side].matrixAutoUpdate = false;
+    root.add(halves[side]);
+    for (const { asset, m } of half.parts) add(halves[side], asset, m);
+  }
+  const ipad = new THREE.Group();
+  root.add(ipad);
+  for (const asset of model.ipad.assets) add(ipad, asset, null, "ipad");
+
+  let viewSize;
+  function fitCamera() {
+    const aspect = stage.clientWidth / stage.clientHeight;
+    const halfHeight = 0.59 * Math.max(viewSize.x / aspect, viewSize.y + viewSize.z);
+    camera.left = -halfHeight * aspect;
+    camera.right = halfHeight * aspect;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
+    camera.updateProjectionMatrix();
+  }
+
+  function show(mode) {
+    const carry = mode === "carry";
+    for (const [side, half] of Object.entries(halves)) {
+      half.matrix.set(...model.halves[side][carry ? "carry" : "typing"].flat());
+      half.matrixWorldNeedsUpdate = true;
+    }
+    ipad.visible = carry;
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3();
+    for (const half of Object.values(halves)) bounds.expandByObject(half);
+    if (carry) bounds.expandByObject(ipad);
+    const center = bounds.getCenter(new THREE.Vector3());
+    viewSize = bounds.getSize(new THREE.Vector3());
+    camera.zoom = 1;
+    fitCamera();
+    controls.target.copy(center);
+    const direction = new THREE.Vector3(0, carry ? -0.00001 : -0.45, mode === "bottom" ? -1 : 1);
+    camera.position.copy(center).add(direction.normalize().multiplyScalar(400));
+    controls.update();
+    document.querySelectorAll("[data-mode]").forEach(button => {
+      button.setAttribute("aria-pressed", button.dataset.mode === mode);
+    });
+  }
+
+  document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => show(button.dataset.mode)));
+  document.querySelectorAll("input[type=checkbox]").forEach(input => input.addEventListener("change", () => {
+    for (const mesh of visible.get(input.value)) mesh.visible = input.checked;
+  }));
+  new ResizeObserver(() => {
+    fitCamera();
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+  }).observe(stage);
+  show("typing");
+  renderer.setAnimationLoop(() => {
+    controls.update();
+    renderer.render(scene, camera);
+  });
+  document.querySelector("#status").hidden = true;
+} catch (error) {
+  document.querySelector("#status").textContent = "3D モデルを表示できませんでした";
+  console.error(error);
+}
+</script>
+</html>

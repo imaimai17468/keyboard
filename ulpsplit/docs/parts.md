@@ -6,20 +6,20 @@
 
 ## 決まらないと先に進めない項目
 
-1. **ULP を JLCPCB に渡す方法 → 「自分で送る（委託）」が結論。** JLCPCB の部品調達（Global Sourcing）は、DigiKey に在庫が無く（納期 13 週）、調達できる見込みが薄い。JLCPCB のライブラリにある登録（C9900098333）は在庫 0・購入不可。だから Keeb Supply で買い、香港の倉庫に送る。ただし次の点が未確認で、**JLCPCB への問い合わせが要る**（文面は下）。
+1. **（2026-11-29 に解決: 手で半田付けすることにしたので不要）** ULP を JLCPCB に渡す方法 → 「自分で送る（委託）」が結論だった。 JLCPCB の部品調達（Global Sourcing）は、DigiKey に在庫が無く（納期 13 週）、調達できる見込みが薄い。JLCPCB のライブラリにある登録（C9900098333）は在庫 0・購入不可。だから Keeb Supply で買い、香港の倉庫に送る。ただし次の点が未確認で、**JLCPCB への問い合わせが要る**（文面は下）。
    - 海外から送るときの料金。申告額の 2%（最低 $10）か、「50 品目 $70 ＋ $15」か
    - テープに貼られていないばらの部品で受け付けるか。1 個 $0.142 の追加料金がかかるか
    - 機械で載せられるか、手で載せることになるか
    - リフローの温度。CHERRY がプロファイルを公開していない
-2. **電池は秋月電子で買えない。** 秋月電子は LiPo を扱っていない。スイッチサイエンスも普通の LiPo は販売終了で、在庫があるのは 24 mAh の超薄型モジュールだけ（BLE の分割には足りない見込み）。AGENTS.md の「手で付ける部品は秋月電子」の**例外として、ほかの店（macjis の EEMB と同じ入手先、Amazon など）で買う了承が要る**。
+2. **電池は秋月電子で買えない。** 秋月電子は LiPo を扱っていない。スイッチサイエンスも普通の LiPo は販売終了で、在庫があるのは 24 mAh の超薄型モジュールだけ（BLE の分割には足りない見込み）。AGENTS.md の「手で付ける部品は秋月電子」の例外として、**Amazon の安めの薄型 LiPo を使う（了承済み）**。
 3. **磁石も秋月電子に無い。** 磁石は半田付けしないので AGENTS.md の対象外とみなし、モノタロウなどで探す（作り手の判断）。
-4. **手元の iPad mini の型。** 今の Apple の iPad mini は A20 Pro（195.3 × 132.6 × 5.4 mm）。A17 Pro と第 6 世代は 195.4 × 134.8 × 6.3 mm。`parts.json` は A17 Pro の寸法図の値にしてある。
+4. **手元の iPad mini の型（第 5 世代か第 6 世代。第 5 世代は 203.2 × 134.8 × 6.1 mm で磁石の位置も違う）。** 今の Apple の iPad mini は A20 Pro（195.3 × 132.6 × 5.4 mm）。A17 Pro と第 6 世代は 195.4 × 134.8 × 6.3 mm。`parts.json` は A17 Pro の寸法図の値にしてある。
 
 ## 部品
 
 | 部品 | 型番 | 買う所 | 値段 | 在庫 | 区分 | 出典 |
 |---|---|---|---|---|---|---|
-| スイッチ | CHERRY MX ULP Tactile **MX6C-T3NB** | Keeb Supply（ドイツ、日本に発送あり。10〜20 営業日） | 10 個 €7.00（36 個で約 €25.2 ＋送料） | ページのデータ上は在庫あり（数は未確認） | AGENTS.md の例外（了承済み）。PCBA に委託で載せる | https://keeb.supply/products/cherry-mx-ulp 、https://keeb.supply/legal/shipping |
+| スイッチ | CHERRY MX ULP Tactile **MX6C-T3NB** | Keeb Supply（ドイツ、日本に発送あり。10〜20 営業日） | 10 個 €7.00（36 個で約 €25.2 ＋送料） | ページのデータ上は在庫あり（数は未確認） | AGENTS.md の例外（了承済み）。手で裏から半田付けする | https://keeb.supply/products/cherry-mx-ulp 、https://keeb.supply/legal/shipping |
 | （参考）同上 | 36 個入りキット | CHERRY 公式 | €28.99〜 | 在庫切れ。日本に送らない | — | https://shop.cherry.de/cherry-mx-ulp-tactile-switch-kit.html |
 | ダイオード | 1N4148W（SOD-123） | JLCPCB PCBA | $0.0123 | JLCPCB 4,096,639 / LCSC 2,596,850 | **Basic**（LCSC C81598） | https://jlcpcb.com/partdetail/C81598 |
 | マイコン | Seeed XIAO nRF52840（Plus でない方）× 2 | 秋月電子（販売コード 117341） | ¥1,780 | 438 | AGENTS.md の例外（了承済み）。秋月電子にあるので例外の範囲は小さい | https://akizukidenshi.com/catalog/g/g117341/ |

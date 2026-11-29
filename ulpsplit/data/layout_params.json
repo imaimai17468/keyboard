@@ -1,0 +1,10 @@
+{
+ "col_stagger_mm": [0, 2.5, 5.0, 2.5, -2.0],
+ "col_splay_deg": [0, 0, 0, 0, 0],
+ "thumb": [
+  {"dx_mm": -12.0, "dy_mm": 20.0, "rot_deg": 0.0},
+  {"dx_mm": 6.0, "dy_mm": 21.0, "rot_deg": 10.0},
+  {"dx_mm": 24.0, "dy_mm": 25.0, "rot_deg": 20.0}
+ ],
+ "min_gap_mm": 1.0
+}

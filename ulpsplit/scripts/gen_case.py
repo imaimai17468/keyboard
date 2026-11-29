@@ -246,16 +246,6 @@ def main() -> None:
             export_stl(ph, str(out / f"{name}.stl"))
             bb = shape.bounding_box()
             print(f"{name}: {bb.size.X:.2f} × {bb.size.Y:.2f} × {bb.size.Z:.2f} mm, {shape.volume / 1000:.1f} cm³")
-        # 底板は JLCPCB の FR-4 として作るので、輪郭（外形・窓・ネジ穴）を点の列にして KiCad に渡す
-        # （座標は基板と同じ上から見た座標。KiCad の Python では build123d が使えない）
-        f = plate_face(side, parts, items)
-        loops = []
-        for face in f.faces():
-            for w in [face.outer_wire(), *face.inner_wires()]:
-                n = max(int(w.length / 0.5), 8)
-                loops.append([(round(w.position_at(i / n).X, 4), round(w.position_at(i / n).Y, 4)) for i in range(n)])
-        (out / f"plate_{side}.json").write_text(json.dumps({"loops": loops}))
-
     (out / "plate_layout.json").write_text(json.dumps(plate_layout))
 
 

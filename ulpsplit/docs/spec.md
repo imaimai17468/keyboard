@@ -153,7 +153,7 @@
 - 左カバーの凸 2 か所を右カバーの凹に合わせる。凸は長さ 25 mm、出っ張り 2.0 mm、高さ 2.0 mm。組み合わせた外形は約 189.59 × 124.08 mm。左右を 90° 回して合わせ、底を画面側、キーを外に向ける。
 - iPad mini 第 6 世代に留めるため、ケースの内側の縁を広げ、奥から親指側の斜辺まで連続した輪郭にする。側縁の裏に鉄片を埋め、柔らかい保護材で覆う。持ち歩くときは鉄片のある辺を iPad の磁石側の長辺に合わせる。
 - 鉄片の位置は [Apple の第 6 世代寸法図 PDF 5 ページ目](https://developer.apple.com/download/files/accessories/dimensional-drawings/ipad-mini-6th-generation.pdf#page=5) の画面側の磁石 2 か所。鉄片用の穴は左 12.0 × 3.6 mm、右 5.0 × 3.6 mm、深さ 0.65 mm。右は同図 6 ページ目のアンテナ領域に金属が掛からない長さにした。
-- `ulpsplit/build/case/` に左右のカバーと底板の STEP / STL、底板のガーバー ZIP を出す。STEP と STL は Z が上の実物の向き。`ulpsplit/build/viewer/index.html` で組み立て時の配置を回して見られる。スイッチ、XIAO、電池は外形の近似モデル。
+- `ulpsplit/build/case/` に左右のカバーと底板の STEP / STL を出す。底板のガーバー ZIP と非めっき穴のドリルデータは `ulpsplit/build/plate/` に出す。STEP と STL は Z が上の実物の向き。`ulpsplit/build/viewer/index.html` で組み立て時の配置を回して見られる。スイッチ、XIAO、電池は外形の近似モデル。
 
 ### はまる所の一覧
 

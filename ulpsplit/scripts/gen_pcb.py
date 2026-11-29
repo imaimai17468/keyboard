@@ -69,20 +69,7 @@ def _mount_hole(b: Builder, ref: str, x: float, y: float) -> None:
     b.place(load(STOCK_LIB / "MountingHole.pretty", "MountingHole_2.2mm_M2_ISO14580"), ref, x, y)
 
 
-def _plate(side: str, layout: Path, dst: Path) -> None:
-    spec = json.loads(layout.read_text())[side]
-    b = Builder()
-    b.board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(spec["thickness"]))
-    _outline(b, spec["outline"])
-    for i, (x, y) in enumerate(spec["screws"], start=1):
-        _mount_hole(b, f"H{i}", x, y)
-    b.board.Save(str(dst))
-
-
 def main() -> None:
-    if sys.argv[1] == "--plate":
-        _plate(sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]))
-        return
     side, parts_path, params_path, dst = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
     parts = load_parts(parts_path)
     left = assign(generate(json.loads(params_path.read_text()), parts, "left"))

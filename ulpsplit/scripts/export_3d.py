@@ -23,7 +23,9 @@ from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 50.0  # 「打つとき」の左右のケース内側どうしの距離
 BLACK_SOLDER_MASK = (0.018, 0.018, 0.02)
-PAD_T = 0.5  # 持ち歩くとき画面に当てる、底の柔らかいパッドの厚さ
+PAD_T = 1.0  # 底に貼る滑り止めのシート（粘着ウレタンゲル、異粘着）。机でも iPad の画面でも滑らない。
+# 底板の下に出る M2 超低頭ネジの頭（高さ 0.5〜0.7 mm）より厚くし、ネジの所は穴を開ける
+PAD_SCREW_HOLE_D = 4.5
 
 
 def _joint_y(parts: dict) -> float:
@@ -69,7 +71,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     from build123d import Box, Circle, Kind, Pos, export_stl, extrude, offset
 
     from contour import contour, screw_positions
-    from gen_case import PLATE_HOLE_D, ipad_windows, make_case, make_plate
+    from gen_case import PLATE_HOLE_D, cover_outline, ipad_windows, make_case, make_plate
     from gen_keycap import make_keycap
     from netlist import XIAO_L, XIAO_W, board_items
 
@@ -119,6 +121,12 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         shell = make_case(side, parts, items)
         save(shell, f"case_{side}", (0.10, 0.10, 0.11))
         save(make_plate(side, parts, items), f"plate_{side}", BLACK_SOLDER_MASK)
+        pad = cover_outline(side, parts, items)
+        for sx, sy in screw_positions(items, parts, shp):
+            pad = pad - Pos(sx, sy) * Circle(PAD_SCREW_HOLE_D / 2)
+        pad = extrude(pad, PAD_T)
+        pad = Pos(0, 0, -PAD_T - pad.bounding_box().min.Z) * pad
+        save(pad, f"plate_pad_{side}", (0.36, 0.37, 0.40))
         # iPad に付ける鉄片: 底板の窓（片側 0.2 mm 小さく）に入れ、下面を底板の下面にそろえる
         iron = extrude(offset(ipad_windows(side, parts, items), -0.2, kind=Kind.ARC), z["plate_t"])
         if iron.bounding_box().min.Z < -1e-6:
@@ -130,7 +138,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
                 pcb = pcb - Pos(sx, sy) * Circle(PLATE_HOLE_D / 2)
         save(Pos(0, 0, pcb_top - pcb_t) * extrude(pcb, pcb_t), f"pcb_{side}", BLACK_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
-                {"asset": f"iron_{side}", "m": _place(0, 0, 0)},
+                {"asset": f"iron_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_pad_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]
         for i, (key, s) in enumerate(zip(left_keys, items["switches"])):
             homing = key["kind"] == "main" and key["row"] == 1 and key["col"] == 3

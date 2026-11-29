@@ -6,7 +6,8 @@ import pytest
 from build123d import Box, Kind, Pos, Rot, extrude, offset
 
 from contour import contour, screw_positions
-from gen_case import IPAD_EDGE_BOTTOM, PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, joint_layout, make_case, make_plate, zlevels
+from gen_case import IPAD_WINDOW_W, PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, cover_outline, ipad_windows, joint_layout, make_case, \
+    make_plate, zlevels
 from layout import generate, keycap_corners
 from matrix import assign
 from netlist import XIAO_L, board_items
@@ -54,7 +55,7 @@ def test_size_within_ipad_half(shells):
         limit_y = max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + (TONGUE[2] if side == "left" else 0.0)
         assert bb.size.Y <= limit_y + 0.01
         assert bb.max.Z == pytest.approx(Z["deck_top"])
-        assert bb.min.Z == pytest.approx(IPAD_EDGE_BOTTOM)
+        assert bb.min.Z == pytest.approx(Z["plate_t"])  # カバーは底板の上に載り、下へは回り込まない
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
@@ -120,12 +121,22 @@ def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
     for sx, sy in screws:
         rod = Pos(sx, sy, 0.4) * Box(1.4, 1.4, 2.0)  # 角までの半径 0.99 mm（穴は φ2.2）
         assert (p & rod).volume < 1e-6  # 穴が開いている
-    outer_area = _shp(side)["outer"].area
+    outer_area = cover_outline(side, PARTS, it).area
     hole_area = len(screws) * math.pi * (PLATE_HOLE_D / 2) ** 2
-    assert p.volume == pytest.approx((outer_area - hole_area) * Z["plate_t"], abs=1e-3)
+    window_area = ipad_windows(side, PARTS, it).area
+    assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"], abs=1e-2)
     bx0, by0, bx1, by1 = it["battery"]
     under = Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0.4) * Box(bx1 - bx0 - 1, by1 - by0 - 1, 0.6)
     assert (p & under).volume == pytest.approx(under.volume, rel=1e-3)  # 電池の下は塞ぐ
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_plate_follows_the_cover_outline(shells, plates, side):
+    """裏から見て、カバーの外周まで底板が届く（合わせ目の凸を除く）。"""
+    c, p = shells[side].bounding_box(), plates[side].bounding_box()
+    assert p.min.X == pytest.approx(c.min.X, abs=0.01)
+    assert p.max.X == pytest.approx(c.max.X, abs=0.01)
+    assert p.max.Y == pytest.approx(c.max.Y, abs=0.01)
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
@@ -182,7 +193,11 @@ def test_ipad_pockets_align_with_magnets_and_clear_the_plate(shells, plates, sid
 
     x = ipad_x - ipad["h"] / 2
     y = ipad_y - ipad["w"] / 2
-    insert = Pos(x, y, 0.5) * Box(3.8, 2.8, 0.5)
-    cover_above_insert = Pos(x, y, 1.5) * Box(3.8, 2.8, 0.5)
+    # 鉄片は底板の窓に入れ、カバーの下面に貼る。下面は底板の下面とそろう
+    carried_plate = Pos(m[0][3], m[1][3]) * Rot(0, 0, 90 if side == "left" else -90) * plates[side]
+    iron_w = IPAD_WINDOW_W - 0.4
+    insert = Pos(x, y, Z["plate_t"] / 2) * Box(3.8, iron_w, Z["plate_t"] - 0.02)
+    cover_above_insert = Pos(x, y, Z["plate_t"] + 0.3) * Box(3.8, iron_w, 0.5)
+    assert (carried_plate & insert).volume < 1e-6
     assert (carried & insert).volume < 1e-6
     assert (carried & cover_above_insert).volume == pytest.approx(cover_above_insert.volume)

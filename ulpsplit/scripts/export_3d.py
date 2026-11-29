@@ -66,10 +66,10 @@ def _place(x: float, y: float, z: float, rot_deg: float = 0.0) -> list[list[floa
 
 
 def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
-    from build123d import Box, Circle, Pos, export_stl, extrude
+    from build123d import Box, Circle, Kind, Pos, export_stl, extrude, offset
 
     from contour import contour, screw_positions
-    from gen_case import PLATE_HOLE_D, make_case, make_plate
+    from gen_case import PLATE_HOLE_D, ipad_windows, make_case, make_plate
     from gen_keycap import make_keycap
     from netlist import XIAO_L, XIAO_W, board_items
 
@@ -119,12 +119,18 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         shell = make_case(side, parts, items)
         save(shell, f"case_{side}", (0.10, 0.10, 0.11))
         save(make_plate(side, parts, items), f"plate_{side}", BLACK_SOLDER_MASK)
+        # iPad に付ける鉄片: 底板の窓（片側 0.2 mm 小さく）に入れ、下面を底板の下面にそろえる
+        iron = extrude(offset(ipad_windows(side, parts, items), -0.2, kind=Kind.ARC), z["plate_t"])
+        if iron.bounding_box().min.Z < -1e-6:
+            iron = Pos(0, 0, z["plate_t"]) * iron
+        save(iron, f"iron_{side}", (0.55, 0.56, 0.58))
         pcb = shp["pcb"]
         for sx, sy in screw_positions(items, parts, shp):
             if sy > 0:
                 pcb = pcb - Pos(sx, sy) * Circle(PLATE_HOLE_D / 2)
         save(Pos(0, 0, pcb_top - pcb_t) * extrude(pcb, pcb_t), f"pcb_{side}", BLACK_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
+                {"asset": f"iron_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]
         for i, (key, s) in enumerate(zip(left_keys, items["switches"])):
             homing = key["kind"] == "main" and key["row"] == 1 and key["col"] == 3

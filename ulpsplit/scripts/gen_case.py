@@ -3,7 +3,8 @@
 
 - 上面カバー（樹脂の 3D 造形、JLC3DP）: 壁と上面が一体。上面にはキーごとの開口と XIAO の窓を設け、
   キーの間と電池の上を覆う。壁の内側の縁の出っ張り（LIP）で基板の縁を上から押さえる
-- 底板（FR-4 0.8 mm、JLCPCB で銅の無い基板として作る）: 外形は上面カバーの本体に沿う。ネジ穴以外は閉じ、基板と電池の裏を覆う
+- 底板（FR-4 0.8 mm、JLCPCB で銅の無い基板として作る）: 外形は上面カバーの外周と同じ（iPad 側の広い縁の下まで）。
+  ネジ穴と鉄片の窓以外は閉じ、基板と電池の裏を覆う
 - 基板は底板の上の絶縁フォーム（0.5 mm）に載り、上面カバーの縁の出っ張りと、手前のネジの柱で押さえられる
 - ネジ（M2 タッピング）は底板の下から上面カバーへ。奥の厚い壁に 2 本、手前は部品を避けた所に 1〜2 本（contour.screw_positions）。
   手前のネジは基板の穴も通る
@@ -11,7 +12,9 @@
 - USB-C は奥の壁（合わせ目の側）。上が開いた切り欠き
 - 合わせ目: 左の奥の面に凸（TONGUE）、右に凹（凸 ＋ すき間 JOINT_CLEAR）。凸凹と磁石の位置は左手側で決め、右は鏡写し。
   持ち歩くときは左右を 90° 回して奥の辺どうしを合わせる（右から見ると左を 180° 回した向き）
-- iPad 側の固定: 片方の長辺にある画面側の磁石に、左右のケース側縁の裏の鉄片を吸着させる
+- iPad 側の固定: 片方の長辺にある画面側の磁石に、鉄片を吸着させる。鉄片は底板の窓に入れてカバーの下面に貼り、
+  下面を底板の下面にそろえる（画面に最も近い所に置く）。磁石ではなく鉄にするのは、iPad の磁石と極の向きを
+  合わせる必要がなく、カバーの開閉を検知するセンサーを磁石で反応させないため
 
 座標は ulpsplit/scripts/netlist.py と同じ（上から見て x 右、y 手前、z 上、mm。z = 0 が底板の下面）。
 書き出すときだけ physical() で y を反転して、実物の向き（右手系）にする（そのままだと鏡像）。
@@ -48,9 +51,7 @@ PLATE_HOLE_D = 2.2
 # https://developer.apple.com/download/files/accessories/dimensional-drawings/ipad-mini-6th-generation.pdf
 IPAD_FRONT_MAGNETS = {"left": (130.52, 56.09, 12.0), "right": (130.80, 133.45, 5.0)}
 IPAD_EDGE_END_Y = 61.0  # 側縁の直線部分が親指側の斜辺につながる位置
-IPAD_EDGE_BOTTOM = 0.20  # 底板の下面より上に置き、画面との間に保護材を入れる
-IPAD_POCKET_W = 3.6
-IPAD_POCKET_D = 0.65
+IPAD_WINDOW_W = 3.6  # 底板の鉄片の窓の幅。鉄片は片側 0.2 mm 小さく（3.2 mm 幅、長さは窓 − 0.4 mm、厚さ 0.8 mm）
 
 
 def zlevels(parts: dict) -> dict:
@@ -95,12 +96,6 @@ def _shell_left(side: str, parts: dict, li: dict):
     outer = _cover_outer(parts, shp)
     h = z["deck_top"] - z["plate_t"]
     shell = Pos(0, 0, z["plate_t"]) * extrude(outer, h)
-    # 側縁を底板の下端近くまで伸ばす。底板との間は片側 0.6 mm 空ける。
-    skirt = outer - offset(shp["outer"], 0.6, kind=Kind.ARC)
-    shell = shell + Pos(0, 0, IPAD_EDGE_BOTTOM) * extrude(skirt, z["plate_t"] - IPAD_EDGE_BOTTOM + 0.01)
-    pocket = _ipad_pocket(side, parts, shp["outer"])
-    recess = Pos(0, 0, IPAD_EDGE_BOTTOM - 1) * extrude(pocket, IPAD_POCKET_D + 1)
-    shell = shell - recess
     shell = shell - Pos(0, 0, z["plate_t"] - 1) * extrude(cavity, z["deck_bot"] - z["plate_t"] + 1)
     # 上面の開口（空洞の中だけを切る）
     shell = shell - Pos(0, 0, z["deck_bot"] - 1) * extrude(shp["opening"] & cavity, DECK_T + 2)
@@ -145,21 +140,41 @@ def _cover_outer(parts: dict, shp: dict):
     bb = shp["outer"].bounding_box()
     center = (bb.min.X + bb.max.X) / 2
     magnet_x = max(location[0] for location in IPAD_FRONT_MAGNETS.values())
-    edge = center + magnet_x - parts["ipad"]["w"] / 2 + IPAD_POCKET_W / 2 + 0.9
+    edge = center + magnet_x - parts["ipad"]["w"] / 2 + IPAD_WINDOW_W / 2 + 0.9
     profile_edge = edge - parts["case"]["wall_t"]
     points = [(v.X, v.Y) for v in shp["profile"].vertices()]
     profile = face_from_points(_hull(points + [(profile_edge, 0.0), (profile_edge, IPAD_EDGE_END_Y)]))
     return outer_with_back(profile, parts)
 
 
-def _ipad_pocket(side: str, parts: dict, core_outline):
+def _ipad_window(side: str, parts: dict, core_outline):
     # 合体時はケースの奥辺が iPad の長手方向の中央に来る。右カバーの形は後で x 方向に反転する。
     bb = core_outline.bounding_box()
     magnet_x, magnet_y, length = IPAD_FRONT_MAGNETS[side]
     x = (bb.min.X + bb.max.X) / 2 + magnet_x - parts["ipad"]["w"] / 2
     joint_wall = parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
     y = abs(magnet_y - parts["ipad"]["h"] / 2) - joint_wall
-    return Pos(x, y) * RectangleRounded(IPAD_POCKET_W, length, 0.45)
+    return Pos(x, y) * RectangleRounded(IPAD_WINDOW_W, length, 0.45)
+
+
+def _in_side(side: str, parts: dict, face):
+    return face if side == "left" else _mirror_x(face, parts)
+
+
+def cover_outline(side: str, parts: dict, items: dict):
+    """上面カバーの外周（合わせ目の凸を除く）。底板の外形もこれ。"""
+    from contour import contour
+
+    li = _left_items(side, items, parts)
+    return _in_side(side, parts, _cover_outer(parts, contour(li, parts, "left")))
+
+
+def ipad_windows(side: str, parts: dict, items: dict):
+    """底板の鉄片の窓（side の座標）。"""
+    from contour import contour
+
+    li = _left_items(side, items, parts)
+    return _in_side(side, parts, _ipad_window(side, parts, contour(li, parts, "left")["outer"]))
 
 
 def make_case(side: str, parts: dict, items: dict):
@@ -184,11 +199,11 @@ def make_case(side: str, parts: dict, items: dict):
 
 
 def plate_face(side: str, parts: dict, items: dict):
-    """上面カバーの外周に沿う底板。開口はネジ穴だけ。"""
+    """上面カバーの外周と同じ外形の底板。開口はネジ穴と鉄片の窓だけ。"""
     from contour import contour, screw_positions
 
     shp = contour(items, parts, side)
-    face = shp["outer"]
+    face = cover_outline(side, parts, items) - ipad_windows(side, parts, items)
     for sx, sy in screw_positions(items, parts, shp):
         face = face - Pos(sx, sy) * Circle(PLATE_HOLE_D / 2)
     return face
@@ -237,6 +252,7 @@ def main() -> None:
         plate_layout[side] = {
             "thickness": zlevels(parts)["plate_t"],
             "outline": _wire_points(face.outer_wire()),
+            "windows": [_wire_points(w.outer_wire()) for w in ipad_windows(side, parts, items).faces()],
             "screws": screw_positions(items, parts, contour(items, parts, side)),
         }
         for name, shape in ((f"case_{side}", make_case(side, parts, items)), (f"plate_{side}", make_plate(side, parts, items))):

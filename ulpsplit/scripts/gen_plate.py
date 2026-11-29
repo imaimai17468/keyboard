@@ -16,11 +16,13 @@ def main() -> None:
     builder = Builder()
     builder.board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(spec["thickness"]))
     _outline(builder, spec["outline"])
+    for window in spec.get("windows", []):  # 鉄片の窓。JLCPCB は内側の Edge.Cuts を切り抜きとして読む
+        _outline(builder, window)
     for index, (x, y) in enumerate(spec["screws"], start=1):
         _mount_hole(builder, f"H{index}", x, y)
     dst.parent.mkdir(parents=True, exist_ok=True)
     builder.board.Save(str(dst))
-    print(f"wrote {dst}: {len(spec['screws'])} non-plated holes")
+    print(f"wrote {dst}: {len(spec['screws'])} non-plated holes, {len(spec.get('windows', []))} windows")
 
 
 if __name__ == "__main__":

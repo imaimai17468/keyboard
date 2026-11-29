@@ -122,3 +122,11 @@ def test_routing_channel_between_xiao_and_battery_notch():
     notch_top = it["outline"]["notch"][1]
     assert notch_top - (it["xiao"]["y_mm"] + XIAO_COPPER_HALF_Y) >= ROUTE_CHANNEL_MM + 0.5 - 1e-9
     assert ROUTE_CHANNEL_MM >= 5.0
+
+
+def test_thumb_diodes_behind_thumb_keys():
+    """親指のキーのダイオードはキーの奥側に置く（手前に出すと外形が iPad の半分からはみ出す）。"""
+    it = board_items("left", LEFT, PARTS)
+    for k, s, d in zip(LEFT, it["switches"], it["diodes"]):
+        if k["kind"] == "thumb":
+            assert d["y_mm"] < s["y_mm"]

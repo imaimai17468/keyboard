@@ -21,7 +21,7 @@ from layout import _overlap, _poly_gap, _rot, keycap_corners  # noqa: E402
 from matrix import COL_PINS, ROW_PINS  # noqa: E402
 from outline import inner_area  # noqa: E402
 
-SW_FP_W, SW_FP_D = 14.0, 11.9  # Cherry_ULP_TH の銅箔の外形（x, y）
+SW_FP_W, SW_FP_D = 14.0, 12.0  # Cherry_ULP_TH の銅箔の外形（x, y）。パッド 3 は y = ±6.0 まで
 DIODE_OFFSET_MM = 9.0  # スイッチの中心から手前へ（キーの向きに沿って）。段の間の隙間の中央
 XIAO_W, XIAO_L = 17.8, 21.0  # XIAO の基板（y, x。フットプリントは長い辺が x）
 XIAO_USB_MM = 12.6  # XIAO の中心から USB-C の口の先まで（macjis の scripts/gen_pcb.py と同じフットプリント）
@@ -65,7 +65,8 @@ def _left_items(keys: list[dict], parts: dict) -> dict:
     switches, diodes = [], []
     for i, k in enumerate(ks, start=1):
         switches.append({"ref": f"SW{i}", "x_mm": k["x_mm"], "y_mm": k["y_mm"], "rot_deg": k["rot_deg"]})
-        ox, oy = _rot(0.0, DIODE_OFFSET_MM, k["rot_deg"])
+        # 親指は手前に出すと外形が iPad の半分からはみ出すので、奥側（主のキーとの間）に置く
+        ox, oy = _rot(0.0, -DIODE_OFFSET_MM if k.get("kind") == "thumb" else DIODE_OFFSET_MM, k["rot_deg"])
         diodes.append({"ref": f"D{i}", "x_mm": k["x_mm"] + ox, "y_mm": k["y_mm"] + oy, "rot_deg": k["rot_deg"]})
     xiao_y = c + COPPER_EDGE_MM + XIAO_COPPER_HALF_Y
     xiao = {"x_mm": iw - XIAO_USB_MM, "y_mm": xiao_y, "rot_deg": 0.0, "front": True}

@@ -5,6 +5,7 @@ cd "$(dirname "$0")/../.."
 K=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
 OUT=ulpsplit/build/pcb
 mkdir -p "$OUT"
+.venv/bin/python ulpsplit/scripts/contour.py ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/build/layout/contour.json 2>/dev/null
 for SIDE in left right; do
   PCB=ulpsplit/pcb/$SIDE.kicad_pcb
   echo "== $SIDE"

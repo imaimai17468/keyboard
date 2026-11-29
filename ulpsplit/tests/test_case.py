@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from build123d import Axis, Box, Pos, Rot
 
-from gen_case import (FLOOR_T, JOINT_CLEAR, LEDGE_TOP, MAGNET_X, TONGUE, USB_HOLE, case_height, make_case,
+from contour import contour
+from gen_case import (FLOOR_T, JOINT_CLEAR, LEDGE_TOP, MAGNET_X, POST_D, TONGUE, USB_HOLE, case_height, make_case,
                       post_positions)
 from layout import generate
 from matrix import assign
@@ -24,13 +25,19 @@ def cases():
     return {s: make_case(s, PARTS, board_items(s, LEFT, PARTS)) for s in ("left", "right")}
 
 
-def test_outer_size_matches_ipad_half(cases):
+def test_outer_size_within_ipad_half(cases):
     for side, c in cases.items():
         bb = c.bounding_box()
-        assert bb.size.X == pytest.approx(min(PARTS["ipad"]["w"], PARTS["ipad"]["h"]), abs=0.01)
-        expect_y = max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + (TONGUE[2] if side == "left" else 0.0)
-        assert bb.size.Y == pytest.approx(expect_y, abs=0.01)
+        assert bb.size.X <= min(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) + 0.01
+        limit_y = max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + (TONGUE[2] if side == "left" else 0.0)
+        assert bb.size.Y <= limit_y + 0.01
         assert bb.size.Z == pytest.approx(case_height(PARTS), abs=0.01)
+
+
+def test_case_is_lighter_than_rectangle(cases):
+    """キーの形に沿わせ、底を肉抜きして、長方形のトレイ（約 20 cm³）より軽い。"""
+    for c in cases.values():
+        assert c.volume < 13_000
 
 
 def test_single_solid(cases):
@@ -38,28 +45,20 @@ def test_single_solid(cases):
         assert len(c.solids()) == 1
 
 
-def _pcb_slab(items, z0, h):
-    o = items["outline"]
-    slab = Pos((o["x0"] + o["x1"]) / 2, (o["y0"] + o["y1"]) / 2, z0 + h / 2) * Box(o["x1"] - o["x0"], o["y1"] - o["y0"], h)
-    nx0, ny0, nx1, ny1 = o["notch"]
-    return slab - Pos((nx0 + nx1) / 2, (ny0 + ny1) / 2, z0 + h / 2) * Box(nx1 - nx0, ny1 - ny0, h + 1)
+def _pcb_slab(side, z0, h):
+    from build123d import extrude, Plane
+    face = contour(board_items(side, LEFT, PARTS), PARTS, side)["pcb"]
+    return Pos(0, 0, z0) * extrude(face, h)
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_pcb_fits_without_collision(cases, side):
-    items = board_items(side, LEFT, PARTS)
-    # 角の丸みを除いた内側の長方形で確かめる（丸い角は基板の外形も同じだけ丸い）
-    r = items["outline"]["r_front"]
-    o = items["outline"]
-    slab = _pcb_slab(items, LEDGE_TOP + 0.01, PARTS["pcb"]["t"])
-    slab = slab - Pos((o["x0"] + o["x1"]) / 2, o["y1"] - r / 2, 0) * Box(o["x1"] - o["x0"], r, 100)
-    assert (cases[side] & slab).volume < 1e-6
+    assert (cases[side] & _pcb_slab(side, LEDGE_TOP + 0.01, PARTS["pcb"]["t"])).volume < 1e-6
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_pcb_rests_on_supports(cases, side):
-    items = board_items(side, LEFT, PARTS)
-    assert (cases[side] & _pcb_slab(items, LEDGE_TOP - 0.05, 0.05)).volume > 1.0
+    assert (cases[side] & _pcb_slab(side, LEDGE_TOP - 0.05, 0.05)).volume > 1.0
 
 
 def test_posts_clear_switch_pads():
@@ -104,11 +103,36 @@ def test_magnets_between_tongues():
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_pcb_edge_rests_on_ledge(cases, side):
     """基板の縁（幅 0.4 mm の帯）の下に段がある。柱だけで支えていない。"""
+    from build123d import Kind, extrude, offset
+    face = contour(board_items(side, LEFT, PARTS), PARTS, side)["pcb"]
+    ring = face - offset(face, -0.4, kind=Kind.ARC)
+    band = Pos(0, 0, LEDGE_TOP - 0.05) * extrude(ring, 0.05)
+    assert (cases[side] & band).volume > 0.5 * band.volume
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_floor_has_windows_and_posts_stand_on_ribs(cases, side):
+    from gen_case import floor_windows
     items = board_items(side, LEFT, PARTS)
-    o = items["outline"]
-    band = 0.4
-    outer = Pos((o["x0"] + o["x1"]) / 2, (o["y0"] + o["y1"]) / 2, LEDGE_TOP - 0.025) * Box(o["x1"] - o["x0"], o["y1"] - o["y0"], 0.05)
-    inner = Pos((o["x0"] + o["x1"]) / 2, (o["y0"] + o["y1"]) / 2, LEDGE_TOP - 0.025) * Box(o["x1"] - o["x0"] - 2 * band, o["y1"] - o["y0"] - 2 * band, 1)
-    ring = outer - inner
-    perimeter = 2 * ((o["x1"] - o["x0"]) + (o["y1"] - o["y0"]))
-    assert (cases[side] & ring).volume > 0.5 * perimeter * band * 0.05
+    w = floor_windows(items, PARTS, side)
+    assert w is not None and w.area > 1500  # 底の肉抜き（mm²）
+    for x, y in post_positions(items, PARTS):
+        # 柱の真下は窓ではない
+        from build123d import Rectangle
+        under = (Pos(x, y) * Rectangle(POST_D, POST_D)) & w
+        assert under is None or under.area < 1e-3
+
+
+def test_physical_case_is_right_handed(cases):
+    """書き出すケースは実物の向き（Z が上、y は奥が正）。配列の座標（y は手前が正）のままだと鏡像になる。
+    左手側: 上から見て、USB-C の穴は右（+x）、合わせ目の凸は奥（+y）、親指のキーは手前（−y）。"""
+    from gen_case import physical
+    p = physical(cases["left"])
+    bb = p.bounding_box()
+    assert bb.max.Y == pytest.approx(WALL + 2.4 + TONGUE[2], abs=0.01)  # 奥の面 ＋ 凸
+    assert bb.min.Y < -80  # 手前（親指の側）
+    # USB-C の穴は右の壁: 右の壁の XIAO の高さの所を通る棒が、ケースに当たらない
+    items = board_items("left", LEFT, PARTS)
+    z = FLOOR_T + PARTS["pcb"]["underside_clear"] + PARTS["pcb"]["t"] + PARTS["xiao"]["h_total"] - 1.6
+    rod = Pos(IW + WALL / 2, -items["xiao"]["y_mm"], z) * Box(WALL + 2, 1.0, 1.0)
+    assert (p & rod).volume < 1e-6

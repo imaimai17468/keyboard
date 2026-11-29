@@ -2,9 +2,11 @@
 """左右のケース（樹脂の 3D 造形、JLC3DP）を作る。
 
 座標は ulpsplit/scripts/netlist.py と同じ（ケースの内側の左奥の角が原点、x 右、y 手前、z 上、mm）。
+書き出すときだけ physical() で y を反転して、実物の向き（右手系）にする（そのままだと鏡像）。
 z = 0 がケースの底面。外形は iPad mini の半分（向きは rotated）: 幅 = 短い辺、奥行き = 長い辺 / 2。
-- 奥の壁は左右の合わせ目。厚さ = 壁 + 凸の出っ張り + すき間（outline.py の inner_area と同じ）
-- 手前の 2 つの角は iPad と同じ丸み（ipad.corner_r）。奥の角は小さく丸める
+- 外形・空洞はキーの形に沿う（ulpsplit/scripts/contour.py）。奥の辺だけはまっすぐで、左右の合わせ目
+- 奥の壁の厚さ = 壁 + 凸の出っ張り + すき間（outline.py の inner_area と同じ）
+- 底は肉抜きの窓を開け、柱を通るリブと横のリブを残す（floor_windows）
 - 基板は内周の段（幅 LEDGE_W）と、キーの間の柱（φ2）に載せ、薄い両面テープ（TAPE_T）で留める。ネジは使わない
 - 電池の所は段を切り、電池は底に直接置く
 - USB-C の穴（USB_HOLE）は XIAO の口の前の壁を貫く。口の先は壁の内側の面にあり、壁の厚さは 1.2 mm
@@ -83,25 +85,61 @@ def post_positions(items: dict, parts: dict) -> list[tuple[float, float]]:
     return out
 
 
+WINDOW_MARGIN = 1.5  # 窓と段・柱・電池の間に残す底の幅
+RIB_W = 1.6  # 柱を通る縦のリブと、横のリブの幅
+RIB_PITCH_Y = 22.0  # 横のリブの間隔
+
+
+def floor_windows(items: dict, parts: dict, side: str):
+    """底に開ける窓（肉抜き）の面。段の内側から WINDOW_MARGIN 離し、電池の下と柱のまわりは残す。
+    柱は縦のリブ（柱の x を通る）で前後の枠につながり、横のリブで縦のリブどうしをつなぐ。"""
+    from build123d import Circle, Kind, Rectangle, offset
+
+    from contour import contour
+
+    cav = contour(items, parts, side)["cavity"]
+    region = offset(cav, -(LEDGE_W + WINDOW_MARGIN), kind=Kind.ARC)
+    bx0, by0, bx1, by1 = items["battery"]
+    m = WINDOW_MARGIN
+    keep = [Pos((bx0 + bx1) / 2, (by0 + by1) / 2) * Rectangle(bx1 - bx0 + 2 * m, by1 - by0 + 2 * m)]
+    bb = cav.bounding_box()
+    for x, y in post_positions(items, parts):
+        keep.append(Pos(x, y) * Circle(POST_D / 2 + m))
+        keep.append(Pos(x, (bb.min.Y + bb.max.Y) / 2) * Rectangle(RIB_W, bb.size.Y + 10))
+    y = bb.min.Y + RIB_PITCH_Y
+    while y < bb.max.Y:
+        keep.append(Pos((bb.min.X + bb.max.X) / 2, y) * Rectangle(bb.size.X + 10, RIB_W))
+        y += RIB_PITCH_Y
+    w = region
+    for k in keep:
+        w = w - k
+    return w
+
+
 def make_case(side: str, parts: dict, items: dict):
+    from build123d import Kind, extrude, offset
+
+    from contour import contour
+
     iw, id_ = inner_area(parts, "rotated")
     wall = parts["case"]["wall_t"]
     h = case_height(parts)
     joint_y = -(wall + JOINT_DEPTH_MM + JOINT_CLEAR)  # 奥の外の面
-    r_out = parts["ipad"]["corner_r"]
-    r_in = r_out - wall
+    shp = contour(items, parts, side)
 
-    body = _rounded_box(-wall, joint_y, iw + wall, id_ + wall, 0.0, h, r_out, BACK_R)
-    cavity = _rounded_box(0.0, 0.0, iw, id_, FLOOR_T, h + 1.0, r_in, 0.5)
-    inset = _rounded_box(LEDGE_W, LEDGE_W, iw - LEDGE_W, id_ - LEDGE_W, FLOOR_T - 0.01, LEDGE_TOP + 0.01,
-                         r_in - LEDGE_W, 0.0)
-    ledge = _rounded_box(0.0, 0.0, iw, id_, FLOOR_T - 0.01, LEDGE_TOP, r_in, 0.5) - inset
+    case = extrude(shp["outer"], h)
+    case = case - Pos(0, 0, FLOOR_T) * extrude(shp["cavity"], h)
+    # 段（空洞の内周、幅 LEDGE_W）。電池の所は切る
+    ring = shp["cavity"] - offset(shp["cavity"], -LEDGE_W, kind=Kind.ARC)
+    ledge = Pos(0, 0, FLOOR_T - 0.01) * extrude(ring, LEDGE_TOP - FLOOR_T + 0.01)
     bx0, by0, bx1, by1 = items["battery"]
     m = 0.5
     ledge = ledge - Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0) * Box(bx1 - bx0 + 2 * m + 2 * LEDGE_W, by1 - by0 + 2 * m, 20)
-    case = body - cavity + ledge
+    case = case + ledge
     for x, y in post_positions(items, parts):
         case = case + Pos(x, y, (FLOOR_T + LEDGE_TOP) / 2) * Cylinder(POST_D / 2, LEDGE_TOP - FLOOR_T + 0.02)
+    # 底の肉抜き
+    case = case - Pos(0, 0, -0.1) * extrude(floor_windows(items, parts, side), FLOOR_T + 0.2)
 
     # USB-C の穴
     x = items["xiao"]
@@ -124,6 +162,14 @@ def make_case(side: str, parts: dict, items: dict):
     return case
 
 
+def physical(shape):
+    """配列・基板の座標（上から見て y が手前、KiCad と同じ）で作った形を、実物の向き（Z が上の右手系、
+    y は奥が正）にする。そのままの座標で Z を上にすると鏡像になるので、書き出す前に y を反転する。"""
+    from build123d import Plane, mirror
+
+    return mirror(shape, Plane.XZ)
+
+
 def main() -> None:
     from layout import generate
     from matrix import assign
@@ -135,7 +181,7 @@ def main() -> None:
     out = Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
     for side in ("left", "right"):
-        c = make_case(side, parts, board_items(side, left, parts))
+        c = physical(make_case(side, parts, board_items(side, left, parts)))
         assert len(c.solids()) == 1, f"{side}: {len(c.solids())} solids"
         export_step(c, str(out / f"case_{side}.step"))
         export_stl(c, str(out / f"case_{side}.stl"))

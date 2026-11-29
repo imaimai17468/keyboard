@@ -33,6 +33,8 @@ MACJIS_LIB = ROOT / "pcb/lib/keyboard.pretty"
 STOCK_LIB = Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
 XIAO_ANTENNA_MM = 7.0  # XIAO の中心から USB と反対側へ、この距離より先がアンテナ部（macjis と同じ）
 EDGE_KEEPOUT_MM = 0.6
+# 基板の輪郭（ulpsplit/scripts/contour.py が .venv の Python で書き出す。KiCad の Python では build123d が使えない）
+CONTOUR = ROOT / "ulpsplit/build/layout/contour.json"
 
 
 def _pad_map(n: dict) -> dict[str, dict[str, str]]:
@@ -43,48 +45,24 @@ def _pad_map(n: dict) -> dict[str, dict[str, str]]:
     return out
 
 
-def _outline(b: Builder, o: dict, side: str) -> None:
-    def seg(a, c):
+def _outline(b: Builder, pts: list) -> None:
+    """contour.json の基板の輪郭（0.5 mm ごとの点）を Edge.Cuts の線で結ぶ。"""
+    for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
         s = pcbnew.PCB_SHAPE(b.board, pcbnew.SHAPE_T_SEGMENT)
-        s.SetStart(mm(*a))
-        s.SetEnd(mm(*c))
+        s.SetStart(mm(ax, ay))
+        s.SetEnd(mm(bx, by))
         s.SetLayer(pcbnew.Edge_Cuts)
         s.SetWidth(pcbnew.FromMM(0.1))
         b.board.Add(s)
 
-    def arc(center, start):
-        s = pcbnew.PCB_SHAPE(b.board, pcbnew.SHAPE_T_ARC)
-        s.SetCenter(mm(*center))
-        s.SetStart(mm(*start))
-        s.SetArcAngleAndEnd(pcbnew.EDA_ANGLE(90, pcbnew.DEGREES_T), True)
-        s.SetLayer(pcbnew.Edge_Cuts)
-        s.SetWidth(pcbnew.FromMM(0.1))
-        b.board.Add(s)
 
-    x0, y0, x1, y1, rf, rb = o["x0"], o["y0"], o["x1"], o["y1"], o["r_front"], o["r_back"]
-    nx0, ny0, nx1, ny1 = o["notch"]
-    seg((x0 + rb, y0), (x1 - rb, y0))
-    arc((x1 - rb, y0 + rb), (x1 - rb, y0))
-    if side == "left":  # 電池の切り欠きは右の辺
-        seg((x1, y0 + rb), (x1, ny0))
-        seg((x1, ny0), (nx0, ny0))
-        seg((nx0, ny0), (nx0, ny1))
-        seg((nx0, ny1), (x1, ny1))
-        seg((x1, ny1), (x1, y1 - rf))
-    else:
-        seg((x1, y0 + rb), (x1, y1 - rf))
-    arc((x1 - rf, y1 - rf), (x1, y1 - rf))
-    seg((x1 - rf, y1), (x0 + rf, y1))
-    arc((x0 + rf, y1 - rf), (x0 + rf, y1))
-    if side == "right":  # 電池の切り欠きは左の辺
-        seg((x0, y1 - rf), (x0, ny1))
-        seg((x0, ny1), (nx1, ny1))
-        seg((nx1, ny1), (nx1, ny0))
-        seg((nx1, ny0), (x0, ny0))
-        seg((x0, ny0), (x0, y0 + rb))
-    else:
-        seg((x0, y1 - rf), (x0, y0 + rb))
-    arc((x0 + rb, y0 + rb), (x0, y0 + rb))
+def _edge_keepout(b: Builder, pts: list, w: float, step: int = 1) -> None:
+    """輪郭に沿った配線禁止の帯。Freerouting は基板の端からの距離を知らないため。"""
+    rects = []
+    for i in range(0, len(pts), step):
+        (ax, ay), (bx, by) = pts[i], pts[(i + step) % len(pts)]
+        rects.append((min(ax, bx) - w, min(ay, by) - w, max(ax, bx) + w, max(ay, by) + w))
+    b.keepout(rects)
 
 
 def main() -> None:
@@ -118,12 +96,9 @@ def main() -> None:
     b.place(load(STOCK_LIB / "Connector_PinHeader_2.54mm.pretty", "PinHeader_1x02_P2.54mm_Vertical"), "BT1",
             p1["x_mm"], p1["y_mm"], 0.0, pads=pads["BT1"])
 
-    o = it["outline"]
-    _outline(b, o, side)
-    b.edge_keepout(o["x0"], o["y0"], o["x1"], o["y1"], EDGE_KEEPOUT_MM)
-    nx0, ny0, nx1, ny1 = o["notch"]
-    m = EDGE_KEEPOUT_MM
-    b.keepout([(nx0 - m, ny0 - m, nx1 + m, ny1 + m)])
+    pts = json.loads(CONTOUR.read_text())[side]["pcb"]
+    _outline(b, pts)
+    _edge_keepout(b, pts, EDGE_KEEPOUT_MM)
 
     dst.parent.mkdir(parents=True, exist_ok=True)
     b.board.Save(str(dst))

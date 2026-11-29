@@ -128,8 +128,14 @@
 
 | ファイル | 数 | 材料 |
 |---|---|---|
-| `keycap.stl` | 40（34 ＋ 予備 6） | Imagine Black（SLA） |
-| `keycap_homing.stl` | 4（2 ＋ 予備 2） | Imagine Black（SLA） |
+**まず 6 個だけ頼む（使う人の判断、2026-11-29）。** スイッチが届いたらはめて、はまり具合と向きを確かめてから残りを頼む。
+
+| ファイル | 1 回目 | 2 回目（はまったら） | 材料 |
+|---|---|---|---|
+| `keycap.stl` | 4 | 36（34 ＋ 予備 2） | Imagine Black（SLA） |
+| `keycap_homing.stl` | 2 | 2 | Imagine Black（SLA） |
+
+はまらないときは、`gen_keycap.py` で内側だけを直して 1 回目をやり直す（純正の内側に足した肉は無いので、内側を広げるには純正の形を削る処理が要る）。
 
 1. https://jlc3dp.com で 2 つの STL を載せる
 2. 材料を Imagine Black にし、数を入れる

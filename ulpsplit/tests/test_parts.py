@@ -12,3 +12,8 @@ def test_verified_values_do_not_warn(capsys):
     load_parts(FIX / "parts_min.json")
     err = capsys.readouterr().err
     assert "keycap" not in err and "ipad" not in err
+
+
+def test_unverified_keys_lists_unverified_values():
+    from parts import unverified_keys
+    assert unverified_keys(FIX / "parts_min.json") == {"ulp.height_above_pcb"}

@@ -11,6 +11,11 @@ from pathlib import Path
 UNVERIFIED = "未確認"
 
 
+def unverified_keys(path: Path) -> set[str]:
+    raw = json.loads(Path(path).read_text())
+    return {f"{part}.{name}" for part, dims in raw.items() for name, e in dims.items() if e["source"] == UNVERIFIED}
+
+
 def load_parts(path: Path) -> dict[str, dict[str, float]]:
     raw = json.loads(Path(path).read_text())
     out: dict[str, dict[str, float]] = {}

@@ -1,5 +1,5 @@
 import pytest
-from layout import generate, min_keycap_gap
+from layout import generate, min_keycap_gap, render_print_html
 
 PARTS = {"keycap": {"pitch_x": 17.0, "pitch_y": 17.0, "w": 15.25, "d": 15.25}}
 PARAMS = {
@@ -55,3 +55,16 @@ def test_right_is_mirror_of_left():
         assert b["side"] == "right" and (a["col"], a["row"]) == (b["col"], b["row"])
         assert b["x_mm"] == pytest.approx(-a["x_mm"]) and b["y_mm"] == pytest.approx(a["y_mm"])
         assert b["rot_deg"] == pytest.approx(-a["rot_deg"])
+
+
+def test_print_html_uses_svg_size():
+    html = render_print_html(129.54, 116.64, "見出し")
+    assert "width: 129.54mm" in html and "height: 116.64mm" in html and "size: A4" in html
+
+
+def test_splay_actually_pushes_columns_apart():
+    params = {**PARAMS, "col_splay_deg": [8, 6, 3, 0, -3], "min_gap_mm": 3.0}
+    ks = {(k["col"], k["row"]): k for k in generate(params, PARTS, "left")}
+    unpushed = generate({**PARAMS, "min_gap_mm": 0.0}, PARTS, "left")
+    assert ks[(4, 1)]["x_mm"] > 4 * 17.0
+    assert {(k["col"], k["row"]): k for k in unpushed}[(4, 1)]["x_mm"] == pytest.approx(4 * 17.0)

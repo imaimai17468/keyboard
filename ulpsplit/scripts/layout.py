@@ -146,6 +146,15 @@ def render_svg(keys: list[dict], parts: dict, margin: float = 10.0, ruler: bool 
     return "\n".join(s)
 
 
+def render_print_html(w_mm: float, h_mm: float, title: str) -> str:
+    """layout.svg を A4 に実寸で置く HTML。Chrome の --print-to-pdf で 1:1 の PDF にする。"""
+    return (f'<!doctype html><html><head><meta charset="utf-8"><style>'
+            f'@page {{ size: A4; margin: 0 }} html,body {{ margin: 0 }}'
+            f'img {{ position: absolute; left: 30mm; top: 40mm; width: {w_mm:.2f}mm; height: {h_mm:.2f}mm }}'
+            f'p {{ position: absolute; left: 30mm; top: 25mm; font: 11pt sans-serif }}'
+            f'</style></head><body><p>{title}</p><img src="layout.svg"></body></html>')
+
+
 def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from parts import load_parts
@@ -156,7 +165,12 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     left, right = generate(params, parts, "left"), generate(params, parts, "right")
     (out / "keys.json").write_text(json.dumps({"left": left, "right": right}, ensure_ascii=False, indent=1))
-    (out / "layout.svg").write_text(render_svg(left, parts))
+    svg = render_svg(left, parts)
+    (out / "layout.svg").write_text(svg)
+    w_mm, h_mm = (float(svg.split(f'{a}="')[1].split("mm")[0]) for a in ("width", "height"))
+    title = (f"ulpsplit 左手（1:1、間隔 {parts['keycap']['pitch_x']:g} mm・キートップ {parts['keycap']['w']:g} mm）"
+             " — 赤い線が 50 mm なら正しい大きさ")
+    (out / "print.html").write_text(render_print_html(w_mm, h_mm, title))
     print(f"keys: {len(left)} + {len(right)}, min gap {min_keycap_gap(left, parts):.2f} mm")
 
 

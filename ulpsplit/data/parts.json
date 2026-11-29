@@ -48,8 +48,8 @@
    "checked": "2026-11-29"
   },
   "top_above_switch": {
-   "value": 2.2,
-   "source": "天板 0.8 mm（折れにくさのため。純正は 0.4）＋ スカート 1.4 mm（純正 ulp_cap.stp と同じ）。全部スイッチの上に載せて足した安全側の値",
+   "value": 2.25,
+   "source": "ulpsplit/scripts/gen_keycap.py の出力（天板 0.8 mm ＋ 純正のスカート 1.45 mm）。全部スイッチの上に載せて足した安全側の値",
    "checked": "2026-11-29"
   },
   "pitch_x": {

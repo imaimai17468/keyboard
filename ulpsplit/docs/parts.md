@@ -1,8 +1,22 @@
 # 部品表（ulpsplit）
 
+## PG1316S 版（2026-11-30）
+
+| 部品 | 型番・必要数 | 調達状況 |
+|---|---|---|
+| スイッチ | Kailh CPG1316S01D02-01、作動力 25 gf、36 個＋予備 | modulo の「35gf / Bulk」が該当型番。前回確認時は 1,398 個、$0.75/個。テープ入りは末尾 -JZ のため同等性を確認する。JLCPCB C48887637 は Extended、40 個の見積もりは不成立。LCSC と秋月電子の在庫は確認できていない |
+| ダイオード | ST (Semtech) 1N4148W、SOD-123、36 個 | LCSC C81598。実装業者に手配を見積もってもらう |
+| キーキャップ | Kailh PG1316S 用 1u 34 個、突起付き 1u 2 個 | modulo などで取り扱い。色と両形状の購入数量を発注前に確認する |
+
+[modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
+
+Elecrow とユニクラフトには購入代行および部品支給で概算を依頼済み。実装に必要な予備数と加熱条件、費用は回答待ち。
+
+## CHERRY 版の調達記録（2026-11-29）
+
 確かめた日: 2026-11-29。寸法の値と出典は `ulpsplit/data/parts.json` が元データ。ここは入手性と、決めることの一覧。
 
-**`parts.json` の未確認の値: 6 個**（ulp.reflow_peak_c、battery.w / l / t、magnet.d / t）
+**当時の未確認の値: 6 個**（ulp.reflow_peak_c、battery.w / l / t、magnet.d / t）
 
 ## 決まらないと先に進めない項目
 

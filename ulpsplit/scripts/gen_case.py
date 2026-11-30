@@ -116,7 +116,9 @@ def _shell_left(side: str, parts: dict, li: dict):
     # 縁の出っ張り: 空洞の内周から LIP_W + すき間の幅、基板の上面から LIP_H。電池と電池の線のパッドのまわりは切る
     c = parts["case"]["joint_clear"]
     ring = cavity - offset(shp["cavity"], -(c + LIP_W), kind=Kind.ARC)
-    lip = Pos(0, 0, z["pcb_top"]) * extrude(ring, LIP_H)
+    # 押し切るとキャップの裾が基板の高さまで下がる。天面と同じ開口で押さえ縁を逃がす。
+    lip_outline = ring - shp["opening"]
+    lip = Pos(0, 0, z["pcb_top"]) * extrude(lip_outline, LIP_H)
     bx0, by0, bx1, by1 = li["battery"]
     lip = lip - Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0) * Box(bx1 - bx0 + 1.0, by1 - by0 + 1.0, 20)
     for p in li["bat_pads"]:
@@ -239,7 +241,7 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
     import numpy as np
 
     from contour import _dist_to_poly, _pts_in_poly, contour, polygon_points
-    from netlist import XIAO_COPPER_HALF_Y, XIAO_L, rect_poly, switch_bottom_pads
+    from netlist import XIAO_COPPER_HALF_Y, XIAO_L, rect_poly, switch_locator_holes
 
     li = _left_items(side, items, parts)
     shp = contour(li, parts, "left")
@@ -263,7 +265,10 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
     for f in shp["pcb"].faces():
         pts = polygon_points(f, 0.5)
         ok |= _pts_in_poly(px, py, pts) & (_dist_to_poly(px, py, pts) >= r + FOOT_PCB_EDGE + 0.05)
-    obstacles = [pad for s in li["switches"] for pad in switch_bottom_pads(s)]
+    # 位置決め穴は左右非対称で、右の基板でも基板表から同じ向きのフットプリントを使う。
+    # 左の座標系に両側の穴を重ね、どちらの穴にも掛からない位置に鏡写しで足を置く。
+    obstacles = [hole for s in li["switches"] for mirrored in (False, True)
+                 for hole in switch_locator_holes(s, mirrored)]
     x = li["xiao"]
     obstacles.append(rect_poly(x["x_mm"], x["y_mm"], XIAO_L, 2 * XIAO_COPPER_HALF_Y, x["rot_deg"]))
     for p in li["bat_pads"]:

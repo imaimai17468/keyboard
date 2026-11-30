@@ -1,71 +1,81 @@
 {
  "ulp": {
   "body_w": {
-   "value": 13.08,
-   "source": "CHERRY MX6C-T3NB datasheet https://pim.cherry-world.net/datasheet/23175 p.3-4 / Schnittstelle MX-ULP p.1",
-   "checked": "2026-11-29"
+   "value": 13.5,
+   "source": "Kailh CPG1316S01D02-01 外形図・ランド図 https://modulo.industries/wp-content/uploads/CPG1316S01D02-01.pdf",
+   "checked": "2026-11-30"
   },
   "body_d": {
-   "value": 13.6,
-   "source": "CHERRY MX6C-T3NB datasheet https://pim.cherry-world.net/datasheet/23175 p.3-4",
-   "checked": "2026-11-29"
+   "value": 13.0,
+   "source": "Kailh CPG1316S01D02-01 外形図・ランド図 https://modulo.industries/wp-content/uploads/CPG1316S01D02-01.pdf",
+   "checked": "2026-11-30"
   },
   "height_above_pcb": {
-   "value": 3.9,
-   "source": "CHERRY MX6C-T3NB datasheet https://pim.cherry-world.net/datasheet/23175 p.3-4（Total Height。旧データシートとガイドラインは 3.5。厚い方を使う）",
-   "checked": "2026-11-29"
+   "value": 3.4,
+   "source": "Kailh CPG1316S01D02-01 外形図・ランド図 https://modulo.industries/wp-content/uploads/CPG1316S01D02-01.pdf（固定高さ1.60 + ストローク1.80。位置決めピンは基板に入る）",
+   "checked": "2026-11-30"
   },
   "travel": {
    "value": 1.8,
-   "source": "CHERRY MX6C-T3NB datasheet https://pim.cherry-world.net/datasheet/23175 p.3-4",
-   "checked": "2026-11-29"
+   "source": "Kailh CPG1316S01D02-01 外形図・ランド図 https://modulo.industries/wp-content/uploads/CPG1316S01D02-01.pdf",
+   "checked": "2026-11-30"
+  },
+  "travel_tolerance": {
+   "value": 0.2,
+   "source": "Kailh CPG1316S01D02-01 外形図・ランド図 https://modulo.industries/wp-content/uploads/CPG1316S01D02-01.pdf",
+   "checked": "2026-11-30"
   },
   "footprint_w": {
-   "value": 14.0,
-   "source": "pashutk/Cherry_MX_ULP Cherry_ULP.pretty/Cherry_ULP_SMD.kicad_mod（銅箔の外形を計算）",
-   "checked": "2026-11-29"
+   "value": 14.7,
+   "source": "Kailh CPG1316S01D02-01 外形図・ランド図 https://modulo.industries/wp-content/uploads/CPG1316S01D02-01.pdf",
+   "checked": "2026-11-30"
   },
   "footprint_d": {
-   "value": 11.9,
-   "source": "pashutk/Cherry_MX_ULP Cherry_ULP.pretty/Cherry_ULP_SMD.kicad_mod（銅箔の外形を計算）",
-   "checked": "2026-11-29"
-  },
-  "reflow_peak_c": {
-   "value": 245,
-   "source": "未確認",
-   "checked": "2026-11-29"
+   "value": 14.0,
+   "source": "Kailh CPG1316S01D02-01 外形図・ランド図 https://modulo.industries/wp-content/uploads/CPG1316S01D02-01.pdf",
+   "checked": "2026-11-30"
   }
  },
  "keycap": {
   "w": {
-   "value": 14.8,
-   "source": "使う人の判断（2026-11-29、案 A）: Imagine Black（SLA）、壁 0.8 mm 以上。ULP は 13.08 × 13.6 mm の長方形で、内側は 13.2（横、4 つの角でつかむ）× 13.85（奥行き）mm（CHERRY Schnittstelle MX-ULP）。13.2 + 0.8 × 2",
-   "checked": "2026-11-29"
+   "value": 16.0,
+   "source": "Kailh BSPG1316S-06003 図面 https://docs.holykeebs.com/datasheets/PG1316_1U.pdf",
+   "checked": "2026-11-30"
   },
   "d": {
-   "value": 15.45,
-   "source": "使う人の判断（2026-11-29、案 A）: Imagine Black（SLA）、壁 0.8 mm 以上。ULP は 13.08 × 13.6 mm の長方形で、内側は 13.2（横、4 つの角でつかむ）× 13.85（奥行き）mm（CHERRY Schnittstelle MX-ULP）。13.85 + 0.8 × 2",
-   "checked": "2026-11-29"
+   "value": 16.0,
+   "source": "Kailh BSPG1316S-06003 図面 https://docs.holykeebs.com/datasheets/PG1316_1U.pdf",
+   "checked": "2026-11-30"
+  },
+  "size_tolerance": {
+   "value": 0.15,
+   "source": "Kailh BSPG1316S-06003 図面 https://docs.holykeebs.com/datasheets/PG1316_1U.pdf（未注記の10〜30 mmの寸法公差）",
+   "checked": "2026-11-30"
+  },
+  "height": {
+   "value": 2.25,
+   "source": "Kailh BSPG1316S-06003 図面 https://docs.holykeebs.com/datasheets/PG1316_1U.pdf",
+   "checked": "2026-11-30"
   },
   "top_above_switch": {
-   "value": 2.25,
-   "source": "ulpsplit/scripts/gen_keycap.py の出力（天板 0.8 mm ＋ 純正のスカート 1.45 mm）。全部スイッチの上に載せて足した安全側の値",
-   "checked": "2026-11-29"
+   "value": 0.75,
+   "source": "Kailh BSPG1316S-06003 図面 https://docs.holykeebs.com/datasheets/PG1316_1U.pdf（断面からの概算。組み付け後の実測待ち）",
+   "checked": "2026-11-30"
   },
   "pitch_x": {
    "value": 18.0,
-   "source": "使う人の判断（隙間 3.2 mm）",
-   "checked": "2026-11-29"
+   "source": "現行配列を踏襲",
+   "checked": "2026-11-30"
   },
   "pitch_y": {
    "value": 19.0,
-   "source": "使う人の判断（案 A。縦の隙間 3.55 mm）",
-   "checked": "2026-11-29"
+   "source": "現行配列を踏襲",
+   "checked": "2026-11-30"
   },
   "homing_bump_h": {
    "value": 0.5,
-   "source": "macjis の F・J の突起の高さ（docs/spec.md、4.0 × 1.0 × 高さ 0.5 mm）",
-   "checked": "2026-11-29"
+   "source": "市販1uhの突起分の設計余裕。現物を測る",
+   "checked": "2026-11-30"
   }
  },
  "xiao": {

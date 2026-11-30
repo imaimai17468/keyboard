@@ -65,11 +65,10 @@ def _place(x: float, y: float, z: float, rot_deg: float = 0.0) -> list[list[floa
 
 
 def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
-    from build123d import Box, Circle, Cone, Cylinder, Kind, Pos, export_stl, extrude, offset
+    from build123d import Box, Cone, Cylinder, Kind, Pos, RectangleRounded, export_stl, extrude, offset
 
     from contour import contour, screw_positions
-    from gen_case import CSK_D, CSK_DEPTH, PLATE_HOLE_D, SCREW_HEAD_D, foot_positions, ipad_windows, make_case, make_plate
-    from gen_keycap import make_keycap
+    from gen_case import CSK_D, SCREW_HEAD_D, foot_positions, ipad_windows, make_case, make_plate
     from netlist import XIAO_L, XIAO_W, board_items
 
     out.mkdir(parents=True, exist_ok=True)
@@ -77,8 +76,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     z = zlevels(parts)
     pcb_top = z["pcb_top"]
     sw_h = parts["ulp"]["height_above_pcb"]
-    # CHERRY Schnittstelle MX-ULP p.1: 天板の内側がスイッチの羽根に載り、スカートは周囲を覆う。
-    # キーキャップの STEP は天板の内側が Z = 0。
+    # 市販キャップの天板の下面を Z = 0 とした表示用の近似。
     cap_z0 = pcb_top + sw_h
 
     colors: dict = {}
@@ -88,8 +86,12 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         colors[name] = rgb
 
     k = parts["keycap"]
-    save(make_keycap(k["w"], k["d"], False), "keycap", (0.13, 0.13, 0.14))
-    save(make_keycap(k["w"], k["d"], True), "keycap_homing", (0.13, 0.13, 0.14))
+    cap = Pos(0, 0, k["top_above_switch"] - k["height"]) * extrude(
+        RectangleRounded(k["w"], k["d"], 1.5), k["height"])
+    bump_h = k["homing_bump_h"]
+    bump = Pos(0, 0, k["top_above_switch"] + bump_h / 2) * Box(4.0, 1.0, bump_h)
+    save(cap, "keycap", (0.13, 0.13, 0.14))
+    save(cap + bump, "keycap_homing", (0.13, 0.13, 0.14))
     # 表示用の近似。薄い台座と、天板を支える上部が見分けられる形にする。
     sw_w, sw_d = parts["ulp"]["body_w"], parts["ulp"]["body_d"]
     base_t, wing_t = 0.35, 0.85
@@ -130,11 +132,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         if iron.bounding_box().min.Z < -1e-6:
             iron = Pos(0, 0, z["plate_t"]) * iron
         save(iron, f"iron_{side}", (0.55, 0.56, 0.58))
-        pcb = shp["pcb"]
-        for sx, sy in screw_positions(items, parts, shp):
-            if sy > 0:
-                pcb = pcb - Pos(sx, sy) * Circle(PLATE_HOLE_D / 2)
-        save(Pos(0, 0, pcb_top - pcb_t) * extrude(pcb, pcb_t), f"pcb_{side}", BLACK_SOLDER_MASK)
+        save(Pos(0, 0, pcb_top - pcb_t) * extrude(shp["pcb"], pcb_t), f"pcb_{side}", BLACK_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"iron_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]

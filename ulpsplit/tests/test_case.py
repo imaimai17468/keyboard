@@ -85,14 +85,22 @@ def test_battery_and_xiao_clear(shells, side):
 def test_keycaps_move_freely(shells, side):
     """キーキャップのスカートが全ストローク下がっても、上面カバーに当たらない。"""
     from contour import face_from_points
-    from gen_keycap import make_keycap
 
-    k = PARTS["keycap"]
-    skirt_bottom = make_keycap(k["w"], k["d"], False).bounding_box().min.Z
-    pressed_bottom = Z["pcb_top"] + PARTS["ulp"]["height_above_pcb"] + skirt_bottom - PARTS["ulp"]["travel"]
-    for s in board_items(side, LEFT, PARTS)["switches"]:
-        cap = Pos(0, 0, pressed_bottom) * extrude(face_from_points(keycap_corners(s, PARTS)), 10)
+    k, switch = PARTS["keycap"], PARTS["ulp"]
+    # 16.15 mm の最大寸法に、カバーと基板の相対ずれ・開口の縮み 0.4 mm/辺を加える。
+    width = k["w"] + k["size_tolerance"] + 0.8
+    depth = k["d"] + k["size_tolerance"] + 0.8
+    pressed_bottom = (Z["pcb_top"] + switch["height_above_pcb"] + k["top_above_switch"]
+                      - k["height"] - switch["travel"] - switch["travel_tolerance"])
+    it = board_items(side, LEFT, PARTS)
+    for s in it["switches"]:
+        corners = rect_poly(s["x_mm"], s["y_mm"], width, depth, s["rot_deg"])
+        cap = Pos(0, 0, pressed_bottom) * extrude(face_from_points(corners), 10)
         assert (shells[side] & cap).volume < 1e-3
+        body_corners = rect_poly(s["x_mm"], s["y_mm"], switch["body_w"] + 0.1,
+                                 switch["body_d"] + 0.05, s["rot_deg"])
+        body = Pos(0, 0, Z["pcb_top"]) * extrude(face_from_points(body_corners), switch["height_above_pcb"])
+        assert (shells[side] & body).volume < 1e-3
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
@@ -150,7 +158,7 @@ def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
     import numpy as np
 
     from gen_case import FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, RUBBER_T, _hull_points, foot_proud
-    from netlist import switch_bottom_pads
+    from netlist import switch_locator_holes
 
     assert 0.1 <= foot_proud(PARTS) <= 0.3
     it = board_items(side, LEFT, PARTS)
@@ -169,7 +177,7 @@ def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
         for sx, sy in screw_positions(it, PARTS, _shp(side)):
             assert math.hypot(fx - sx, fy - sy) > FOOT_WINDOW_D / 2 + 3.0
         for s in it["switches"]:
-            for pad in switch_bottom_pads(s):
+            for pad in switch_locator_holes(s):
                 gap = poly_gap(rect_poly(fx, fy, 0.01, 0.01, 0.0), pad)
                 assert gap >= FOOT_WINDOW_D / 2 + FOOT_PAD_GAP - 0.02
     hull = _hull_points(np.array(feet))

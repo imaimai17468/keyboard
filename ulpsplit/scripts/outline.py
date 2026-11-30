@@ -5,7 +5,7 @@
 - upright: 打つときの向きのまま、iPad の長い辺に沿って左右に並べる。片側は 幅 = 長い辺 / 2、奥行き = 短い辺
 - rotated: 持ち歩くときに片側を 90° 回して並べる。片側は 幅 = 短い辺、奥行き = 長い辺 / 2
 判定はケースの壁と、合わせ目の凸凹の分を引いた内側で行う。XIAO と電池はキーの下に重ねず、
-キーの横（右側の帯）か上（奥側の帯）に置けることも確かめる。
+キー全体の外接矩形を使い、横（右側の帯）か上（奥側の帯）に置けるかを概算する。
 - キーの囲みは内側の左奥の角に置き、壁とのすき間 case.joint_clear を四方に空ける
 - 合わせ目は、rotated では奥の長い辺、upright では右の辺。合わせ目でない側の 2 つの角は iPad と同じに丸く
   （内側の半径 = ipad.corner_r − wall_t）、キーの角や XIAO・電池がそこに入らないことを確かめる
@@ -88,7 +88,7 @@ def check_fit(keys: list[dict], parts: dict, orientation: str, unverified: set[s
     top = (iw - 2 * c - (r if orientation == "upright" else 0.0), id_ - kd - 2 * c - PART_GAP_MM)
     res["free_for_xiao_battery"] = max(side, top, key=lambda b: max(b[0], 0) * max(b[1], 0))
     if not (_fits_two(*side, xiao, batt) or _fits_two(*top, xiao, batt)):
-        res["reason"] = "キーは入るが、XIAO と電池を置く場所が足りない"
+        res["reason"] = "キー全体の外接矩形の外では XIAO と電池を置く帯が不足。実配置は CAD で確認する"
         return res
     x0, y0 = min(p[0] for p in pts), min(p[1] for p in pts)
     if any(_in_corner(x - x0 + c, y - y0 + c, r, corners, c) for x, y in pts):

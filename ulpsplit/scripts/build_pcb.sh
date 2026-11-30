@@ -1,5 +1,5 @@
 #!/bin/sh
-# 左右の基板: 生成 → 自動配線 → DRC → JLCPCB 用ガーバー zip・BOM・CPL → 表の 1:1 図
+# 左右の基板: 生成 → 自動配線 → DRC → ガーバー zip・実装用 BOM・座標表 → 表の 1:1 図
 set -eu
 cd "$(dirname "$0")/../.."
 K=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
@@ -24,7 +24,13 @@ for SIDE in left right; do
   $K pcb export drill --format excellon --excellon-separate-th --generate-map --map-format gerberx2 -o "$G/" "$PCB" >/dev/null
   (cd "$G" && rm -f "../ulpsplit-$SIDE-gerber.zip" && zip -q -r "../ulpsplit-$SIDE-gerber.zip" .)
   $K pcb export pos --format csv --units mm --side front -o "$OUT/pos-$SIDE.csv" "$PCB" >/dev/null
-  python3 -I ulpsplit/scripts/jlc_assembly.py "$OUT/pos-$SIDE.csv" "$OUT/bom-$SIDE.csv" "$OUT/cpl-$SIDE.csv"
-  $K pcb export svg --layers F.Cu,F.SilkS,F.Fab,Edge.Cuts --page-size-mode 2 --exclude-drawing-sheet -o "$OUT/front-$SIDE.svg" "$PCB" >/dev/null 2>&1 || true
+  python3 -I ulpsplit/scripts/assembly.py "$OUT/pos-$SIDE.csv" "$OUT/bom-$SIDE.csv" "$OUT/cpl-$SIDE.csv"
+  "$K" pcb export svg --layers F.SilkS,F.Fab,Edge.Cuts --page-size-mode 2 --exclude-drawing-sheet -o "$OUT/front-$SIDE.svg" "$PCB" >/dev/null
 done
 echo "gerber: $OUT/ulpsplit-left-gerber.zip, $OUT/ulpsplit-right-gerber.zip"
+(
+  cd "$OUT"
+  rm -f ulpsplit-pg1316s-rfq.zip
+  zip -q ulpsplit-pg1316s-rfq.zip ulpsplit-left-gerber.zip ulpsplit-right-gerber.zip \
+    bom-left.csv bom-right.csv cpl-left.csv cpl-right.csv front-left.svg front-right.svg
+)

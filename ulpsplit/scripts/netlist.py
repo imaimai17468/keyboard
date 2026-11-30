@@ -11,7 +11,6 @@
 """
 from __future__ import annotations
 
-import math
 import sys
 from pathlib import Path
 
@@ -20,7 +19,7 @@ from layout import _overlap, _poly_gap, _rot, keycap_corners  # noqa: E402
 from matrix import COL_PINS, ROW_PINS  # noqa: E402
 from outline import inner_area  # noqa: E402
 
-SW_FP_W, SW_FP_D = 14.0, 12.0  # Cherry_ULP_TH の銅箔の外形（x, y）。パッド 3 は y = ±6.0 まで
+SW_FP_W, SW_FP_D = 14.7, 14.0  # Kailh_PG1316S の銅箔の外形（x, y）
 DIODE_OFFSET_MM = 9.0  # スイッチの中心から手前へ（キーの向きに沿って）。段の間の隙間の中央
 XIAO_W, XIAO_L = 17.8, 21.0  # XIAO の基板（y, x。フットプリントは長い辺が x）
 XIAO_USB_MM = 12.6  # XIAO の中心から USB-C の口の先まで（macjis の scripts/gen_pcb.py と同じフットプリント）
@@ -42,23 +41,13 @@ XIAO_COPPER_HALF_Y = 8.255 + 2.032 / 2  # XIAO の中心から端子のパッド
 ROUTE_CHANNEL_MM = 5.0
 
 
-# CHERRY ULP の TH フットプリント（ulpsplit/pcb/lib/ulp.pretty/Cherry_ULP_TH.kicad_mod）の穴とパッド。
-# 中心からの位置と大きさ（回転 0°、mm）。基板の裏に半田の盛り上がりやピンが出る所
-ULP_BOTTOM_PADS = [(-5.8, 1.2, 1.05, 1.05), (5.8, -3.26, 1.2, 1.2), (5.8, 3.26, 1.2, 1.2), (-0.6, 2.3, 1.0, 2.0),
-                   (1.8, 2.3, 1.0, 2.0), (-6.2, -4.1, 1.6, 3.8), (-6.2, 4.5, 1.6, 3.0), (6.2, -5.075, 1.6, 1.8),
-                   (6.2, 0.0, 1.6, 2.6), (6.2, 5.075, 1.6, 1.8)]
-
-
-def switch_bottom_pads(s: dict) -> list[list[tuple[float, float]]]:
-    """スイッチ s の、基板の裏に出るパッドと穴の四角（ゴム足の窓はここを避ける）。"""
-    import math
-    t = math.radians(s["rot_deg"])
-    out = []
-    for dx, dy, w, h in ULP_BOTTOM_PADS:
-        x = s["x_mm"] + dx * math.cos(t) - dy * math.sin(t)
-        y = s["y_mm"] + dx * math.sin(t) + dy * math.cos(t)
-        out.append(rect_poly(x, y, w, h, s["rot_deg"]))
-    return out
+# 位置決めピンの穴は、基板の裏から支えるゴム足で塞がない。
+def switch_locator_holes(s: dict, mirrored: bool = False) -> list[list[tuple[float, float]]]:
+    holes = []
+    for dx, dy, diameter in ((-5.8, 2.75, 1.05), (5.8, -2.75, 1.25)):
+        x, y = _rot(-dx if mirrored else dx, dy, s["rot_deg"])
+        holes.append(rect_poly(s["x_mm"] + x, s["y_mm"] + y, diameter, diameter, s["rot_deg"]))
+    return holes
 
 
 def rect_poly(cx: float, cy: float, w: float, h: float, rot_deg: float) -> list[tuple[float, float]]:

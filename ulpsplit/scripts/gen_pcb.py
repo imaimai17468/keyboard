@@ -79,7 +79,7 @@ def main() -> None:
     b.board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(parts["pcb"]["t"]))
 
     for s in it["switches"]:
-        b.place(load(ULP_LIB, "Cherry_ULP_TH"), s["ref"], s["x_mm"], s["y_mm"], -s["rot_deg"], pads=pads[s["ref"]])
+        b.place(load(ULP_LIB, "Kailh_PG1316S"), s["ref"], s["x_mm"], s["y_mm"], -s["rot_deg"], pads=pads[s["ref"]])
     for d in it["diodes"]:
         b.place(load(STOCK_LIB / "Diode_SMD.pretty", "D_SOD-123"), d["ref"], d["x_mm"], d["y_mm"], -d["rot_deg"],
                 pads=pads[d["ref"]])

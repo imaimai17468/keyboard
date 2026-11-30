@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""KiCad の部品位置 CSV から、実装を依頼する部品の BOM と座標表を作る。"""
+"""KiCad の部品位置 CSV から、実装を依頼する部品（ダイオードだけ）の BOM と座標表を作る。"""
 import csv
 import sys
 from pathlib import Path
 
+# JLCPCB に載せてもらうのはダイオードだけ。スイッチ（PG1316S）は LCSC に無いので
+# 自分で買い、スイッチ用のステンシルでペーストを塗ってホットプレートでリフローする
 PARTS = {
-    "SW": ("CPG1316S01D02-01", "Kailh", "PG1316S 25 gf surface-mount switch",
-           "https://modulo.industries/product/pg1316s-switch/"),
     "D": ("1N4148W", "ST (Semtech)", "SOD-123 switching diode",
           "https://www.lcsc.com/product-detail/C81598.html"),
 }
@@ -35,7 +35,7 @@ def main() -> None:
         writer = csv.DictWriter(f, fields)
         writer.writeheader()
         writer.writerows(row for group in groups.values() for row in group)
-    print(f"assembly: 18 switches + 18 diodes → {bom.name}, {placement.name}")
+    print(f"assembly: 18 diodes (switches are reflowed by hand) → {bom.name}, {placement.name}")
 
 
 if __name__ == "__main__":

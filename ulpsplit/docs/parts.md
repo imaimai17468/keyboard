@@ -4,11 +4,11 @@
 
 | 部品 | 型番・必要数 | 調達状況 |
 |---|---|---|
-| スイッチ | Kailh CPG1316S01D02-01、作動力 25 gf、36 個＋予備 | modulo の「35gf / Bulk」が該当型番。前回確認時は 1,398 個、$0.75/個。テープ入りは末尾 -JZ のため同等性を確認する。JLCPCB C48887637 は Extended、40 個の見積もりは不成立。LCSC と秋月電子の在庫は確認できていない |
-| ダイオード | ST (Semtech) 1N4148W、SOD-123、36 個 | LCSC C81598。実装業者に手配を見積もってもらう |
-| キーキャップ | Kailh PG1316S 用 1u 34 個、突起付き 1u 2 個 | modulo などで取り扱い。色と両形状の購入数量を発注前に確認する |
+| スイッチ | Kailh CPG1316S01D02-01、作動力 25 gf、36 個＋予備 | modulo の「35gf / Bulk」が該当型番。前回確認時は 1,398 個、$0.75/個。テープ入りは末尾 -JZ のため同等性を確認する。JLCPCB C48887637 は Extended、40 個の見積もりは不成立。LCSC には無い（2026-11-30）。**beekeeb の 25gf（同じ型番）5 個 ¥600 を 8 袋買い、自分でリフローする** |
+| ダイオード | ST (Semtech) 1N4148W、SOD-123、36 個 | LCSC C81598（Basic）。JLCPCB の実装で載せる |
+| キーキャップ | Kailh PG1316S 用 1u 34 個、突起付き 1u 2 個 | holykeebs で 1U 10 個 $4.50、突起付き（homing）2 個 $1.50。2026-11-30 時点で白・透明は在庫あり、黒の 1U は品切れ |
 
-[modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
+[beekeeb のスイッチ](https://shop.beekeeb.com/products/pg1316s-25gf) · [holykeebs のキーキャップ](https://holykeebs.com/products/kailh-pg1316s-keycaps) · [modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
 
 Elecrow とユニクラフトには購入代行および部品支給で概算を依頼済み。実装に必要な予備数と加熱条件、費用は回答待ち。
 

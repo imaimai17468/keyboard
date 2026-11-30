@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """左右のケース（上面カバー ＋ 底板）を作る。2026-11-29 に、使う人と決めた構造（案 A）。
 
-- 上面カバー（樹脂の 3D 造形、JLC3DP）: 壁と上面が一体。上面にはキーごとの開口と XIAO の窓を設け、
+- 上面カバー（PETG、自分の Bambu Lab P2S で FDM 印刷。2026-11-30 に JLC3DP の樹脂から変更）: 壁と上面が一体。上面にはキーごとの開口と XIAO の窓を設け、
   キーの間と電池の上を覆う。壁の内側の縁の出っ張り（LIP）で基板の縁を上から押さえる
 - 底板（FR-4 0.8 mm、JLCPCB で銅の無い基板として作る）: 外形は上面カバーの外周と同じ（iPad 側の広い縁の下まで）。
   ネジ穴と鉄片の窓以外は閉じ、基板と電池の裏を覆う
@@ -33,7 +33,10 @@ from build123d import Box, Circle, Cone, Cylinder, Kind, Plane, Pos, RectangleRo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
-PCB_FIT_ALLOWANCE = 0.2  # 樹脂カバー側を片側 0.2 mm 広げ、基板外形には手を加えない
+PCB_FIT_ALLOWANCE = 0.2  # カバー側を片側 0.2 mm 広げ、基板外形には手を加えない
+# FDM の丸穴は小さく出来やすい。カバーに開ける丸穴（インサート、ネジの先の逃げ）だけ直径をこれだけ大きく切る。
+# 試し片（case_left_coupon）を印刷して測り、合わせ直す
+FDM_HOLE_COMP = 0.2
 BAT_SWELL = 0.3  # 電池のふくらみに空ける分
 DECK_T = 1.0  # 上面の厚さ
 LIP_W = 0.8  # 縁の出っ張りが基板の縁にかかる幅
@@ -45,7 +48,7 @@ TONGUE = (8.0, 33.0, JOINT_DEPTH_MM, 2.0)  # 1 つ目の凸の x の範囲（空
 TONGUE_2 = (40.0, 65.0)  # 2 つ目の凸
 MAGNET_POCKET_CLEAR = 0.3
 # M2 のインサート（真鍮、外径 3 × 長さ 3 mm、macjis の残り）。カバーの柱の φ3.2 の穴に 5 分硬化エポキシで接着する。
-# 樹脂（SLA）は熱で溶けないので熱圧入はしない。穴は contour.INSERT_HOLE_D（φ3.2）。ネジは M2 × 4 の低頭皿小ねじ（MISUMI 0 番 1 種、頭 φ3.0 × 0.6）
+# PETG なら熱圧入もできるが、使う人の判断で接着のままにした（2026-11-30）。穴は contour.INSERT_HOLE_D（φ3.2）に FDM_HOLE_COMP を足して切る。ネジは M2 × 4 の低頭皿小ねじ（MISUMI 0 番 1 種、頭 φ3.0 × 0.6）
 INSERT_D = 3.0
 INSERT_L = 3.0
 INSERT_Z0 = 1.0  # インサートの下の端（底板の下面から）。底板の上面から 0.2 mm 上
@@ -131,10 +134,11 @@ def _shell_left(side: str, parts: dict, li: dict):
         shell = shell + (boss & Pos(0, 0, z["plate_t"]) * extrude(outer, h))
         # インサートの穴は筒の形: 奥まで押し込むと段で止まり、高さが INSERT_Z0〜INSERT_Z0 + INSERT_L にそろう
         stop = INSERT_Z0 + INSERT_L
-        shell = shell - Pos(sx, sy, (z["plate_t"] - 1 + stop) / 2) * Cylinder(INSERT_HOLE_D / 2, stop - z["plate_t"] + 1)
-        shell = shell - Pos(sx, sy, (stop - 0.01 + top) / 2) * Cylinder(TIP_RELIEF_D / 2, top - stop + 0.01)
+        hole_r, tip_r = (INSERT_HOLE_D + FDM_HOLE_COMP) / 2, (TIP_RELIEF_D + FDM_HOLE_COMP) / 2
+        shell = shell - Pos(sx, sy, (z["plate_t"] - 1 + stop) / 2) * Cylinder(hole_r, stop - z["plate_t"] + 1)
+        shell = shell - Pos(sx, sy, (stop - 0.01 + top) / 2) * Cylinder(tip_r, top - stop + 0.01)
         shell = shell - Pos(sx, sy, z["plate_t"] + INSERT_CHAMFER / 2 - 0.005) * Cone(
-            INSERT_HOLE_D / 2 + INSERT_CHAMFER, INSERT_HOLE_D / 2, INSERT_CHAMFER + 0.01)
+            hole_r + INSERT_CHAMFER, hole_r, INSERT_CHAMFER + 0.01)
     # USB-C（奥の壁、上が開いた切り欠き）
     x = li["xiao"]
     zc = z["pcb_top"] + parts["xiao"]["h_total"] - USB_H / 2
@@ -217,6 +221,27 @@ def make_case(side: str, parts: dict, items: dict):
             a, b = iw - b, iw - a
             shell = shell - Pos((a + b) / 2, joint_y + (depth + cl) / 2 - 0.01, zm) * Box(b - a + 2 * cl, depth + cl + 0.02, th + 2 * cl)
     return shell
+
+
+COUPON_MARGIN = 4.0  # 試し片を切り出す範囲の余白
+
+
+def make_coupon(parts: dict, items: dict):
+    """左のカバーから、XIAO の窓・USB-C の穴・奥のネジの柱 1 本・隣の主キーの開口を含む角を切り出した試し片。
+    カバー全体を印刷する前に、インサート・ネジ・ケーブル・キーキャップ・基板の角が合うかを確かめる。"""
+    from contour import contour, screw_positions
+
+    z = zlevels(parts)
+    li = _left_items("left", items, parts)
+    case = make_case("left", parts, items)
+    xiao = li["xiao"]
+    screws = screw_positions(li, parts, contour(li, parts, "left"))
+    sx, sy = min((p for p in screws if p[1] < 10), key=lambda p: abs(p[0] - xiao["x_mm"]))
+    x0 = min(xiao["x_mm"] - 26.0, sx) - COUPON_MARGIN  # 左へ主キー 1 列分（18 mm ＋ キャップ半分）
+    x1 = max(xiao["x_mm"] + 12.0, sx) + COUPON_MARGIN
+    y0, y1 = -20.0, 30.0
+    box = Pos((x0 + x1) / 2, (y0 + y1) / 2, z["deck_top"] / 2) * Box(x1 - x0, y1 - y0, z["deck_top"] + 2)
+    return case & box
 
 
 # ゴム足: 底板の丸い窓にシリコンゴムの円盤をはめ、上は基板の裏（クッション材にも穴を開ける）で受ける。
@@ -403,6 +428,11 @@ def main() -> None:
             export_stl(ph, str(out / f"{name}.stl"))
             bb = shape.bounding_box()
             print(f"{name}: {bb.size.X:.2f} × {bb.size.Y:.2f} × {bb.size.Z:.2f} mm, {shape.volume / 1000:.1f} cm³")
+    coupon = make_coupon(parts, board_items("left", left, parts))
+    assert len(coupon.solids()) == 1, f"coupon: {len(coupon.solids())} solids"
+    export_stl(physical(coupon), str(out / "case_left_coupon.stl"))
+    bb = coupon.bounding_box()
+    print(f"case_left_coupon: {bb.size.X:.2f} × {bb.size.Y:.2f} × {bb.size.Z:.2f} mm, {coupon.volume / 1000:.1f} cm³")
     (out / "plate_layout.json").write_text(json.dumps(plate_layout))
 
 

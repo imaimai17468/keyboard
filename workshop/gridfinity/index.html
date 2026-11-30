@@ -1,0 +1,301 @@
+<title>工具棚の Gridfinity</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 配置: 棚を真上から見た 42 mm 方眼の図が主役。下に印刷する物の一覧と、決めてほしいことを短く */
+:root{
+  --bg:#f3f4f2; --surface:#ffffff; --ink:#1c1f1d; --muted:#5d6460; --line:#d6dad6; --grid:#e4e7e3;
+  --parts:#2f6fd0; --parts-soft:#e0e9f9;
+  --tools:#c2410c; --tools-soft:#fbe4d6;
+  --tape:#0f8a7a; --tape-soft:#d8f0eb;
+  --free:#8a8f8b; --free-soft:#eef0ee;
+  --plate:#1c1f1d;
+  --font:"IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#151816; --surface:#1d211f; --ink:#e7ebe8; --muted:#a0a8a3; --line:#343a37; --grid:#262b28;
+  --parts:#86b2ff; --parts-soft:#1f3150; --tools:#ff9e6b; --tools-soft:#45281a;
+  --tape:#55d2bf; --tape-soft:#163a34; --free:#9aa19c; --free-soft:#232825; --plate:#e7ebe8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#151816; --surface:#1d211f; --ink:#e7ebe8; --muted:#a0a8a3; --line:#343a37; --grid:#262b28;
+  --parts:#86b2ff; --parts-soft:#1f3150; --tools:#ff9e6b; --tools-soft:#45281a;
+  --tape:#55d2bf; --tape-soft:#163a34; --free:#9aa19c; --free-soft:#232825; --plate:#e7ebe8; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.7}
+.wrap{max-width:1000px;margin:0 auto;padding-block:36px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:40px}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:0;text-wrap:balance}
+h2{font-size:19px;margin:0;text-wrap:balance}
+p{margin:0;max-width:66ch}
+.lede{color:var(--muted)}
+section{display:grid;gap:14px;min-width:0}
+.spec{display:flex;flex-wrap:wrap;gap:6px 26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-block:12px;margin:4px 0 0}
+.spec div{display:grid}.spec dt{font-size:12px;color:var(--muted)}.spec dd{margin:0;font-family:var(--mono);font-size:17px;font-variant-numeric:tabular-nums}
+.board{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
+.board svg{display:block;width:100%;min-width:520px;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:3px;border:2px solid}
+.table{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:500;color:var(--muted);font-size:12px;letter-spacing:.04em}
+tr:last-child td{border-bottom:none}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+ul{margin:0;padding-left:1.2em;display:grid;gap:6px;max-width:68ch}
+.note{font-size:13px;color:var(--muted)}
+.stage{position:relative;width:100%;aspect-ratio:4/3;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--muted);font-size:13px}
+.loading[hidden]{display:none}
+.bar3d{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.btn{font:inherit;font-size:14px;padding:7px 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn:focus-visible{outline:2px solid var(--parts);outline-offset:2px}
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1>工具棚の Gridfinity</h1>
+    <p class="lede">幅 40 × 奥行 30 × 高さ 30 cm の棚 2 段に、3D 印刷の引き出しを 2 列 × 3 段ずつ並べ、中に Gridfinity（42 mm 方眼）の箱を入れる案。</p>
+    <dl class="spec">
+      <div><dt>方眼（1 段）</dt><dd>9 × 7 マス</dd></div>
+      <div><dt>使う広さ（1 段）</dt><dd>378 × 294 mm</dd></div>
+      <div><dt>土台</dt><dd>8 枚（1 段 4 枚）</dd></div>
+      <div><dt>箱</dt><dd id="bin-count">—</dd></div>
+      <div><dt>プリンター</dt><dd>P2S（256 mm 角）</dd></div>
+    </dl>
+  </header>
+
+  <section>
+    <h2>3D の完成図</h2>
+    <div class="bar3d">
+      <button type="button" id="btn-open" class="btn">引き出しを閉める</button>
+      <span class="note">ドラッグで回転、スクロール・ピンチで拡大。開けると、中の Gridfinity の箱が見える</span>
+    </div>
+    <div class="stage" id="stage"><p class="loading" id="loading">3D を読み込んでいます…</p></div>
+  </section>
+
+  <section>
+    <h2>正面から見た引き出しの案</h2>
+    <p>1 段（幅 40 × 高さ 30 cm）に 2 列。1 列は、深い引き出し 1 段の枠の上に、浅い引き出し 2 段の枠を重ねる。枠は MakerWorld の Generator で作った物（寸法は書き出したファイルを測った値）。</p>
+    <div class="board" id="front"></div>
+    <div class="table"><table>
+      <tr><th>枠</th><th>Generator の設定</th><th>外の大きさ（幅 × 奥行 × 高さ）</th><th>引き出し 1 つの外寸</th><th>数（2 段分）</th></tr>
+      <tr><td>上の枠（浅い 2 段）</td><td>Columns 4・Rows 5・Tiers 2・Units 10・Lid 1</td><td class="num">167.4 × 209.4 × 145.6 mm</td><td class="num">167 × 206 × 62 mm</td><td class="num">4</td></tr>
+      <tr><td>下の枠（深い 1 段）</td><td>Columns 4・Rows 5・Tiers 1・Units 20・Lid 1</td><td class="num">167.4 × 209.4 × 145.6 mm</td><td class="num">167 × 206 × 132 mm</td><td class="num">4</td></tr>
+    </table></div>
+    <ul>
+      <li>枠も引き出しも P2S（256 mm 角）で刷れる。天面に Gridfinity の土台（Lid）を付けたので、上の枠の足が下の枠にはまって積める。あとで積み替えもできる</li>
+      <li>幅は 2 列で 335 mm、奥行は 209 mm で、棚（400 × 300 mm）に収まる。高さは 2 つ重ねて最大 291 mm（足が土台に沈む分だけ低い）。上のすき間は 1 cm ほどなので、棚板を少し上げると出し入れしやすい</li>
+      <li>引き出しの中に Gridfinity の箱が何マス入るかは未確認。外が 167 mm なので、中は 4 マス（168 mm）より狭く、3 マス幅になりそう。熱収縮チューブの箱（200 × 100 × 20 mm）は浅い引き出しに縦向きで入る見込み</li>
+      <li>書き出したファイル（P2S 用 3MF）: <span class="path">~/Documents/Gridfinity引き出し_上の枠_4x5_2段x10u.3mf</span>、<span class="path">~/Documents/Gridfinity引き出し_下の枠_4x5_1段x20u.3mf</span>。印刷時間と材料の量は Bambu Studio で開いて確かめる</li>
+    </ul>
+    <p class="note">作った所: MakerWorld の <a href="https://makerworld.com/en/models/1873804" target="_blank" rel="noopener">Gridfinity Modular Drawer Generator</a>（Customize）。設定を変えて作り直せる。</p>
+    <p class="note">別の方法: 幅 40 × 奥行 30 × 高さ 30 cm に入る引き出しの家具を買い、中の箱だけ印刷する。印刷は箱だけで済み、しっかりした物になるが、合う大きさの家具を探す必要がある。</p>
+  </section>
+
+
+  <section>
+    <h2>真上から見た配置（前の、床に並べる案）</h2>
+    <div class="legend">
+      <span><i style="background:var(--parts-soft);border-color:var(--parts)"></i>細かい部品</span>
+      <span><i style="background:var(--tools-soft);border-color:var(--tools)"></i>工具・はんだ</span>
+      <span><i style="background:var(--tape-soft);border-color:var(--tape)"></i>テープ・熱収縮チューブ</span>
+      <span><i style="background:var(--free-soft);border-color:var(--free)"></i>その他・作業中</span>
+      <span><i style="background:transparent;border-color:var(--plate);border-style:dashed"></i>土台の分け目</span>
+    </div>
+    <h3 style="margin:6px 0 0;font-size:15px">上の段</h3>
+    <div class="board" id="board-top"></div>
+    <h3 style="margin:6px 0 0;font-size:15px">下の段</h3>
+    <div class="board" id="board-bottom"></div>
+    <p class="note">1 マス = 42 mm。上が奥（壁側）、下が手前。太い点線で 1 段の土台を 4 枚に分ける（横 5 + 4 マス、奥 4 + 手前 3 マス）。左右と奥に 11 mm ずつ余る。</p>
+  </section>
+
+  <section>
+    <h2>印刷するもの</h2>
+    <div class="table"><table id="bins">
+      <tr><th>段</th><th>入れる物</th><th>大きさ（マス）</th><th>高さ</th><th>中の形</th></tr>
+    </table></div>
+    <p class="note">高さは Gridfinity の単位（1u = 7 mm）。6u は約 42 mm。材料は PLA で十分（熱い物は入れない）。前のラベル欄に名前を多色で入れられる。</p>
+  </section>
+
+  <section>
+    <h2>前に決めたこと（床に並べる案）</h2>
+    <ul>
+      <li><b>棚の高さ:</b> 約 30 cm（調整できる）で決まり。箱は 6u（約 42 mm）を基本にし、瓶を入れる箱だけ 9u（約 63 mm）。上に約 23 cm 残るので、手が入りやすい</li>
+            <li>工具の本数や部品の種類は、ぴったり合わせない。溝や仕切りは図の数で作り、足りなければ箱だけ刷り直す</li>
+    </ul>
+    <p class="note">この配置で、土台と箱の STL（P2S 用の 3MF）を作る。</p>
+  </section>
+</div>
+
+<script>
+// [段, x, y, w, h, 名前, 種類, 高さ, 中の形]
+const BINS = [
+  ["上",0,0,1,1,"ダイオード","parts","6u","仕切りなし・すくい面"],
+  ["上",1,0,1,1,"ホットスワップ","parts","6u","仕切りなし・すくい面"],
+  ["上",2,0,1,1,"M2 ネジ","parts","6u","仕切りなし・すくい面"],
+  ["上",3,0,1,1,"インサート","parts","6u","仕切りなし・すくい面"],
+  ["上",4,0,1,1,"磁石・鉄片","parts","6u","仕切りなし・すくい面"],
+  ["上",5,0,1,1,"ゴム足","parts","6u","仕切りなし・すくい面"],
+  ["上",0,1,2,1,"PG1316S","parts","6u","2 つに仕切る"],
+  ["上",2,1,2,1,"キーキャップ","parts","6u","2 つに仕切る"],
+  ["上",4,1,2,1,"抵抗・小物","parts","6u","2 つに仕切る"],
+  ["上",0,2,2,2,"XIAO・電池","parts","6u","仕切りなし"],
+  ["上",2,2,2,2,"ケーブル・線","parts","6u","仕切りなし"],
+  ["上",4,2,2,2,"部品の予備","parts","6u","4 つに仕切る"],
+  ["上",6,0,3,2,"テープ","tape","6u","テープを立てる溝"],
+  ["上",6,2,3,2,"テープ","tape","6u","テープを立てる溝"],
+  ["上",0,4,5,3,"作業中の物を置く","free","3u","浅いトレー"],
+  ["上",5,4,4,3,"その他・大きめの物","free","6u","仕切りなし"],
+  ["下",0,0,5,3,"熱収縮チューブの箱","tape","3u","浅いトレー（200 × 100 × 20 mm の箱がそのまま入る）"],
+  ["下",5,0,2,2,"はんだ・吸取線","tools","6u","仕切りなし"],
+  ["下",7,0,2,2,"フラックス・アルコール","tools","9u","仕切りなし（背の高い瓶用）"],
+  ["下",5,2,4,2,"大きめの工具","tools","6u","仕切りなし"],
+  ["下",0,3,5,1,"細長い物","tools","6u","仕切りなし"],
+  ["下",0,4,1,3,"ピンセット","tools","6u","縦の溝 3 本"],
+  ["下",1,4,1,3,"ニッパー","tools","6u","縦の溝 2 本"],
+  ["下",2,4,2,3,"ドライバー・六角","tools","6u","縦の溝 6 本"],
+  ["下",4,4,2,3,"カッター・へら","tools","6u","縦の溝 4 本"],
+  ["下",6,4,3,3,"その他・大きめの物","free","6u","仕切りなし"],
+];
+const COL = {parts:["--parts","--parts-soft"], tools:["--tools","--tools-soft"], tape:["--tape","--tape-soft"], free:["--free","--free-soft"]};
+const U = 64, PAD = 26, W = 9, H = 7;
+function draw(tier, id){
+  let s = `<svg viewBox="0 0 ${W*U+PAD*2} ${H*U+PAD*2+18}" role="img" aria-label="${tier}の段、9 × 7 マスの配置図">`;
+  s += `<text x="${PAD}" y="16" font-size="12" fill="var(--muted)" font-family="var(--font)">奥（壁側）</text>`;
+  s += `<text x="${PAD}" y="${H*U+PAD*2+12}" font-size="12" fill="var(--muted)" font-family="var(--font)">手前</text>`;
+  for (let x=0;x<=W;x++) s += `<line x1="${PAD+x*U}" y1="${PAD}" x2="${PAD+x*U}" y2="${PAD+H*U}" stroke="var(--grid)" stroke-width="1"/>`;
+  for (let y=0;y<=H;y++) s += `<line x1="${PAD}" y1="${PAD+y*U}" x2="${PAD+W*U}" y2="${PAD+y*U}" stroke="var(--grid)" stroke-width="1"/>`;
+  for (const [t,x,y,w,h,name,kind] of BINS) {
+    if (t !== tier) continue;
+    const [c,f] = COL[kind];
+    const X = PAD+x*U+3, Y = PAD+y*U+3, BW = w*U-6, BH = h*U-6;
+    s += `<rect x="${X}" y="${Y}" width="${BW}" height="${BH}" rx="7" fill="var(${f})" stroke="var(${c})" stroke-width="2"/>`;
+    const fs = Math.min(15, (BW-8) / Math.max(2,[...name].length) * 1.1);
+    s += `<text x="${X+BW/2}" y="${Y+BH/2+4}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="500" fill="var(--ink)" font-family="var(--font)">${name}</text>`;
+    s += `<text x="${X+BW-6}" y="${Y+BH-6}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--mono)">${w}×${h}</text>`;
+  }
+  s += `<line x1="${PAD+5*U}" y1="${PAD-6}" x2="${PAD+5*U}" y2="${PAD+H*U+6}" stroke="var(--plate)" stroke-width="2" stroke-opacity=".45" stroke-dasharray="6 5"/>`;
+  s += `<line x1="${PAD-6}" y1="${PAD+4*U}" x2="${PAD+W*U+6}" y2="${PAD+4*U}" stroke="var(--plate)" stroke-width="2" stroke-opacity=".45" stroke-dasharray="6 5"/>`;
+  s += `<rect x="${PAD}" y="${PAD}" width="${W*U}" height="${H*U}" fill="none" stroke="var(--plate)" stroke-width="2"/>`;
+  document.getElementById(id).innerHTML = s + `</svg>`;
+}
+draw("上","board-top"); draw("下","board-bottom");
+const t = document.getElementById("bins");
+let printed = 0;
+for (const [tier,x,y,w,h,name,kind,ht,shape] of BINS) {
+  if (ht !== "—") printed++;
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td>${tier}</td><td><span class="dot" style="background:var(${COL[kind][0]})"></span>${name}</td><td class="num">${w} × ${h}</td><td class="num">${ht}</td><td>${shape}</td>`;
+  t.appendChild(tr);
+}
+document.getElementById("bin-count").textContent = printed + " 個";
+
+// 正面図: 1 段 400 × 300 mm、枠 2 列（下 145.6 = 深い 1 段、上 145.6 = 浅い 2 段）
+(function(){
+  const S=1.4, P=30, W=400, H=300;
+  let s=`<svg viewBox="0 0 ${W*S+P*2} ${H*S+P*2+10}" role="img" aria-label="1 段の正面図。引き出しが 2 列、浅い 2 つと深い 1 つ">`;
+  s+=`<rect x="${P}" y="${P}" width="${W*S}" height="${H*S}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  s+=`<text x="${P}" y="${P-10}" font-size="12" fill="var(--muted)" font-family="var(--font)">棚 1 段（幅 400 × 高さ 300 mm）を正面から</text>`;
+  const cols=[32.6,200], hs=[[145.6,"深い","工具・テープ"],[72.8,"浅い","部品"],[72.8,"浅い","部品"]];
+  for (const cx of cols){ let y=H-0;
+    for (const [h,kind,what] of hs){ y-=h;
+      const X=P+cx*S, Y=P+y*S, BW=167.4*S, BH=h*S;
+      const deep=kind==="深い";
+      s+=`<rect x="${X}" y="${Y}" width="${BW}" height="${BH}" rx="4" fill="var(${deep?'--tools-soft':'--parts-soft'})" stroke="var(${deep?'--tools':'--parts'})" stroke-width="2"/>`;
+      s+=`<rect x="${X+BW/2-30}" y="${Y+BH/2-5}" width="60" height="10" rx="5" fill="var(--surface)" stroke="var(--muted)"/>`;
+      s+=`<text x="${X+10}" y="${Y+20}" font-size="13" fill="var(--ink)" font-family="var(--font)">${kind}</text>`;
+      s+=`<text x="${X+10}" y="${Y+BH-10}" font-size="11" fill="var(--muted)" font-family="var(--font)">${what}</text>`;
+    } }
+  s+=`<text x="${P+W*S}" y="${P+H*S+22}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">335 mm（167.4 × 2）、高さ 291 mm</text>`;
+  document.getElementById("front").innerHTML=s+`</svg>`;
+})();
+</script>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+// 単位 mm。x 右、y 上、z 手前
+const stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 4/3, 10, 8000);
+camera.position.set(700, 640, 1350);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 300, 0);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f8b, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(400, 900, 700); scene.add(sun);
+const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .75, metalness: 0 });
+const M = { wood: mat(0xcdb38f), shell: mat(0x3a3f3c), parts: mat(0x5b8fe0), tools: mat(0xe07a43), bin: [mat(0xe9ece8), mat(0xbfd6f7), mat(0xf6cfb8), mat(0xc7ece4)] };
+function box(w, h, d, m, x, y, z, parent) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); (parent || scene).add(o); return o; }
+// 棚: 幅 400 × 奥行 300 × 高さ 300 を 2 段。板 18 mm
+const T = 18, SW = 400, SD = 300, SH = 300;
+const shelfH = 2 * SH + 3 * T;
+box(T, shelfH, SD, M.wood, -SW/2 - T/2, shelfH/2, 0);
+box(T, shelfH, SD, M.wood, SW/2 + T/2, shelfH/2, 0);
+for (let i = 0; i < 3; i++) box(SW + 2*T, T, SD, M.wood, 0, T/2 + i*(SH+T), 0);
+box(SW + 2*T, shelfH, 6, M.wood, 0, shelfH/2, -SD/2 - 3);
+// Gridfinity の箱（上が開いた箱）
+function bin(w, d, h, m, parent, x, y, z) {
+  const g = new THREE.Group(), W = w*42 - 1, D = d*42 - 1, t = 1.2;
+  box(W, 3, D, m, 0, 1.5, 0, g);
+  box(W, h, t, m, 0, h/2, D/2 - t/2, g); box(W, h, t, m, 0, h/2, -D/2 + t/2, g);
+  box(t, h, D, m, W/2 - t/2, h/2, 0, g); box(t, h, D, m, -W/2 + t/2, h/2, 0, g);
+  g.position.set(x, y, z); parent.add(g); return g;
+}
+const LAYOUT = {
+  shallow: [[0,0,1,1],[1,0,1,1],[2,0,1,1],[0,1,2,1],[2,1,1,1],[0,2,2,2],[2,2,1,2]],
+  deep:    [[0,0,1,4],[1,0,1,4],[2,0,1,2],[2,2,1,2]],
+};
+// 引き出し: 枠 167.4 × 209.4（Generator の書き出しを測った値）。中の箱は 3 × 4 マスの見込みで描く
+const drawers = [];
+function unit(cx, y0, h, kind) {
+  const W = 167.4, D = 209.4, t = 2, z0 = SD/2 - D/2;
+  const g = new THREE.Group(); g.position.set(cx, y0, z0); scene.add(g);
+  box(W, t, D, M.shell, 0, t/2, 0, g); box(W, t, D, M.shell, 0, h - t/2, 0, g);
+  box(t, h, D, M.shell, -W/2 + t/2, h/2, 0, g); box(t, h, D, M.shell, W/2 - t/2, h/2, 0, g);
+  box(W, h, t, M.shell, 0, h/2, -D/2 + t/2, g);
+  const dr = new THREE.Group(); g.add(dr);
+  const iw = W - 10, id = D - 18, ih = h - 8, front = kind === "deep" ? M.tools : M.parts;
+  box(iw, 2, id, M.shell, 0, 4, -3, dr);
+  box(2, ih, id, M.shell, -iw/2 + 1, 3 + ih/2, -3, dr); box(2, ih, id, M.shell, iw/2 - 1, 3 + ih/2, -3, dr);
+  box(iw, ih, 2, M.shell, 0, 3 + ih/2, -3 - id/2 + 1, dr);
+  box(W - 4, h - 4, 4, front, 0, h/2, D/2 - 2, dr);
+  const handle = box(60, 10, 8, M.shell, 0, h/2, D/2 + 3, dr);
+  const binH = kind === "deep" ? 100 : 42;
+  LAYOUT[kind].forEach(([x, y, w, d], i) => bin(w, d, binH - 6, M.bin[i % 4], dr,
+    -63 + (x + w/2) * 42, 5, -3 - 84 + (y + d/2) * 42));
+  drawers.push({ g: dr, open: 0 });
+}
+for (let tier = 0; tier < 2; tier++) {
+  const base = T + tier * (SH + T);
+  for (const cx of [-84, 84]) { unit(cx, base, 145.6, "deep"); unit(cx, base + 145.6, 72.8, "shallow"); unit(cx, base + 218.4, 72.8, "shallow"); }
+}
+const showOpen = [drawers[2], drawers[3], drawers[6]]; // 上の段の浅い引き出しと、下の段の深い引き出しを開ける
+let target = 1, cur = 1;
+document.getElementById("btn-open").addEventListener("click", e => {
+  target = target ? 0 : 1; e.currentTarget.textContent = target ? "引き出しを閉める" : "引き出しを開ける";
+});
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(stage); resize();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function tick() {
+  cur += reduce ? (target - cur) : (target - cur) * 0.12;
+  for (const d of showOpen) d.g.position.z = cur * 170;
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(tick);
+}
+document.getElementById("loading").hidden = true;
+tick();
+</script>

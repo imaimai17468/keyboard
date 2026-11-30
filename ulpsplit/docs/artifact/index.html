@@ -1,0 +1,537 @@
+<title>ulpsplit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* レイアウト: 図が主役の 1 段組。文章は 1〜2 行に絞り、細かい理由は spec.md に任せる。色は樹脂のケース（墨）と基板（緑）から取る */
+:root {
+  --bg: #f4f5f3;
+  --surface: #ffffff;
+  --ink: #1d1f1e;
+  --muted: #5c625f;
+  --line: #d9ddd9;
+  --pcb: #2c6b3d;
+  --pcb-soft: #e3efe6;
+  --amber: #9a6a12;
+  --amber-soft: #f6ecd7;
+  --red: #a8322b;
+  --red-soft: #f6e1df;
+  --key: #232524;
+  --key-ink: #f1f2ef;
+  --stage: #e9ece8;
+  --move: #2f6fd0; --move-soft: #dfe9fa;
+  --scroll: #0f8a7a; --scroll-soft: #d8f1ec;
+  --click: #c2410c; --click-soft: #fde5d6;
+  --mod: #6b5bb5; --mod-soft: #e9e5f7;
+  --font-body: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161817; --surface: #1e2120; --ink: #e9ece9; --muted: #a2aaa5; --line: #333836;
+    --pcb: #6fbf86; --pcb-soft: #1f3326; --amber: #e0ac4f; --amber-soft: #3a2f1a;
+    --red: #ef8a82; --red-soft: #3d2221; --key: #e3e6e2; --key-ink: #161817; --stage: #232725;
+    --move: #7fb0ff; --move-soft: #1f3352; --scroll: #4fd1bd; --scroll-soft: #173a35;
+    --click: #ff9b66; --click-soft: #45281a; --mod: #b3a6f0; --mod-soft: #2d2847; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161817; --surface: #1e2120; --ink: #e9ece9; --muted: #a2aaa5; --line: #333836;
+  --pcb: #6fbf86; --pcb-soft: #1f3326; --amber: #e0ac4f; --amber-soft: #3a2f1a;
+  --red: #ef8a82; --red-soft: #3d2221; --key: #e3e6e2; --key-ink: #161817; --stage: #232725;
+  --move: #7fb0ff; --move-soft: #1f3352; --scroll: #4fd1bd; --scroll-soft: #173a35;
+  --click: #ff9b66; --click-soft: #45281a; --mod: #b3a6f0; --mod-soft: #2d2847; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.7; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 52px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.15; margin: 0; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+h1 .mono { font-family: var(--font-mono); font-weight: 500; }
+.lede { max-width: 62ch; color: var(--muted); margin: 0; }
+h2 { font-size: 20px; margin: 0; text-wrap: balance; }
+section { display: grid; gap: 16px; min-width: 0; }
+p { margin: 0; max-width: 68ch; }
+.spec { display: flex; flex-wrap: wrap; gap: 8px 28px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-block: 14px; margin: 6px 0 0; }
+.spec div { display: grid; }
+.spec dt { font-size: 12px; color: var(--muted); }
+.spec dd { margin: 0; font-family: var(--font-mono); font-size: 18px; font-variant-numeric: tabular-nums; }
+figure { margin: 0; display: grid; gap: 8px; }
+.section-fig svg { width: 100%; height: auto; display: block; }
+.section-fig { overflow-x: auto; }
+figcaption { font-size: 13px; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); }
+
+/* 構成カード */
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.part { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.part dt { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+.part dd { margin: 0; }
+.part .v { font-weight: 700; font-size: 16px; line-height: 1.35; }
+.part .s { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+/* 表 */
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
+th, td { text-align: left; vertical-align: middle; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font-weight: 500; color: var(--muted); font-size: 12px; letter-spacing: .04em; }
+tr:last-child td { border-bottom: none; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .sub { display: block; font-size: 12px; color: var(--muted); }
+.chip { display: inline-block; font-size: 12px; line-height: 1; padding: 5px 8px; border-radius: 999px; white-space: nowrap; font-weight: 500; }
+.ok { background: var(--pcb-soft); color: var(--pcb); }
+.warn { background: var(--amber-soft); color: var(--amber); }
+.bad { background: var(--red-soft); color: var(--red); }
+code, .path { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+
+/* キーマップ */
+.layers { display: grid; gap: 26px; }
+.layer { display: grid; gap: 8px; min-width: 0; }
+.layer h3 { margin: 0; font-size: 14px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.layer h3 b { font-family: var(--font-mono); font-weight: 500; }
+.layer h3 span { font-weight: 400; color: var(--muted); font-size: 13px; }
+.board { overflow-x: auto; }
+.halves { display: flex; gap: 28px; width: max-content; }
+.half { display: grid; grid-template-columns: repeat(5, 54px); gap: 5px; }
+.k { height: 44px; border-radius: 5px; background: var(--key); color: var(--key-ink); display: grid; place-items: center; align-content: center;
+  font-size: 11px; line-height: 1.15; text-align: center; padding: 2px; font-family: var(--font-mono); border: 2px solid transparent; }
+.k small { display: block; font-size: 9px; opacity: .75; }
+.k.t { opacity: .22; }
+.k.off { background: transparent; border: 1px dashed var(--line); }
+.k.move { background: var(--move-soft); color: var(--ink); border-color: var(--move); }
+.k.scroll { background: var(--scroll-soft); color: var(--ink); border-color: var(--scroll); }
+.k.click { font-size: 10px; letter-spacing: -.02em; background: var(--click-soft); color: var(--ink); border-color: var(--click); }
+.k.mod { background: var(--mod-soft); color: var(--ink); border-color: var(--mod); }
+.k.held { outline: 3px solid var(--amber); outline-offset: 1px; }
+.k.new { border-color: var(--amber); }
+.thumbs { grid-column: 1 / -1; display: flex; gap: 5px; }
+.thumbs .k { width: 54px; }
+.half.l .thumbs { justify-content: flex-end; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; }
+
+ul.todo { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 70ch; }
+
+.viewer { display: grid; gap: 10px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { font: inherit; font-size: 13px; padding: 7px 14px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--pcb); color: var(--surface); }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.toggles label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 10; max-width: 100%; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--stage); overflow: hidden; touch-action: none; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.loading[hidden] { display: none; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-size: 13px; }
+a { color: var(--pcb); }
+:focus-visible { outline: 2px solid var(--pcb); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">2026-11-30 · 注文前の確認中</div>
+    <h1><span class="mono">ulpsplit</span> 超薄型の分割キーボード</h1>
+    <p class="lede">36 キーの分割キーボード。打つときは左右を離し、持ち歩くときは iPad mini の画面に載せる。</p>
+    <dl class="spec">
+      <div><dt>厚さ</dt><dd>約 6.95 mm</dd></div>
+      <div><dt>ケース・底板・基板</dt><dd>約 80 g</dd></div>
+      <div><dt>つないだ外形</dt><dd>189.6 × 124.1 mm</dd></div>
+      <div><dt>キー</dt><dd>18 × 2</dd></div>
+    </dl>
+  </header>
+
+  <section>
+    <h2>3D モデル</h2>
+    <div class="viewer">
+      <div class="bar">
+        <div class="seg" role="group" aria-label="置き方">
+          <button type="button" id="mode-typing" class="on">打つとき</button>
+          <button type="button" id="mode-carry">持ち歩くとき</button>
+          <button type="button" id="mode-under">裏から</button>
+        </div>
+        <div class="toggles" role="group" aria-label="表示">
+          <label><input type="checkbox" id="show-case" checked> カバー</label>
+          <label><input type="checkbox" id="show-plate" checked> 底板・ゴム足・鉄片</label>
+          <label><input type="checkbox" id="show-screw" checked> ネジ・インサート</label>
+          <label><input type="checkbox" id="show-pcb" checked> 基板・部品</label>
+          <label><input type="checkbox" id="show-keys" checked> キーキャップ</label>
+          <label><input type="checkbox" id="show-ipad" checked> iPad mini</label>
+        </div>
+      </div>
+      <div class="stage" id="stage"><p class="loading" id="loading">3D モデルを読み込んでいます…</p></div>
+    </div>
+    <p class="note">ドラッグで回転、ピンチで拡大。チェックを外すと中が見える。</p>
+    <figure class="section-fig">
+      <svg viewBox="0 0 980 300" role="img" aria-label="ネジのまわりの断面図。カバーの外側の壁と一体の柱にインサートを接着し、底板の皿穴から入れたネジをインサートに締める。基板は柱のまわりを切り欠く。ネジの頭は底板の裏の面より出ない">
+        <style>
+          .sf-t { font: 13px var(--font-body); fill: var(--ink); }
+          .sf-s { font: 12px var(--font-body); fill: var(--muted); }
+          .sf-l { stroke: var(--muted); stroke-width: 1; fill: none; }
+        </style>
+        <path d="M164 40 H660 V80 H380 V212 H164 Z" fill="var(--muted)" fill-opacity=".35"/>
+        <rect x="196" y="84" width="128" height="128" fill="var(--surface)"/>
+        <rect x="216" y="60" width="88" height="25" fill="var(--surface)"/>
+        <polygon points="184,212 336,212 324,200 196,200" fill="var(--surface)"/>
+        <rect x="200" y="84" width="120" height="120" fill="#c99d3f" stroke="var(--ink)" stroke-width="1"/>
+        <rect x="404" y="160" width="256" height="32" fill="var(--pcb)" fill-opacity=".8"/>
+        <rect x="404" y="192" width="106" height="20" fill="var(--amber)" fill-opacity=".35"/>
+        <polygon points="164,212 216,212 216,222 194,244 164,244" fill="#161717" stroke="var(--muted)" stroke-width="1"/>
+        <polygon points="304,212 510,212 510,244 326,244 304,222" fill="#161717" stroke="var(--muted)" stroke-width="1"/>
+        <rect x="220" y="78" width="80" height="140" fill="#b9bcbf" stroke="var(--ink)" stroke-width="1"/>
+        <polygon points="200,238 320,238 300,218 220,218" fill="#b9bcbf" stroke="var(--ink)" stroke-width="1"/>
+        <rect x="518" y="192" width="142" height="60" rx="3" fill="var(--amber)" fill-opacity=".8"/>
+        <line x1="140" y1="252" x2="680" y2="252" stroke="var(--ink)" stroke-width="2"/>
+        <line x1="140" y1="244" x2="170" y2="244" stroke="var(--red)" stroke-width="1" stroke-dasharray="4 3"/>
+        <path class="sf-l" d="M664 60 H700"/><text class="sf-t" x="706" y="64">カバー（樹脂）の上面 1.0 mm</text>
+        <path class="sf-l" d="M384 120 H700"/><text class="sf-t" x="706" y="124">外側の壁と一体の柱 φ6（入口は面取り）</text>
+        <path class="sf-l" d="M324 100 H352 V140 H700"/><text class="sf-t" x="706" y="144">M2 インサート φ3 × 3（エポキシで接着）</text>
+        <path class="sf-l" d="M304 72 H340 V96 H700" /><text class="sf-t" x="706" y="100">穴の奥の段（インサートがここで止まる）</text>
+        <path class="sf-l" d="M664 176 H700"/><text class="sf-t" x="706" y="180">基板 0.8 mm（柱のまわりを切り欠く）</text>
+        <path class="sf-l" d="M480 202 H500 V214 H700"/><text class="sf-t" x="706" y="218">クッション材 0.5 mm</text>
+        <path class="sf-l" d="M480 228 H500 V236 H700"/><text class="sf-t" x="706" y="240">底板 FR-4 0.8 mm（φ3.3 の皿穴）</text>
+        <path class="sf-l" d="M664 240 H700"/><text class="sf-t" x="706" y="258">ゴム足 φ8（0.2 mm 出る）</text>
+        <text class="sf-t" x="706" y="284">机</text>
+        <text class="sf-s" x="20" y="64">カバーの外面</text>
+        <path class="sf-l" d="M100 70 V90 H160"/>
+        <path class="sf-l" d="M260 240 V262 H120"/><text class="sf-s" x="12" y="258">皿ねじ M2 × 4</text>
+        <text class="sf-s" x="12" y="276">頭は裏の面（赤い点線）より 0.15 mm 上</text>
+      </svg>
+      <figcaption>ネジのまわりの断面。ネジは外側の壁に置き、頭は底に沈むので底は平ら。</figcaption>
+    </figure>
+
+  </section>
+
+  <section>
+    <h2>構成</h2>
+    <dl class="parts">
+      <div class="part"><dt>スイッチ</dt><dd class="v">Kailh PG1316S 25gf</dd><dd class="s">ノートパソコン用の薄型。自分でリフローする</dd></div>
+      <div class="part"><dt>キーキャップ</dt><dd class="v">Kailh の PG1316S 用 1u</dd><dd class="s">16 × 16 mm。F・J 用の突起付きもある</dd></div>
+      <div class="part"><dt>マイコン</dt><dd class="v">XIAO nRF52840 Plus × 2</dd><dd class="s">ZMK の無線分割。窓から見える</dd></div>
+      <div class="part"><dt>電池</dt><dd class="v">LiPo 200 mAh × 2</dd><dd class="s">HXJN 302035（20 × 36 × 3 mm）。電源スイッチなし</dd></div>
+      <div class="part"><dt>カバー</dt><dd class="v">PETG（自分で印刷）</dd><dd class="s">Bambu Lab P2S。天面 1.0 mm。キーごとに穴</dd></div>
+      <div class="part"><dt>底板</dt><dd class="v">FR-4 0.8 mm</dd><dd class="s">平らで固い。下に出るのはゴム足だけ</dd></div>
+      <div class="part"><dt>ネジ</dt><dd class="v">M2 × 4 皿ねじ × 4</dd><dd class="s">外側の壁の柱へ。頭は底に沈む</dd></div>
+      <div class="part"><dt>ゴム足</dt><dd class="v">φ8 × 6 か所</dd><dd class="s">底板の窓に埋め込み、0.2 mm だけ出る</dd></div>
+      <div class="part"><dt>iPad に付ける</dt><dd class="v">鉄片 × 2</dd><dd class="s">iPad の画面側の磁石に吸着</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>キーマップ</h2>
+    <div class="layers" id="layers"></div>
+    <div class="legend" aria-label="マウス層の色">
+      <span><i style="background:var(--move-soft);border-color:var(--move)"></i>ポインタを動かす</span>
+      <span><i style="background:var(--scroll-soft);border-color:var(--scroll)"></i>スクロール</span>
+      <span><i style="background:var(--click-soft);border-color:var(--click)"></i>クリック</span>
+      <span><i style="background:var(--mod-soft);border-color:var(--mod)"></i>修飾・編集</span>
+      <span><i style="background:transparent;border-color:var(--amber)"></i>押し続ける親指</span>
+    </div>
+    <p class="note">小さい字は押し続けたとき。薄いキーはひとつ下の層と同じ。iPad 側の配列は US。</p>
+  </section>
+
+  <section>
+    <h2>注文するもの</h2>
+    <div class="table"><table>
+      <tr><th>もの</th><th>数</th><th>状態</th></tr>
+      <tr><td>基板（左右、ダイオードだけ実装）とステンシル<span class="sub">JLCPCB。ダイオード 1N4148W（Basic）は載せてもらい、スイッチは自分でリフローする。データ: <span class="path">build/pcb/ulpsplit-pg1316s-rfq.zip</span>（基板・ステンシル・BOM・座標）</span></td><td class="num">各 5</td><td><span class="chip ok">データあり</span></td></tr>
+      <tr><td>PG1316S 25gf（CPG1316S01D02-01）<span class="sub"><a href="https://shop.beekeeb.com/products/pg1316s-25gf" target="_blank" rel="noopener">beekeeb</a> 5 個 ¥600 × 8 = ¥4,800。基板の部品と同じ型番。LCSC には無い</span></td><td class="num">40</td><td><span class="chip ok">在庫あり・開いてある</span></td></tr>
+      <tr><td>キーキャップ（Kailh の PG1316 用）<span class="sub"><a href="https://holykeebs.com/products/kailh-pg1316s-keycaps" target="_blank" rel="noopener">holykeebs</a> 1U 10 個 $4.50 × 4、F・J 用の突起付き 2 個 $1.50。白と透明は在庫あり、黒の 1U は品切れ</span></td><td class="num">34 + 2</td><td><span class="chip ok">在庫あり・開いてある</span></td></tr>
+      <tr><td>上面カバー（PETG）<span class="sub">自分の Bambu Lab P2S で印刷。先に角の試し片 <span class="path">build/case/case_left_coupon.stl</span> を刷って測る</span></td><td class="num">各 1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
+      <tr><td>PETG フィラメント</td><td class="num">1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
+      <tr><td>底板<span class="sub">JLCPCB</span></td><td class="num">各 5</td><td><span class="chip warn">基板と一緒に</span></td></tr>
+      <tr><td>XIAO nRF52840 Plus<span class="sub">遊舎工房 ¥2,200</span></td><td class="num">2〜3</td><td><span class="chip ok">今すぐ買える</span></td></tr>
+      <tr><td>電池 HXJN 302035<span class="sub">Amazon ¥1,880</span></td><td class="num">2〜3</td><td><span class="chip ok">今すぐ買える</span></td></tr>
+      <tr><td>メタルプレート（鉄片用）</td><td class="num">1</td><td><span class="chip ok">今すぐ買える</span></td></tr>
+      <tr><td>シリコンゴム 1.5 mm と φ8 ポンチ</td><td class="num">1</td><td><span class="chip ok">今すぐ買える</span></td></tr>
+      <tr><td>M2 × 4 低頭皿ねじ<span class="sub">MISUMI</span></td><td class="num">8</td><td><span class="chip ok">今すぐ買える</span></td></tr>
+      <tr><td>M2 インサートとエポキシ</td><td class="num">8</td><td><span class="chip ok">手元にある</span></td></tr>
+      <tr><td>ホットプレート TLBZK 200 × 200 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CY56KW7M" target="_blank" rel="noopener">Amazon</a> ¥8,549（セール）・100 V 700 W</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
+      <tr><td>クリームはんだ zmart XG-50（Sn63/Pb37、183 ℃）<span class="sub"><a href="https://www.amazon.co.jp/dp/B074P1CCGG" target="_blank" rel="noopener">Amazon</a> ¥2,030。冷蔵庫で保管</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
+      <tr><td>耐熱シリコンマット KaiYi 455 × 300 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CZL8PX2D" target="_blank" rel="noopener">Amazon</a> ¥1,399。磁石付きで小物が散らない</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
+      <tr><td>フラックス HAKKO FS120<span class="sub"><a href="https://www.amazon.co.jp/dp/B003ZS7FU2" target="_blank" rel="noopener">Amazon</a> ¥336。手直し用（手元にあれば不要）</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
+      <tr><td>クッション材 0.5 mm</td><td class="num">1</td><td><span class="chip bad">店が未定</span></td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>はまる所</h2>
+    <div class="table"><table>
+      <tr><th>はまる所</th><th>すき間</th><th>判定</th></tr>
+      <tr><td>基板 ↔ カバーの壁</td><td class="num">0.6 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>キーキャップ ↔ カバーの穴</td><td class="num">0.5 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>キーキャップ ↔ 隣・壁</td><td class="num">2.0 / 3.0</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>XIAO ↔ カバーの窓</td><td class="num">0.8</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>USB-C のプラグ ↔ 奥の壁</td><td class="num">0.63 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>インサート ↔ カバーの穴</td><td class="num">φ3.0 / φ3.2（CAD φ3.4）</td><td><span class="chip warn">試し片で確認</span></td></tr>
+      <tr><td>基板の切り欠き ↔ 柱</td><td class="num">0.6</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>左右の合わせ目</td><td class="num">0.4 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>ネジの頭 ↔ 底板の皿穴</td><td class="num">0.15 引っ込む</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>キーキャップ ↔ スイッチ</td><td class="num">市販品</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>電池 ↔ 切り欠き・カバー</td><td class="num">0.5 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>残っていること</h2>
+    <ul class="todo">
+      <li>スイッチ・キーキャップ・道具を注文し、基板とステンシルを JLCPCB に注文する</li>
+      <li>プリンターが届いたら、カバーの試し片を PETG で刷って測る</li>
+      <li>マウス層を macjis で試し、速さを調整する</li>
+      <li>クッション材の店を決める</li>
+      <li>届いたら測る: スイッチとキーキャップの高さ、電池、XIAO、フィルムの厚さ</li>
+    </ul>
+    <p class="note">データと理由: <span class="path">ulpsplit/docs/spec.md</span>、作り直し: <span class="path">ulpsplit/scripts/build_all.sh</span></p>
+  </section>
+</div>
+
+<script>
+const LAYERS = [
+  ["BASE", "いつもの層", [
+    "&kp Q","&kp W","&kp E","&kp R","&kp T","&kp Y","&kp U","&kp I","&kp O","&kp P",
+    "&kp A","&kp S","&kp D","&kp F","&kp G","&kp H","&kp J","&kp K","&kp L","&kp SEMI",
+    "&mt LCTRL Z","&mt LALT X","&kp C","&kp V","&kp B","&kp N","&kp M","&kp COMMA","&mt RALT DOT","&mt RCTRL FSLH",
+    "&lt MOUSE LANG2","&lt NAV ESC","&mt LSHFT SPACE","&lt NUM BSPC","&kp ENTER","&mt RCMD LANG1"]],
+  ["NUM", "右親指の BS を押している間", [
+    "&kp N1","&kp N2","&kp N3","&kp N4","&kp N5","&kp N6","&kp N7","&kp N8","&kp N9","&kp N0",
+    "&kp EXCL","&kp AT","&kp HASH","&kp DLLR","&kp PRCNT","&kp CARET","&kp AMPS","&kp STAR","&kp LPAR","&kp RPAR",
+    "&kp GRAVE","&kp BSLH","&kp LBKT","&kp RBKT","&kp SQT","&kp MINUS","&kp EQUAL","&kp LBRC","&kp RBRC","&kp PIPE",
+    "&trans","&trans","&trans","&held","&trans","&trans"]],
+  ["NAV", "左親指の esc を押している間", [
+    "&kp TAB","&bt BT_SEL 0","&bt BT_SEL 1","&bt BT_SEL 2","&bt BT_CLR","&kp HOME","&kp PG_DN","&kp PG_UP","&kp END","&kp DEL",
+    "&kp LSHFT","&kp LCTRL","&kp LALT","&kp LCMD","&trans","&kp LEFT","&kp DOWN","&kp UP","&kp RIGHT","&kp SQT",
+    "&soft_off_hold","&trans","&kp C_VOL_DN","&kp C_VOL_UP","&kp C_PP","&kp C_BRI_DN","&kp C_BRI_UP","&trans","&trans","&bootloader",
+    "&trans","&held","&trans","&trans","&trans","&trans"]],
+  ["MOUSE", "左親指の英数を押している間（新しく追加）", [
+    "&none","&none","&none","&none","&none","&msc SCRL_LEFT","&msc SCRL_DOWN","&msc SCRL_UP","&msc SCRL_RIGHT","&none",
+    "&kp LSHFT","&kp LCTRL","&kp LALT","&kp LCMD","&none","&mmv MOVE_LEFT","&mmv MOVE_DOWN","&mmv MOVE_UP","&mmv MOVE_RIGHT","&none",
+    "&kp LG(Z)","&kp LG(X)","&kp LG(C)","&kp LG(V)","&none","&mkp LCLK","&mkp RCLK","&none","&none","&none",
+    "&held","&none","&none","&mkp LCLK","&mkp RCLK","&none"]]
+];
+const NAME = { SEMI:";", COMMA:",", DOT:".", FSLH:"/", LANG2:"英数", LANG1:"かな", ESC:"esc", SPACE:"space", BSPC:"BS",
+  ENTER:"enter", TAB:"tab", EXCL:"!", AT:"@", HASH:"#", DLLR:"$", PRCNT:"%", CARET:"^", AMPS:"&", STAR:"*", LPAR:"(", RPAR:")",
+  GRAVE:"`", BSLH:"\\", LBKT:"[", RBKT:"]", SQT:"'", MINUS:"-", EQUAL:"=", LBRC:"{", RBRC:"}", PIPE:"|",
+  HOME:"home", END:"end", PG_UP:"pgup", PG_DN:"pgdn", DEL:"del", LEFT:"←", RIGHT:"→", UP:"↑", DOWN:"↓",
+  LSHFT:"⇧", RSHIFT:"⇧", LCTRL:"ctrl", RCTRL:"ctrl", LALT:"⌥", RALT:"⌥", LCMD:"⌘", RCMD:"⌘",
+  C_VOL_DN:"vol−", C_VOL_UP:"vol+", C_PP:"⏯", C_BRI_DN:"明−", C_BRI_UP:"明+", NAV:"NAV", NUM:"NUM", MOUSE:"マウス",
+  "LG(Z)":"取消", "LG(X)":"カット", "LG(C)":"コピー", "LG(V)":"貼付",
+  MOVE_LEFT:"←", MOVE_RIGHT:"→", MOVE_UP:"↑", MOVE_DOWN:"↓",
+  SCRL_LEFT:"⇠", SCRL_RIGHT:"⇢", SCRL_UP:"⇡", SCRL_DOWN:"⇣", LCLK:"クリック", RCLK:"右クリック" };
+const n = k => NAME[k] || (/^N\d$/.test(k) ? k.slice(1) : k);
+function label(b, layer) {
+  const p = b.split(" ");
+  const mouse = layer === "MOUSE";
+  switch (p[0]) {
+    case "&kp": return [n(p[1]), /^LG\(/.test(p[1]) ? "⌘" + p[1][3] : "", mouse ? "mod" : ""];
+    case "&mt": return [n(p[2]), n(p[1]), ""];
+    case "&lt": return [n(p[2]), n(p[1]), p[1] === "MOUSE" ? "new" : ""];
+    case "&bt": return p[1] === "BT_CLR" ? ["BT clr", "", ""] : ["BT " + p[2], "", ""];
+    case "&soft_off_hold": return ["off", "長押し", ""];
+    case "&bootloader": return ["boot", "", ""];
+    case "&mmv": return [n(p[1]), "移動", "move"];
+    case "&msc": return [n(p[1]), "スクロール", "scroll"];
+    case "&mkp": return [n(p[1]), "", "click"];
+    case "&held": return ["押す", "", "held"];
+    case "&none": return ["", "", "off"];
+    case "&trans": return ["", "", "t"];
+  }
+  return [b, "", ""];
+}
+function key(b, layer) {
+  const el = document.createElement("div");
+  const [tap, hold, cls] = label(b, layer);
+  el.className = "k" + (cls ? " " + cls : "");
+  el.textContent = tap;
+  if (hold) { const s = document.createElement("small"); s.textContent = hold; el.appendChild(s); }
+  return el;
+}
+const root = document.getElementById("layers");
+for (const [name, desc, b] of LAYERS) {
+  const layer = document.createElement("div"); layer.className = "layer";
+  const h = document.createElement("h3");
+  const nb = document.createElement("b"); nb.textContent = name;
+  const ds = document.createElement("span"); ds.textContent = desc;
+  h.append(nb, ds); layer.appendChild(h);
+  const board = document.createElement("div"); board.className = "board";
+  const halves = document.createElement("div"); halves.className = "halves";
+  for (const side of ["l", "r"]) {
+    const half = document.createElement("div"); half.className = "half " + side;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) half.appendChild(key(b[r * 10 + (side === "l" ? c : 5 + c)], name));
+    const th = document.createElement("div"); th.className = "thumbs";
+    for (let i = 0; i < 3; i++) th.appendChild(key(b[30 + (side === "l" ? i : 3 + i)], name));
+    half.appendChild(th);
+    halves.appendChild(half);
+  }
+  board.appendChild(halves); layer.appendChild(board); root.appendChild(layer);
+}
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const stage = document.getElementById("stage");
+const loadingEl = document.getElementById("loading");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1.6, 1, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f8c, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-200, 400, 300); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(300, -100, -200); scene.add(fill);
+
+// CAD（mm、Z が上）を three.js（Y が上）にする
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
+// 配列・基板の座標は上から見て y が手前（KiCad と同じ）。実物の向きにするため y を反転する
+const world = new THREE.Group(); world.scale.set(1, -1, 1); root.add(world);
+const m4 = rows => new THREE.Matrix4().set(...rows.flat());
+const loader = new STLLoader();
+const assets = {};
+const materials = {};
+// STL は配信できる種類に入らないので、base64 のテキストにして載せ、ここで元のバイナリに戻す
+async function asset(name) {
+  if (!assets[name]) assets[name] = fetch(`3d/${name}.b64.txt`).then(r => r.text()).then(t => {
+    const bin = atob(t.replace(/\s+/g, ""));
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return loader.parse(buf.buffer);
+  });
+  return assets[name];
+}
+// STL は mm・Z が上（CAD の座標）のまま。色は scene.json の部品ごとの色
+function cadNode(name, geom) {
+  if (!materials[name]) {
+    const [r, g, b] = data.colors[name];
+    materials[name] = new THREE.MeshStandardMaterial({ color: new THREE.Color(r, g, b), roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
+  }
+  return new THREE.Mesh(geom, materials[name]);
+}
+const layers = { case: [], plate: [], screw: [], pcb: [], keys: [], ipad: [] };
+const halves = {};
+let data;
+const KIND = a => a.startsWith("case") ? "case" : (a.startsWith("plate") || a.startsWith("iron")) ? "plate" : a.startsWith("screw") ? "screw" : a.startsWith("keycap") ? "keys" : "pcb";
+
+async function build() {
+  data = await (await fetch("3d/scene.json")).json();
+  for (const [side, h] of Object.entries(data.halves)) {
+    const g = new THREE.Group(); g.matrixAutoUpdate = false; world.add(g); halves[side] = g;
+    for (const p of h.parts) {
+      const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(m4(p.m));
+      const node = cadNode(p.asset, await asset(p.asset));
+      // キーキャップは CHERRY の形をそのまま使った実物なので、全体の反転を打ち消す
+      if (p.asset.startsWith("keycap")) { const u = new THREE.Group(); u.scale.set(1, -1, 1); u.add(node); holder.add(u); } else holder.add(node);
+      g.add(holder); layers[KIND(p.asset)].push(holder);
+    }
+  }
+  const ip = new THREE.Group(); world.add(ip);
+  for (const a of data.ipad.assets) ip.add(cadNode(a, await asset(a)));
+  layers.ipad.push(ip);
+  loadingEl.hidden = true;
+  const start = ["typing", "carry", "under"].includes(location.hash.slice(1)) ? location.hash.slice(1) : pending;
+  setMode(start, false);
+}
+
+let anim = null;
+const state = {};
+function target(side, mode) { return m4(data.halves[side][mode === "carry" ? "carry" : "typing"]); }
+let pending = "typing";
+function setMode(mode, animate = true) {
+  if (!data) { pending = mode; for (const id of ["typing", "carry", "under"]) document.getElementById("mode-" + id).classList.toggle("on", id === mode); return; }
+  for (const id of ["typing", "carry", "under"]) document.getElementById("mode-" + id).classList.toggle("on", id === mode);
+  const ipadVisible = document.getElementById("show-ipad").checked;
+  const ipadTo = ipadVisible && mode === "carry" ? 1 : 0;
+  if (ipadTo) layers.ipad.forEach(o => o.visible = true);
+  const from = {}, to = {};
+  for (const side of Object.keys(halves)) {
+    from[side] = halves[side].matrix.clone(); to[side] = target(side, mode);
+  }
+  const start = performance.now(), dur = (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) ? 1100 : 0;
+  const v = view(mode);
+  anim = { from, to, start, dur, ipadFrom: ipadOpacity, ipadTo,
+           camFrom: camera.position.clone(), camTo: v.pos, tgtFrom: controls.target.clone(), tgtTo: v.target };
+  if (!dur) { step(start); controls.update(); }
+}
+// カメラ: 置き方ごとの全体が入る向き
+function view(mode) {
+  const dir = mode === "typing" ? new THREE.Vector3(0, 0.95, 0.75) : mode === "carry" ? new THREE.Vector3(0.2, 1.0, 0.55) : new THREE.Vector3(0.1, -0.95, 0.5);
+  const target = mode === "carry" ? new THREE.Vector3(0, 10, 0) : new THREE.Vector3(0, 5, 45);
+  const dist = mode === "typing" ? 520 : 470;
+  return { pos: target.clone().add(dir.normalize().multiplyScalar(dist)), target };
+}
+// iPad は消えたり現れたりせず、透明度で少しずつ出し入れする
+let ipadOpacity = 0;
+function setIpadOpacity(a) {
+  ipadOpacity = a;
+  for (const name of data.ipad.assets) {
+    const m = materials[name];
+    m.transparent = a < 1; m.opacity = a; m.depthWrite = a >= 1;
+  }
+  layers.ipad.forEach(o => o.visible = a > 0.001);
+}
+// カメラは中心のまわりを回るように動かす（直線で結ぶと iPad の中を通ることがある）
+function orbitLerp(p0, t0, p1, t1, e) {
+  const tgt = t0.clone().lerp(t1, e);
+  const s0 = new THREE.Spherical().setFromVector3(p0.clone().sub(t0));
+  const s1 = new THREE.Spherical().setFromVector3(p1.clone().sub(t1));
+  let dth = s1.theta - s0.theta;
+  if (dth > Math.PI) dth -= 2 * Math.PI; else if (dth < -Math.PI) dth += 2 * Math.PI;
+  const s = new THREE.Spherical(s0.radius + (s1.radius - s0.radius) * e, s0.phi + (s1.phi - s0.phi) * e, s0.theta + dth * e);
+  return { pos: new THREE.Vector3().setFromSpherical(s).add(tgt), tgt };
+}
+function step(now) {
+  if (anim) {
+    const t = anim.dur ? Math.min((now - anim.start) / anim.dur, 1) : 1;
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    for (const side of Object.keys(halves)) {
+      const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3();
+      const p1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), s1 = new THREE.Vector3();
+      anim.from[side].decompose(p0, q0, s0); anim.to[side].decompose(p1, q1, s1);
+      // 途中で持ち上げて、ケースが iPad を突き抜けて見えないようにする
+      const lift = Math.sin(Math.PI * e) * 40;
+      const p = p0.lerp(p1, e); p.z += lift;
+      halves[side].matrix.compose(p, q0.slerp(q1, e), new THREE.Vector3(1, 1, 1));
+    }
+    const c = orbitLerp(anim.camFrom, anim.tgtFrom, anim.camTo, anim.tgtTo, e);
+    camera.position.copy(c.pos); controls.target.copy(c.tgt);
+    // 出すときは後半に、消すときは前半に透明度を変える（左右が iPad の上に降りてから現れる）
+    const fe = anim.ipadTo > anim.ipadFrom ? Math.max(0, (e - 0.4) / 0.6) : Math.min(1, e / 0.6);
+    setIpadOpacity(anim.ipadFrom + (anim.ipadTo - anim.ipadFrom) * fe);
+    if (t >= 1) anim = null;
+  }
+}
+function tick(now) {
+  step(now);
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+for (const id of ["typing", "carry", "under"]) document.getElementById("mode-" + id).addEventListener("click", () => setMode(id));
+for (const [id, key] of [["show-case", "case"], ["show-plate", "plate"], ["show-screw", "screw"], ["show-pcb", "pcb"], ["show-keys", "keys"]]) {
+  document.getElementById(id).addEventListener("change", e => layers[key].forEach(o => o.visible = e.target.checked));
+}
+document.getElementById("show-ipad").addEventListener("change", e => {
+  if (!data) return;
+  const carry = document.getElementById("mode-carry").classList.contains("on");
+  setIpadOpacity(e.target.checked && carry ? 1 : 0);
+});
+requestAnimationFrame(tick);
+build().catch(err => { loadingEl.textContent = "3D モデルを読み込めませんでした: " + err.message; });
+</script>

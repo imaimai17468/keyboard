@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ソケットビット（CONTYU、1/4 インチの六角軸、全長 65 mm、6〜19 mm の 10 本。Amazon B0DWLD2QN1）を立てる Gridfinity の箱を作り、
+"""ソケットビット（CONTYU、1/4 インチの六角軸、全長 65 mm、6〜19 mm の 10 本。Amazon B0DWLD2QN1）を立てる Gridfinity の箱（3 × 1 マス、千鳥に 1 列）を作り、
 P2S の板に置いた Bambu Studio のプロジェクトの 3MF を書く。
 
 usage: .venv/bin/python workshop/gridfinity/socket_bits.py [出力フォルダ（既定 build/gridfinity）]
@@ -23,7 +23,7 @@ sys.path.insert(0, str(HERE))
 import make_plates as MP  # noqa: E402
 
 GRID, UNIT = 42.0, 7.0
-NX, NY, NU = 2, 2, 3                          # 2 × 2 マス、高さ 3u
+NX, NY, NU = 3, 1, 3                          # 3 × 1 マス、高さ 3u
 OUT_R = 3.75
 FOOT = (0.8, 1.8, 2.15)                       # 足の 45° の面、縦、45° の面
 HEX_AF = 6.35 + 0.35                          # 1/4 インチの六角軸の穴の二面幅（FDM の穴は細く出る分を足す）
@@ -32,32 +32,35 @@ GAP = 1.5                                     # ソケットどうしのすき�
 EDGE = 1.0                                    # ソケットと箱の縁のすき間（はみ出さない）
 # ISO 2725-1:2017 の d1 max（mm）。二面幅 → 外径の上限
 D1 = {6: 10.1, 7: 11.0, 8: 12.2, 10: 14.7, 12: 17.2, 13: 18.5, 14: 19.7, 15: 21.5, 17: 23.5, 19: 26.0}
-ROWS = [(19, 17, 15), (14, 13, 12, 10), (8, 7, 6)]   # 奥から手前へ
+ORDER = (19, 6, 17, 7, 15, 8, 14, 10, 13, 12)    # 太いのと細いのを交互に、奥と手前へ互い違いに置く（千鳥）
 TEXT_H = 3.5
 
 
 def layout():
-    """各ソケットの穴の中心 (size, x, y)。行の中は均等に、行どうしも均等に広げる。"""
+    """各ソケットの穴の中心 (size, x, y)。ORDER の順に左から、奥と手前の縁に交互に寄せて、前に置いたどれとも当たらない
+    いちばん左に置き、余った長さを均等に配る。"""
     w = GRID * NX - 0.5
     d = GRID * NY - 0.5
-    ys_need = [max(D1[s] for s in r) for r in ROWS]
-    used = sum(ys_need) + GAP * (len(ROWS) - 1) + 2 * EDGE
-    extra = (d - used) / (len(ROWS) + 1)
-    assert extra >= 0, f"奥行が足りない: {used:.1f} > {d:.1f}"
-    out = []
-    y = d / 2 - EDGE - extra
-    for r, need in zip(ROWS, ys_need):
-        yc = y - need / 2
-        widths = [D1[s] for s in r]
-        usedx = sum(widths) + GAP * (len(r) - 1) + 2 * EDGE
-        ex = (w - usedx) / (len(r) + 1)
-        assert ex >= 0, f"幅が足りない: {r} {usedx:.1f} > {w:.1f}"
-        x = -w / 2 + EDGE + ex
-        for s in r:
-            out.append((s, x + D1[s] / 2, yc))
-            x += D1[s] + GAP + ex
-        y -= need + GAP + extra
-    for i, (a, xa, ya) in enumerate(out):                 # 隣どうしが当たらないか
+    xs, ys = [], []
+    for i, s in enumerate(ORDER):
+        r = D1[s] / 2
+        ymax = d / 2 - EDGE - r
+        assert ymax >= 0, f"{s} mm が奥行に入らない"
+        y = ymax if i % 2 == 0 else -ymax
+        x = max(EDGE + r, xs[-1] if xs else 0.0)          # 左から順に並べる
+        for (xj, yj), sj in zip(zip(xs, ys), ORDER):
+            need = (D1[sj] + D1[s]) / 2 + GAP
+            dy = abs(y - yj)
+            if need > dy:
+                x = max(x, xj + (need ** 2 - dy ** 2) ** 0.5)
+        xs.append(x)
+        ys.append(y)
+    length = max(x + D1[s] / 2 for x, s in zip(xs, ORDER)) + EDGE
+    assert length <= w, f"長さが足りない: {length:.1f} > {w:.1f}"
+    k = (w - 2 * EDGE - D1[ORDER[0]] / 2 - D1[ORDER[-1]] / 2) / (length - 2 * EDGE - D1[ORDER[0]] / 2 - D1[ORDER[-1]] / 2)
+    x0 = xs[0]
+    out = [(s, -w / 2 + x0 + (x - x0) * k, y) for s, x, y in zip(ORDER, xs, ys)]   # 間を広げて長さいっぱいに
+    for i, (a, xa, ya) in enumerate(out):                 # どの 2 本も当たらないか
         for b, xb, yb in out[i + 1:]:
             dist = ((xa - xb) ** 2 + (ya - yb) ** 2) ** 0.5
             assert dist >= (D1[a] + D1[b]) / 2 + GAP - 1e-6, (a, b, dist)
@@ -105,9 +108,10 @@ def bin_shape():
                 with Locations((x, y)):
                     RegularPolygon(HEX_AF / 2, 6, major_radius=False)
         extrude(amount=-HOLE_DEPTH, mode=Mode.SUBTRACT)
-        with BuildSketch(Plane.XY.offset(h)):          # 数字はソケットの下に隠れる所（穴の手前）に彫る
+        with BuildSketch(Plane.XY.offset(h)):          # 数字はソケットの下に隠れる所（穴の、箱の中央の側）に彫る
             for s, x, y in holes:
-                with Locations((x, y - HEX_AF / 2 - 0.8 - TEXT_H / 2)):
+                off = HEX_AF / 2 + 0.8 + TEXT_H / 2
+                with Locations((x, y - off if y > 0 else y + off)):     # 箱の中央の側
                     Text(str(s), font_size=TEXT_H, align=(Align.CENTER, Align.CENTER))
         extrude(amount=-0.6, mode=Mode.SUBTRACT)
     return p.part
@@ -129,10 +133,10 @@ def main():
     part = bin_shape()
     bb = part.bounding_box()
     print(f"箱: {bb.size.X:.1f} × {bb.size.Y:.1f} × {bb.size.Z:.1f} mm、塊 {len(part.solids())}、体積 {part.volume / 1000:.1f} cm³")
-    export_stl(part, str(out / "socket_bits_2x2x3u.stl"))
+    export_stl(part, str(out / "socket_bits_3x1x3u.stl"))
     v, t = mesh(part)
     _, _, settings = MP.load(MP.SOURCES["lower"])
-    dst = out / "ソケットビット立て_2x2x3u.3mf"
+    dst = out / "ソケットビット立て_3x1x3u.3mf"
     MP.write(dst, [("ソケットビット立て", [("ソケットビット立て", v, t, 0.0, 0.0)])], settings)
     print(dst)
 

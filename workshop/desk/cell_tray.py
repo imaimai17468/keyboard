@@ -4,7 +4,7 @@
 usage: .venv/bin/python workshop/desk/cell_tray.py [出力フォルダ（既定 build/desk）]
 
 セルの中は 80 × 40 mm（利用者の指定）で、横に 2 個、奥に 3 列の 6 個（机の上に置きやすい、正方形に近い形）。入れる物はテスター、やすりケース、電動ドライバーのケース、
-紙やすり、ジャンパー線、刷ったノギス。高さは、立てた物が倒れにくく上から取り出しやすい 90 mm。外の大きさは P2S の板（256 mm 角）
+紙やすり、ジャンパー線、刷ったノギス。高さ 60 mm（入れる物はどれも硬いケースで、背の 1/3 ほどが入れば立つ。90 mm から下げた）。外の大きさは P2S の板（256 mm 角）
 に 1 回で刷れる大きさにする。サポートの要らない形（縦の壁と、板に載る底だけ）。
 """
 import sys
@@ -23,7 +23,7 @@ CELL = (80.0, 40.0)          # セルの中（横、奥）
 NX, NY = 2, 3
 WALL = 2.0                   # 外の壁と仕切りの厚さ
 FLOOR = 2.0
-HEIGHT = 90.0
+HEIGHT = 60.0
 OUT_R = 5.0                  # 外の角の半径
 IN_R = 2.0                   # セルの中の角の半径
 TOP_CHAMFER = 0.6            # 上の縁の面取り
@@ -67,10 +67,10 @@ def main():
     bb = part.bounding_box()
     print(f"外: {bb.size.X:.1f} × {bb.size.Y:.1f} × {bb.size.Z:.1f} mm、セル {NX} × {NY}（中 {CELL[0]:.0f} × {CELL[1]:.0f}）、"
           f"塊 {len(part.solids())}、体積 {part.volume / 1000:.1f} cm³")
-    export_stl(part, str(out / "cell_tray_2x3.stl"))
+    export_stl(part, str(out / "cell_tray_2x3_h60.stl"))
     v, t = mesh(part)
     _, _, settings = MP.load(MP.SOURCES["lower"])
-    dst = out / "机の仕切り入れ_80x40_2x3.3mf"
+    dst = out / "机の仕切り入れ_80x40_2x3_h60.3mf"
     MP.write(dst, [("机の仕切り入れ", [("机の仕切り入れ", v, t, 0.0, 0.0)])], settings)
     print(dst)
 

@@ -1,0 +1,232 @@
+<title>ズレを合わせる分割キーボード 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the 3D stage first with pose buttons and part toggles, then the collision table per pose */
+:root {
+  --bg: #f2f4f3; --surface: #ffffff; --fg: #1c2622; --muted: #5a6862; --line: #d3dcd8;
+  --stage: #e3e9e6; --accent: #2f6fb0; --ok: #2f7d4f; --bad: #b8432b;
+  --sans: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121615; --surface: #1a201e; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
+  --stage: #1f2623; --accent: #6aa5e0; --ok: #5cbf86; --bad: #e57b5e; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121615; --surface: #1a201e; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
+  --stage: #1f2623; --accent: #6aa5e0; --ok: #5cbf86; --bad: #e57b5e; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.65; }
+main { max-width: 1100px; margin: 0 auto; display: grid; gap: 22px; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 1.6rem; margin: 0; line-height: 1.3; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+p { margin: 0; }
+section { min-width: 0; }
+.lead { color: var(--muted); margin-top: 6px; max-width: 70ch; }
+.controls { display: grid; gap: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.row > span { color: var(--muted); font-size: 0.82rem; min-width: 5.5em; }
+button { font: inherit; font-size: 0.86rem; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 5px 11px; border-radius: 6px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label { font-size: 0.86rem; display: inline-flex; gap: 5px; align-items: center; }
+#stage { position: relative; height: clamp(320px, 62vh, 640px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--stage); }
+#stage canvas { display: block; }
+#status { position: absolute; left: 12px; bottom: 10px; color: var(--muted); }
+#verdict { font-weight: 500; }
+#verdict.ok { color: var(--ok); }
+#verdict.bad { color: var(--bad); }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 500; color: var(--muted); font-size: 0.78rem; letter-spacing: 0.04em; }
+td.ok { color: var(--ok); }
+td.bad { color: var(--bad); }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; }
+.note { color: var(--muted); font-size: 0.85rem; }
+code { font-family: var(--mono); font-size: 0.85em; }
+</style>
+<main>
+  <header>
+    <h1>ズレを合わせる分割キーボード 3D</h1>
+    <p class="lead">CAD で全部の部品を寸法どおりに組んだもの。列と親指を動く範囲の端まで動かした置き方ごとに、部品どうしの重なりの体積を測った。</p>
+  </header>
+
+  <section class="controls" aria-label="表示の切り替え">
+    <div class="row" id="poses"><span>置き方</span></div>
+    <div class="row" id="views"><span>視点</span>
+      <button data-view="iso" aria-pressed="true">斜め</button>
+      <button data-view="top">上から</button>
+      <button data-view="side">横から</button>
+    </div>
+    <div class="row" id="cats"><span>表示する物</span></div>
+    <p id="verdict" aria-live="polite"></p>
+  </section>
+
+  <div id="stage"><p id="status">読み込み中</p></div>
+
+  <section>
+    <h2>置き方ごとのぶつかり</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>置き方</th><th>結果</th></tr></thead>
+      <tbody id="report"></tbody>
+    </table></div>
+    <p class="note" style="margin-top:6px">重なりの体積が 0.001 mm³ を超えたものを「ぶつかり」とした。ネジとナット、ケーブルとプラグのように、作りとしてつながる所は数えていない。</p>
+  </section>
+
+  <section>
+    <h2>大きさ</h2>
+    <p id="dims"></p>
+  </section>
+
+  <section>
+    <h2>まだ確かめていない寸法</h2>
+    <ul id="unverified"></ul>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script id="model-data" type="application/json">__MODEL_DATA__</script>
+<script>
+const DATA = JSON.parse(document.querySelector("#model-data").textContent);
+const { model, report, unverified, dims } = DATA;
+const poseNames = Object.keys(model.poses);
+
+// 表とメモ（3D が動かなくても読めるように先に書く）
+const tbody = document.querySelector("#report");
+for (const name of poseNames) {
+  const hits = report[name];
+  const tr = document.createElement("tr");
+  const td1 = document.createElement("td"); td1.textContent = name;
+  const td2 = document.createElement("td");
+  if (hits.length === 0) { td2.textContent = "ぶつかりなし"; td2.className = "ok"; }
+  else { td2.textContent = hits.map(h => `${h[0]} と ${h[1]}（${h[2]} mm³）`).join("、"); td2.className = "bad"; }
+  tr.append(td1, td2); tbody.append(tr);
+}
+document.querySelector("#dims").textContent =
+  `底板は片手 ${dims.base[0]} × ${dims.base[1]} mm。左右の間は 40 mm で並べた。左手にトラックパッド、右手に液晶を付けている（2 つは入れ替えられる）。`;
+const ul = document.querySelector("#unverified");
+for (const [k, v] of Object.entries(unverified)) {
+  const li = document.createElement("li"); li.textContent = `${k}: ${v}`; ul.append(li);
+}
+
+try {
+  const stage = document.querySelector("#stage");
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
+  camera.up.set(0, 0, 1);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.prepend(renderer.domElement);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a938e, 0.95));
+  const lamp = new THREE.DirectionalLight(0xffffff, 0.55);
+  lamp.position.set(-150, -220, 400);
+  scene.add(lamp);
+
+  const loader = new THREE.STLLoader();
+  const geo = {}, mat = {};
+  for (const [name, enc] of Object.entries(model.assets)) {
+    const bytes = Uint8Array.from(atob(enc), c => c.charCodeAt(0));
+    geo[name] = loader.parse(bytes.buffer);
+    geo[name].computeVertexNormals();
+    mat[name] = new THREE.MeshStandardMaterial({ color: new THREE.Color(...model.colors[name]), roughness: 0.7, side: THREE.DoubleSide });
+  }
+  const cats = new Map();
+  function mesh(name, m) {
+    const me = new THREE.Mesh(geo[name], mat[name]);
+    if (m) { me.matrixAutoUpdate = false; me.matrix.set(...m); }
+    const c = model.categories[name];
+    if (!cats.has(c)) cats.set(c, []);
+    cats.get(c).push(me);
+    return me;
+  }
+  const [W, H] = model.size;
+  const halves = [];
+  for (const side of ["left", "right"]) {
+    const g = new THREE.Group();
+    if (side === "right") { g.scale.x = -1; g.position.x = 2 * W + model.gap; }
+    for (const n of model.fixed) g.add(mesh(n));
+    g.add(mesh(side === "left" ? "trackpad" : "lcd"));
+    const moving = new THREE.Group();
+    g.add(moving);
+    halves.push(moving);
+    scene.add(g);
+  }
+
+  function setPose(name) {
+    for (const g of halves) {
+      for (const child of [...g.children]) {
+        g.remove(child);
+        const list = cats.get(model.categories[child.userData.asset]);
+        if (list) list.splice(list.indexOf(child), 1);
+      }
+      for (const [asset, m] of model.poses[name]) {
+        const me = mesh(asset, m);
+        me.userData.asset = asset;
+        g.add(me);
+      }
+    }
+    applyVisibility();
+    document.querySelectorAll("#poses button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pose === name));
+    const hits = report[name];
+    const v = document.querySelector("#verdict");
+    v.textContent = hits.length ? `この置き方では ${hits.length} か所ぶつかる` : "この置き方では、ぶつかる所はない";
+    v.className = hits.length ? "bad" : "ok";
+  }
+
+  const poseRow = document.querySelector("#poses");
+  for (const name of poseNames) {
+    const b = document.createElement("button");
+    b.textContent = name; b.dataset.pose = name;
+    b.addEventListener("click", () => setPose(name));
+    poseRow.append(b);
+  }
+  const catOrder = ["底板", "列・親指の台", "基板", "スイッチ", "キーキャップ", "ネジ", "ケーブル", "モジュール", "Pico"];
+  const hidden = new Set();
+  const catRow = document.querySelector("#cats");
+  for (const c of catOrder) {
+    const id = "cat-" + catOrder.indexOf(c);
+    const lab = document.createElement("label");
+    const inp = document.createElement("input");
+    inp.type = "checkbox"; inp.checked = true; inp.id = id;
+    inp.addEventListener("change", () => { inp.checked ? hidden.delete(c) : hidden.add(c); applyVisibility(); });
+    lab.append(inp, document.createTextNode(c));
+    catRow.append(lab);
+  }
+  function applyVisibility() {
+    for (const [c, list] of cats) for (const me of list) me.visible = !hidden.has(c);
+  }
+
+  const center = new THREE.Vector3(W + model.gap / 2, H / 2, 10);
+  const span = 2 * W + model.gap;
+  function fit() {
+    const w = stage.clientWidth, h = stage.clientHeight, aspect = w / h;
+    const half = 0.56 * Math.max(span / aspect, H);
+    camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  function view(kind) {
+    const dir = { iso: [0.25, -0.9, 0.9], top: [0, -0.0001, 1], side: [0, -1, 0.08] }[kind];
+    controls.target.copy(center);
+    camera.position.copy(center).add(new THREE.Vector3(...dir).normalize().multiplyScalar(900));
+    camera.zoom = kind === "side" ? 1.0 : 1.0;
+    camera.updateProjectionMatrix();
+    controls.update();
+    document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === kind));
+  }
+  document.querySelectorAll("#views button").forEach(b => b.addEventListener("click", () => view(b.dataset.view)));
+  new ResizeObserver(fit).observe(stage);
+  fit();
+  view("iso");
+  setPose(poseNames[0]);
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+  document.querySelector("#status").hidden = true;
+} catch (e) {
+  document.querySelector("#status").textContent = "3D を表示できませんでした";
+  console.error(e);
+}
+</script>

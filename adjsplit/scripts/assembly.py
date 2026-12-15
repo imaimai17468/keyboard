@@ -359,16 +359,18 @@ def _thumb_y():
 THUMB_Y = _thumb_y()
 
 BAND_Y0, BAND_Y1 = Y_MID - 15.0, Y_MID - 2.0
-BAY = (COL_X[4] + W / 2 + 1.5, COL_X[4] + W / 2 + 47.5)
-BAY_Y1 = Y_MID + 45.0
-BAY_Y0 = BAY_Y1 - 46.0
+# モジュールは横長に置き、親指の 3 個目のキーのすぐ上（内側の列の右）に下ろす。親指は下へしか動かないので、
+# ふだんの位置の親指の台の上の辺から 1.5 空ければ、どの置き方でも当たらない
+BAY = (COL_X[4] + W / 2 + 1.5, COL_X[4] + W / 2 + 49.5)
+BAY_Y0 = max(y for (x, y) in thumb_corners(0, 0, 0, THUMB_Y) if x > COL_X[4] + W / 2) + 1.5
+BAY_Y1 = BAY_Y0 + 42.0
 BAY_C = ((BAY[0] + BAY[1]) / 2, (BAY_Y0 + BAY_Y1) / 2)
 Z_BAY = 10.6               # モジュールの台の板（厚さ 2.0）の下面。Pico（上面 10.3）の上
 Z_BAY_TOP = Z_BAY + 2.0
-TOP_Y = BAY_Y1 + 3.0
+TOP_Y = Y_MID + 48.0
 PICO_C = (BAY_C[0], TOP_Y - 0.5 - 26.8)
 HUB = (PICO_C[0] - 14.0, PICO_C[0] + 14.0, BAND_Y0 - 1.0, TOP_Y - 0.5)
-LCD_HOLES = [(BAY_C[0] + sx * 13.5, BAY_C[1] + sy * (43.72 / 2 - 2.5)) for sx in (-1, 1) for sy in (-1, 1)]
+LCD_HOLES = [(BAY_C[0] + sx * (43.72 / 2 - 2.5), BAY_C[1] + sy * 13.5) for sx in (-1, 1) for sy in (-1, 1)]   # 液晶は 90° 回して横長
 LCD_Z = Z_COV1 - PT.LCD_TOP            # 液晶の基板の下面（表示面がカバーの上面にそろう）
 PAD_Z = Z_COV1 - PT.TPS43_T            # トラックパッドの下面（表面がカバーの上面にそろう）
 LCD_PANEL_DY = -43.72 / 2 + 2.5 + 2.0 + 33.72 / 2   # 基板の中心から、液晶のパネルの中心まで
@@ -376,7 +378,8 @@ LCD_PANEL_DY = -43.72 / 2 + 2.5 + 2.0 + 33.72 / 2   # 基板の中心から、�
 
 def bay_post_points():
     x0, x1 = BAY
-    return [(x0 + 4, BAY_Y0 + 4), (x1 - 4, BAY_Y0 + 4), (x0 + 4, BAY_Y1 - 4), (x1 - 4, BAY_Y1 - 4)]
+    # 内側の 2 本は、列から Pico へ向かう電線の帯（BAND_Y0..BAND_Y1）の下に置く（ネジが電線に当たらない）
+    return [(x0 + 4, BAY_Y0 + 4), (x1 - 4, BAY_Y0 + 4), (x0 + 4, BAND_Y0 - 4.5), (x1 - 4, BAY_Y1 - 4)]
 
 
 def column_screw_points(i):
@@ -388,6 +391,13 @@ def thumb_screw_default():
     return sc
 
 
+def _left_bottom_y():
+    """親指をいちばん下にしたときの、台の左下の角の y。左側の外形の下の辺はこの高さ。"""
+    pts = thumb_corners(0, -T_DOWN, 0, THUMB_Y)
+    left = min(x for (x, y) in pts)
+    return min(y for (x, y) in pts if x < left + 0.5)
+
+
 def edge_posts():
     """カバーを留める外周の柱（モジュールの台の 4 本に加える）。どれも動く部品の届く範囲の外。"""
     top0 = max(col_y(1), col_y(2)) + LS / 2 + TRAVEL
@@ -396,10 +406,10 @@ def edge_posts():
     ys = [c[1] for (dx, dy, a) in THUMB_EXTREMES for c in thumb_corners(dx, dy, a, THUMB_Y)]
     return [
         (X0 - 3.5, col_y(0) + 10.0),
-        (BAY[1] + 3.8, BAY_Y0 + 8.0),      # モジュールの外側
-        (BAY[1] + 3.8, BAY_Y1 - 8.0),
+        (BAY[1] - 4.0, BAY_Y1 + 6.0),      # モジュールの上、Pico の右
+        (BAY[1] - 4.0, TOP_Y - 5.0),
         (COL_X[1] + P / 2, top0 + 3.8),
-        (COL_X[0] + 2.0, pinky_bottom - 3.8),
+        (X0 + 5.5, _left_bottom_y() + 4.0),   # 左下の角（親指の左を埋めた所）
         (max(xs) + 3.8, (min(ys) + max(ys)) / 2),
     ]
 
@@ -418,7 +428,13 @@ def outline():
     # 親指: 届く範囲全体を 1 つのなめらかな形でくるむ（四角く囲まない）
     hull = convex_hull([c for (dx, dy, a) in THUMB_EXTREMES for c in thumb_corners(dx, dy, a, THUMB_Y)])
     face += offset(Polygon(*hull, align=None), 2.5, kind=Kind.ARC)
-    face += Pos((BAY[0] + BAY[1]) / 2 + 0.5, (HUB[2] + TOP_Y) / 2) * Rectangle(BAY[1] - BAY[0] + 3.0, TOP_Y - HUB[2] + 3.0)
+    # 親指の左: 小指〜中指の列の下から、親指のいちばん下まで埋める（外形を左でまっすぐ下ろす）
+    lfill = convex_hull(hull + [(X0 + 2.5, _left_bottom_y()), (X0 + 2.5, rects[0][2] + 2.0)])
+    face += offset(Polygon(*lfill, align=None), 2.5, kind=Kind.ARC)
+    # 右: Pico からモジュールの下までの帯と、モジュールの下と親指の右のあいだ（斜めにつなぐ）
+    face += Pos((BAY[0] + BAY[1]) / 2 + 0.5, (BAY_Y0 + TOP_Y) / 2) * Rectangle(BAY[1] - BAY[0] + 3.0, TOP_Y - BAY_Y0 + 3.0)
+    right = convex_hull(hull + [(BAY[0], BAY_Y0 - 1.5), (BAY[1] - 0.5, BAY_Y0 - 1.5), (BAY[1] - 0.5, BAY_Y0 + 5.0)])
+    face += offset(Polygon(*right, align=None), 2.5, kind=Kind.ARC)
     for (x, y) in edge_posts():
         face += Pos(x, y) * Circle(POST_D / 2 + 2.0)
     face = offset(offset(face, 8.0, kind=Kind.ARC), -8.0, kind=Kind.ARC)     # 入り隅をなめらかに
@@ -503,8 +519,8 @@ def cover_with_module(module: str) -> Shape:
     if module == "pad":     # トラックパッドの外形 + 0.2 ずつ
         s -= extrude(Pos(*BAY_C) * RectangleRounded(PT.TPS43_W + 0.4, PT.TPS43_H + 0.4, 1.2), 2.2).moved(Location((0, 0, Z_COV0 - 0.1)))
     else:                   # 液晶のパネルの外形 + 0.2 ずつ（窓の枠を重ねない）
-        gy = BAY_C[1] + LCD_PANEL_DY
-        s -= box(BAY_C[0] - 31.52 / 2 - 0.2, BAY_C[0] + 31.52 / 2 + 0.2, gy - 33.72 / 2 - 0.2, gy + 33.72 / 2 + 0.2, Z_COV0 - 0.01, Z_COV1 + 0.01)
+        gx = BAY_C[0] - LCD_PANEL_DY        # 90° 回したので、パネルの中心は x 側にずれる
+        s -= box(gx - 33.72 / 2 - 0.2, gx + 33.72 / 2 + 0.2, BAY_C[1] - 31.52 / 2 - 0.2, BAY_C[1] + 31.52 / 2 + 0.2, Z_COV0 - 0.01, Z_COV1 + 0.01)
     for (x, y) in edge_posts():   # 皿穴とネジの穴
         s -= cyl(x, y, Z_COV0 - 0.01, Z_COV1 + 0.01, 2.4) + cyl(x, y, Z_COV1 - 1.2, Z_COV1 + 0.01, 4.2)
     return s
@@ -530,7 +546,7 @@ def base_parts(module: str):
     else:
         out.append(Part("spacers", union(cyl(x, y, Z_BAY_TOP, LCD_Z, 4.0) - cyl(x, y, Z_BAY_TOP - 0.01, LCD_Z + 0.01, 2.0) for (x, y) in LCD_HOLES),
                         (0.92, 0.92, 0.92), "モジュール"))
-        out.append(Part("lcd", Pos(BAY_C[0], BAY_C[1], LCD_Z) * PT.lcd_module(), (0.15, 0.30, 0.60), "モジュール"))
+        out.append(Part("lcd", Pos(BAY_C[0], BAY_C[1], LCD_Z) * Rot(0, 0, 90) * PT.lcd_module(), (0.15, 0.30, 0.60), "モジュール"))
     return out
 
 

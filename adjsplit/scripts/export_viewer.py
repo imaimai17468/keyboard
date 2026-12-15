@@ -18,6 +18,7 @@ from build123d import export_stl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assembly as A  # noqa: E402
+import parts as PT  # noqa: E402
 
 
 def stl_b64(shape, coarse=False) -> str:
@@ -50,6 +51,9 @@ def main(template: Path, out: Path):
             add(p.name, p)
     for p in local_cols:
         add("c_" + p.name, p)
+    # 列のネジ（列の中心が原点。列と一緒に動く）
+    add("c_screws", A.Part("col_screws", A.union(A.bottom_screw(A.COL_SCREW_X, e * (A.KEY / 2 + A.END / 2), A.SCREW_LEN) for e in (-1, 1)),
+                           (0.55, 0.55, 0.58), "ネジ"))
     for p in local_thumb:
         add("t_" + p.name, p)
     # 親指のネジとナットは 1 個分を原点に置き、置き方ごとに位置を渡す
@@ -58,30 +62,29 @@ def main(template: Path, out: Path):
     add("t_nut", one[1])
 
     rigid = {m: A.check_rigid(local_cols, local_thumb, m) for m in ("pad", "lcd")}
-    poses, report = {}, {}
+    poses, report, wires = {}, {}, {}
     for i, (pname, spec) in enumerate(A.POSES.items()):
         _items, hits = A.check(spec, "pad", local_cols, local_thumb)
         report[pname] = hits
         items = []
         for c in range(5):
             m = mat(A.COL_X[c], A.col_y(c) + spec["col"][c])
-            items += [["c_" + p.name, m] for p in local_cols]
+            items += [["c_" + p.name, m] for p in local_cols] + [["c_screws", m]]
         (cx, cy, ang), screws = A.thumb_pose(*spec["thumb"])
         m = mat(cx, cy, ang)
         items += [["t_" + p.name, m] for p in local_thumb]
         for (x, y, _t) in screws:
-            items += [["t_screw", mat(x, y)], ["t_nut", mat(x, y)]]
-        for j, p in enumerate(A.cables(spec["col"], spec["thumb"])):
-            key = f"{p.name}_{i}_{j}"
-            add(key, p, coarse=True)
-            items.append([key, None])
+            items += [["t_screw", mat(x, y, ang)], ["t_nut", mat(x, y, ang)]]
         poses[pname] = items
+        # 電線は通り道の折れ線だけを渡し、表示する側で管として描く
+        wires[pname] = [[[round(c, 3) for c in pt] for pt in line]
+                        for path in A.cable_paths(spec["col"], spec["thumb"]) for line in PT.wire_polylines(path)[0]]
         print(pname, hits or "ぶつかりなし", flush=True)
 
-    model = {"assets": assets, "colors": colors, "categories": cats, "poses": poses, "fixed": fixed,
-             "size": [A.BASE_W, round(A.BASE_H, 1)], "gap": 40.0}
+    model = {"assets": assets, "colors": colors, "categories": cats, "poses": poses, "fixed": fixed, "wires": wires, "wire_d": A.WIRE_D,
+             "size": [round(A.outline().bounding_box().max.X, 1), round(A.outline().bounding_box().max.Y, 1)], "gap": 40.0}
     data = {"model": model, "report": report, "rigid": rigid, "unverified": A.UNVERIFIED,
-            "dims": {"base": [A.BASE_W, round(A.BASE_H, 1)]}}
+            "dims": {"base": list(A.size())}}
     html = template.read_text().replace("__MODEL_DATA__", json.dumps(data, ensure_ascii=False))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

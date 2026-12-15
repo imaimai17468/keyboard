@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from build123d import (Axis, Box, Cylinder, Plane, Pos, Rot, Sphere, Rectangle, RectangleRounded, RegularPolygon,
+from build123d import (Axis, Compound, Box, Cylinder, Plane, Pos, Rot, Sphere, Rectangle, RectangleRounded, RegularPolygon,
                        Shape, extrude, fillet, import_step, loft, Sketch, Location, Polyline, Circle, sweep, Wire,
                        BuildLine, Line, BuildSketch, Align)
 
@@ -122,10 +122,22 @@ def hex_nut_m2() -> Shape:
 
 
 # ---- 電線 -----------------------------------------------------------------------------------------
-def wires(points, n=4, pitch=1.0, d=0.9):
-    """折れ線に沿った n 本の電線（φd）。並びは折れ線に直角・水平方向にずらす。角は丸くつなぐ。"""
-    from build123d import BuildPart, Transition
-    out = None
+def wire_polylines(points, n=4, pitch=1.0):
+    """束の n 本それぞれの折れ線。並びは通り道に直角・水平方向にずらす。"""
+    clean = [points[0]]
+    for p in points[1:]:      # 同じ点が続くと立体が作れないので除く
+        if math.dist(p, clean[-1]) > 1e-3:
+            clean.append(p)
+    points = [clean[0]]       # 同じ向きに続く点も除く
+    for i in range(1, len(clean) - 1):
+        a, b, c = points[-1], clean[i], clean[i + 1]
+        u = [b[j] - a[j] for j in range(3)]
+        v = [c[j] - b[j] for j in range(3)]
+        cr = math.dist((0, 0, 0), (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]))
+        if cr > 1e-6 * math.dist(a, b) * math.dist(b, c):
+            points.append(b)
+    points.append(clean[-1])
+    lines = []
     for k in range(n):
         off = (k - (n - 1) / 2) * pitch
         pts = []
@@ -136,15 +148,29 @@ def wires(points, n=4, pitch=1.0, d=0.9):
             ln = math.hypot(dx, dy)
             nx, ny = (-dy / ln, dx / ln) if ln > 1e-6 else (1.0, 0.0)
             pts.append((p[0] + nx * off, p[1] + ny * off, p[2]))
-        v0 = [pts[1][j] - pts[0][j] for j in range(3)]
-        with BuildPart() as bp:
-            with BuildLine():
-                Polyline(*pts)
-            with BuildSketch(Plane(origin=pts[0], z_dir=v0)):
-                Circle(d / 2)
-            sweep(transition=Transition.ROUND)
-        out = bp.part if out is None else out + bp.part
-    return out
+        lines.append(pts)
+    return lines, points
+
+
+def wires(points, n=4, pitch=1.0, d=0.9):
+    """折れ線に沿った n 本の電線（φd）。区間ごとの円柱と角の球の集まり（合体はしない: OCC の合体がこの形で失敗したため）。"""
+    lines, points = wire_polylines(points, n, pitch)
+    out = []
+    for pts in lines:
+        segs = []
+        for i, (a, b) in enumerate(zip(pts, pts[1:])):
+            v = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+            ln = math.sqrt(sum(c * c for c in v))
+            segs.append(extrude(Plane(origin=a, z_dir=v) * Circle(d / 2), ln))
+            if i < len(pts) - 2:
+                segs.append(Pos(*b) * Sphere(d / 2))
+        out += segs
+    # 合体はしない（OCC の合体がこの形で失敗したため）。円柱と球の集まりとして扱う
+    total = sum(x.volume for x in out)
+    expect = n * math.pi * (d / 2) ** 2 * sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+    if not (0.8 * expect < total < 1.5 * expect):
+        raise ValueError(f"電線の立体がおかしい: 体積 {total:.1f}（想定 {expect:.1f}）")
+    return Compound(children=out)
 
 
 # ---- 買う部品 ---------------------------------------------------------------------------------------

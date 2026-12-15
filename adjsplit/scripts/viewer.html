@@ -157,6 +157,19 @@ try {
     scene.add(g);
   }
 
+  const wireMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.85, 0.22, 0.20), roughness: 0.6, side: THREE.DoubleSide });
+  function wireMeshes(name) {
+    const out = [];
+    for (const line of model.wires[name]) {
+      const path = new THREE.CurvePath();
+      for (let i = 0; i + 1 < line.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(...line[i]), new THREE.Vector3(...line[i + 1])));
+      const me = new THREE.Mesh(new THREE.TubeGeometry(path, line.length * 6, model.wire_d / 2, 6, false), wireMat);
+      me.userData.asset = "__wire";
+      out.push(me);
+    }
+    return out;
+  }
+  model.categories["__wire"] = "ケーブル";
   function setPose(name) {
     for (const g of halves) {
       for (const child of [...g.children]) {
@@ -167,6 +180,11 @@ try {
       for (const [asset, m] of model.poses[name]) {
         const me = mesh(asset, m);
         me.userData.asset = asset;
+        g.add(me);
+      }
+      for (const me of wireMeshes(name)) {
+        if (!cats.has("ケーブル")) cats.set("ケーブル", []);
+        cats.get("ケーブル").push(me);
         g.add(me);
       }
     }

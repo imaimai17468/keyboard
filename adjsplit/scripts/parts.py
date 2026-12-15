@@ -193,6 +193,16 @@ def trackpad() -> Shape:
     return pcb + overlay + parts + tail
 
 
+TPS43_W, TPS43_H, TPS43_T = 43.0, 40.0, 2.5
+
+
+def trackpad_tps43() -> Shape:
+    """Azoteq TPS43（43 × 40 mm、資料の値）。表面の板 + 基板 + 裏の部品。下面が z = 0（厚さ 2.5 は仮の値）。"""
+    body = extrude(RectangleRounded(TPS43_W, TPS43_H, 1.0), TPS43_T - 0.6).moved(Location((0, 0, 0.6)))
+    parts = box(-8, 8, -6, 6, 0, 0.6) + box(-18, -8, 12, 17, 0, 0.6)
+    return body + parts
+
+
 def lcd_module() -> Shape:
     """M154-240240-RGB。基板の下面が z = 0。基板の中心が原点。ピンヘッダーは付けず、電線を 8 つのパッドに直接はんだ付けする。"""
     W, H = 32.0, 43.72

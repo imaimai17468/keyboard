@@ -62,7 +62,6 @@ def main(template: Path, out: Path):
     # 親指のネジとナットは 1 個分を原点に置き、置き方ごとに位置を渡す
     one = A.thumb_fix_parts([(0.0, 0.0, 0.0, 0.0)])
     add("t_screw", one[0])
-    add("t_nut", one[1])
 
     rigid = {m: A.check_rigid(local_cols, local_thumb, m) for m in ("pad", "lcd")}
     poses, report, wires = {}, {}, {}
@@ -77,7 +76,7 @@ def main(template: Path, out: Path):
         m = mat(cx, cy, ang)
         items += [["t_" + p.name, m] for p in local_thumb]
         for (x, y, _t, a) in screws:
-            items += [["t_screw", mat(x, y)], ["t_nut", mat(x, y, a)]]
+            items += [["t_screw", mat(x, y)]]
         poses[pname] = items
         # 電線は通り道の折れ線だけを渡し、表示する側で管として描く
         wires[pname] = [[[round(c, 3) for c in pt] for pt in line]

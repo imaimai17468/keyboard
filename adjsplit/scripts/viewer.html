@@ -238,6 +238,7 @@ try {
     document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === kind));
   }
   document.querySelectorAll("#views button").forEach(b => b.addEventListener("click", () => view(b.dataset.view)));
+  window.__viewer = { camera, controls, view, setPose };  // 確認用（拡大・視点の切り替え）
   new ResizeObserver(fit).observe(stage);
   fit();
   view("iso");

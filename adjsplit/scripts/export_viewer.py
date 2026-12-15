@@ -43,12 +43,15 @@ def main(template: Path, out: Path):
 
     local_cols, local_thumb = A.column_parts(), A.thumb_parts()
     pad, lcd = A.base_parts("pad"), A.base_parts("lcd")
-    fixed = [p.name for p in pad if p.name != "trackpad"]
+    side_only = {"trackpad", "riser", "cover", "lcd", "spacers"}
+    fixed = [p.name for p in pad if p.name not in side_only]
     for p in pad:
         add(p.name, p)
     for p in lcd:
         if p.name in ("lcd", "spacers"):
             add(p.name, p)
+        if p.name == "cover":
+            add("cover_lcd", p)
     for p in local_cols:
         add("c_" + p.name, p)
     # 列のネジ（列の中心が原点。列と一緒に動く）
@@ -57,7 +60,7 @@ def main(template: Path, out: Path):
     for p in local_thumb:
         add("t_" + p.name, p)
     # 親指のネジとナットは 1 個分を原点に置き、置き方ごとに位置を渡す
-    one = A.thumb_fix_parts([(0.0, 0.0, 0.0)])
+    one = A.thumb_fix_parts([(0.0, 0.0, 0.0, 0.0)])
     add("t_screw", one[0])
     add("t_nut", one[1])
 
@@ -73,15 +76,15 @@ def main(template: Path, out: Path):
         (cx, cy, ang), screws = A.thumb_pose(*spec["thumb"])
         m = mat(cx, cy, ang)
         items += [["t_" + p.name, m] for p in local_thumb]
-        for (x, y, _t) in screws:
-            items += [["t_screw", mat(x, y, ang)], ["t_nut", mat(x, y, ang)]]
+        for (x, y, _t, a) in screws:
+            items += [["t_screw", mat(x, y)], ["t_nut", mat(x, y, a)]]
         poses[pname] = items
         # 電線は通り道の折れ線だけを渡し、表示する側で管として描く
         wires[pname] = [[[round(c, 3) for c in pt] for pt in line]
-                        for path in A.cable_paths(spec["col"], spec["thumb"]) for line in PT.wire_polylines(path)[0]]
+                        for (path, n) in A.cable_paths(spec["col"], spec["thumb"]) for line in PT.wire_polylines(path, n)[0]]
         print(pname, hits or "ぶつかりなし", flush=True)
 
-    model = {"assets": assets, "colors": colors, "categories": cats, "poses": poses, "fixed": fixed, "wires": wires, "wire_d": A.WIRE_D,
+    model = {"assets": assets, "colors": colors, "categories": cats, "poses": poses, "fixed": fixed, "left": ["trackpad", "riser", "cover"], "right": ["lcd", "spacers", "cover_lcd"], "wires": wires, "wire_d": A.WIRE_D,
              "size": [round(A.outline().bounding_box().max.X, 1), round(A.outline().bounding_box().max.Y, 1)], "gap": 40.0}
     data = {"model": model, "report": report, "rigid": rigid, "unverified": A.UNVERIFIED,
             "dims": {"base": list(A.size())}}

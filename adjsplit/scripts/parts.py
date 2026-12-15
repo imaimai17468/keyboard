@@ -194,7 +194,7 @@ def trackpad() -> Shape:
 
 
 def lcd_module() -> Shape:
-    """M154-240240-RGB。基板の下面が z = 0、ピンヘッダーは下へ。基板の中心が原点。"""
+    """M154-240240-RGB。基板の下面が z = 0。基板の中心が原点。ピンヘッダーは付けず、電線を 8 つのパッドに直接はんだ付けする。"""
     W, H = 32.0, 43.72
     pcb = box(-W / 2, W / 2, -H / 2, H / 2, 0, 1.0)
     for sx in (-1, 1):
@@ -204,12 +204,8 @@ def lcd_module() -> Shape:
     y0 = -H / 2 + 2.5 + 2.0
     panel = box(-31.52 / 2, 31.52 / 2, y0, y0 + 33.72, 1.0, 3.5)
     glass = box(-27.72 / 2, 27.72 / 2, y0 + 3.0, y0 + 3.0 + 27.72, 3.5, 3.51)
-    # 8 ピンのヘッダー（奥の辺、下へ）
-    yh = H / 2 - 2.4
-    hdr = box(-8 * 1.27, 8 * 1.27, yh - 1.27, yh + 1.27, -2.5, 0)
-    pins = None
-    for k in range(8):
-        x = (k - 3.5) * 2.54
-        p = box(x - 0.32, x + 0.32, yh - 0.32, yh + 0.32, -8.5, 0)
-        pins = p if pins is None else pins + p
-    return pcb + panel + glass + hdr + pins
+    return pcb + panel + glass
+
+
+LCD_GLASS_CENTER_Y = -43.72 / 2 + 2.5 + 2.0 + 3.0 + 27.72 / 2   # 基板の中心から、表示部の中心まで
+LCD_TOP = 3.51

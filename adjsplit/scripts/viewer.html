@@ -150,7 +150,7 @@ try {
     const g = new THREE.Group();
     if (side === "right") { g.scale.x = -1; g.position.x = 2 * W + model.gap; }
     for (const n of model.fixed) g.add(mesh(n));
-    for (const n of (side === "left" ? ["trackpad"] : ["lcd", "spacers"])) g.add(mesh(n));
+    for (const n of model[side]) g.add(mesh(n));
     const moving = new THREE.Group();
     g.add(moving);
     halves.push(moving);
@@ -203,7 +203,7 @@ try {
     b.addEventListener("click", () => setPose(name));
     poseRow.append(b);
   }
-  const catOrder = ["底板", "列・親指の台", "基板", "スイッチ", "キーキャップ", "ネジ", "ケーブル", "モジュール", "Pico"];
+  const catOrder = ["カバー", "底板", "列・親指の台", "基板", "スイッチ", "キーキャップ", "ネジ", "ケーブル", "モジュール", "Pico"];
   const hidden = new Set();
   const catRow = document.querySelector("#cats");
   for (const c of catOrder) {

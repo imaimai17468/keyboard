@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12（`.venv`）、pytest、SVG と PDF の出力（PDF は 1:1 印刷用）。KiCad と build123d は第 2 期から使う。
 
-**Spec:** `docs/superpowers/specs/2026-11-29-ulp-split-design.md`
+**Spec:** `ulpsplit/docs/superpowers/specs/2026-11-29-ulp-split-design.md`
 
 **この計画の範囲:** 第 1 期だけを扱う。基板・ケース・キーキャップ・ファーム・発注（段階 4〜7）は、Task 1 で確かめる値（ULP のパッドの形、キーキャップの取り付け、電池の寸法）しだいで中身が変わる。だから、第 1 期の関門を通ってから別の計画にする。
 

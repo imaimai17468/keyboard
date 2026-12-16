@@ -2,7 +2,7 @@
 """MakerWorld の Gridfinity Modular Drawer Generator で書き出した 3MF（枠・引き出し・ふた・取っ手が組んだ姿の 1 つの形）を
 部品に分け、P2S の板（256 mm 角）に並べた Bambu Studio のプロジェクトの 3MF を作る。
 
-usage: .venv/bin/python workshop/gridfinity/make_plates.py [出力フォルダ（既定 build/gridfinity）]
+usage: .venv/bin/python workshop/gridfinity/make_plates.py [出力フォルダ（既定 workshop/build/gridfinity）]
 
 置き方は作者の答え（MakerWorld の質問欄、2026-10-30）: 枠・引き出し・ふたは組んだ姿のまま立てて刷り、取っ手の輪だけを前の面を
 下にして寝かせる。サポートは要らない。部品は大きさで見分ける（枠 167.4 × 209.4 × 145.6、天面の土台と段の仕切り板は高さ 7.8 で、枠の上の端にある方が土台、取っ手 29.8 角）。
@@ -186,7 +186,7 @@ def write(path, plates, settings):
 
 
 def main():
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build/gridfinity"
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "workshop/build/gridfinity"
     out.mkdir(parents=True, exist_ok=True)
     for key, src in SOURCES.items():
         v, t, settings = load(src)

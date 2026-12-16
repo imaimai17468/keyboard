@@ -4,7 +4,7 @@
 - test_*: 嵌合試作用。1u を軸の太さ違いで 3 種類と、軸 3 本の Space
 - set/: 全 81 キー（刻印は scripts/legends.py）と、刻印を並べた確認用の set/legends.svg
 
-  .venv/bin/python scripts/gen_keycaps.py build/option-c/matrix.json build/keycaps
+  ../.venv/bin/python scripts/gen_keycaps.py build/option-c/matrix.json build/keycaps
 
 座標: 軸の先端を z = 0 とし、上向きが +z。x, y はキー中心基準で y は上向き
 （keys.json の y 下向きとは逆なので、読み込み時に反転する）。

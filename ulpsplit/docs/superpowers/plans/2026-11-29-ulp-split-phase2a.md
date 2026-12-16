@@ -8,7 +8,7 @@
 
 **Tech Stack:** KiCad（`scripts/kicad_python.sh` の pcbnew）、Freerouting（`scripts/route.py`）、build123d（`.venv`）、ZMK v0.3.0（GitHub Actions、`.github/workflows/zmk.yml`）、pytest。
 
-**Spec:** `docs/superpowers/specs/2026-11-29-ulp-split-design.md`、仕様書 `ulpsplit/docs/spec.md`
+**Spec:** `ulpsplit/docs/superpowers/specs/2026-11-29-ulp-split-design.md`、仕様書 `ulpsplit/docs/spec.md`
 
 ## Global Constraints
 

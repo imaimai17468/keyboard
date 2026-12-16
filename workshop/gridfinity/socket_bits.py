@@ -2,7 +2,7 @@
 """ソケットビット（CONTYU、1/4 インチの六角軸、全長 65 mm、6〜19 mm の 10 本。Amazon B0DWLD2QN1）を立てる Gridfinity の箱（3 × 1 マス、千鳥に 1 列）を作り、
 P2S の板に置いた Bambu Studio のプロジェクトの 3MF を書く。
 
-usage: .venv/bin/python workshop/gridfinity/socket_bits.py [出力フォルダ（既定 build/gridfinity）]
+usage: .venv/bin/python workshop/gridfinity/socket_bits.py [出力フォルダ（既定 workshop/build/gridfinity）]
 
 六角軸の側を箱の六角の穴に挿して立てる。軸は 10 本とも 1/4 インチ（二面幅 6.35 mm）なので穴は 1 種類。ソケットの側は上に出るので、
 穴の間隔だけをソケットの外径で決める。外径は実物を測らず、ISO 2725-1:2017 の表の d1 max（差し込み角 6.3 と 10 の表の大きい方）
@@ -126,7 +126,7 @@ def mesh(shape):
 
 
 def main():
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build/gridfinity"
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "workshop/build/gridfinity"
     out.mkdir(parents=True, exist_ok=True)
     for s, x, y in layout():
         print(f"{s:2d} mm: 穴 ({x:6.1f}, {y:6.1f})  外径の上限 {D1[s]}")

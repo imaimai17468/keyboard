@@ -12,7 +12,7 @@
 
 ## Bambu Studio で刷る（2026-12-07）
 
-`make_plates.py` が、書き出した 3MF（組んだ姿の 1 つの形）を部品に分け、P2S の板に並べたプロジェクトの 3MF を `build/gridfinity/` に作る。
+`make_plates.py` が、書き出した 3MF（組んだ姿の 1 つの形）を部品に分け、P2S の板に並べたプロジェクトの 3MF を `workshop/build/gridfinity/` に作る。
 
 ```
 .venv/bin/python workshop/gridfinity/make_plates.py
@@ -33,7 +33,7 @@
 
 ## ソケットビット立て（2026-12-07）
 
-CONTYU のソケットビット（1/4 インチの六角軸、全長 65 mm、6〜19 mm の 10 本、Amazon B0DWLD2QN1）を、六角軸を下にして立てる 3 × 1 マス・高さ 3u の箱。`socket_bits.py` が `build/gridfinity/ソケットビット立て_3x1x3u.3mf` を作る（Bambu Studio のコマンドラインでスライスでき、約 1 時間 3 分、PLA 38 g）。
+CONTYU のソケットビット（1/4 インチの六角軸、全長 65 mm、6〜19 mm の 10 本、Amazon B0DWLD2QN1）を、六角軸を下にして立てる 3 × 1 マス・高さ 3u の箱。`socket_bits.py` が `workshop/build/gridfinity/ソケットビット立て_3x1x3u.3mf` を作る（Bambu Studio のコマンドラインでスライスでき、約 1 時間 3 分、PLA 38 g）。
 
 - 太いビットを奥、細いビットを手前に組にして 5 列に並べる（19・6 / 17・7 / 15・8 / 14・10 / 13・12）。最初の 2 × 2 マスの案より床が 1 マス少ない
 - 六角の穴は二面幅 6.7 mm（6.35 + 0.35）、深さ 14 mm。穴の、箱の中央の側にサイズの数字を彫る

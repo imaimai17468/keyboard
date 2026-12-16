@@ -4,7 +4,7 @@
 キーの並びは物理的な読み順（phys_row, phys_idx）で、matrix-transform・physical-layout・
 keymap の 3 つをこの順に揃えて出力する。
 
-usage: python3 scripts/gen_zmk.py build/option-c/matrix.json firmware/boards/shields/macjis
+usage: python3 scripts/gen_zmk.py build/option-c/matrix.json ../firmware/boards/shields/macjis
 """
 import json
 import sys

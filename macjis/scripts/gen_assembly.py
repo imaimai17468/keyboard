@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """完成図用の 3D モデル（ケース・基板・スイッチ・キーキャップ）を部品の種類ごとに glTF (JSON) で書き出す。
 
-  .venv/bin/python scripts/gen_assembly.py build/option-c/matrix.json pcb/macjis.kicad_pcb build/assembly/models
+  ../.venv/bin/python scripts/gen_assembly.py build/option-c/matrix.json pcb/macjis.kicad_pcb build/assembly/models
 
 基板は KiCad の 3D 書き出し（配線・パッド・シルク・部品入り）をそのまま使う。ネジ位置は gen_pcb.py が書く
 pcb/macjis.holes.json から読む。容量を減らすため gltf-transform（npx で取得）で頂点を量子化する。

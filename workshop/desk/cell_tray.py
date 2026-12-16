@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """机の上に置く、立てて入れる仕切りの入れ物を作り、P2S の板に置いた Bambu Studio のプロジェクトの 3MF を書く。
 
-usage: .venv/bin/python workshop/desk/cell_tray.py [出力フォルダ（既定 build/desk）]
+usage: .venv/bin/python workshop/desk/cell_tray.py [出力フォルダ（既定 workshop/build/desk）]
 
 セルの中は 80 × 40 mm（利用者の指定）で、横に 2 個、奥に 3 列の 6 個（机の上に置きやすい、正方形に近い形）。入れる物はテスター、やすりケース、電動ドライバーのケース、
 紙やすり、ジャンパー線、刷ったノギス。高さ 60 mm（入れる物はどれも硬いケースで、背の 1/3 ほどが入れば立つ。90 mm から下げた）。外の大きさは P2S の板（256 mm 角）
@@ -118,7 +118,7 @@ def mesh(shape):
 
 
 def main():
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build/desk"
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "workshop/build/desk"
     out.mkdir(parents=True, exist_ok=True)
     part = tray()
     bb = part.bounding_box()

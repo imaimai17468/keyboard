@@ -64,26 +64,29 @@ def main(template: Path, out: Path):
     add("t_screw", one[0])
 
     rigid = {m: A.check_rigid(local_cols, local_thumb, m) for m in ("pad", "lcd")}
-    poses, report, wires = {}, {}, {}
-    for i, (pname, spec) in enumerate(A.POSES.items()):
+    report = {}
+    for pname, spec in A.POSES.items():
         _items, hits = A.check(spec, "pad", local_cols, local_thumb)
         report[pname] = hits
-        items = []
-        for c in range(5):
-            m = mat(A.COL_X[c], A.col_y(c) + spec["col"][c])
-            items += [["c_" + p.name, m] for p in local_cols] + [["c_screws", m]]
-        (cx, cy, ang), screws = A.thumb_pose(*spec["thumb"])
-        m = mat(cx, cy, ang)
-        items += [["t_" + p.name, m] for p in local_thumb]
-        for (x, y, _t, a) in screws:
-            items += [["t_screw", mat(x, y)]]
-        poses[pname] = items
-        # 電線は通り道の折れ線だけを渡し、表示する側で管として描く
-        wires[pname] = [[[round(c, 3) for c in pt] for pt in line]
-                        for (path, n) in A.cable_paths(spec["col"], spec["thumb"]) for line in PT.wire_polylines(path, n, A.WIRE_PITCH)[0]]
         print(pname, hits or "ぶつかりなし", flush=True)
-
-    model = {"assets": assets, "colors": colors, "categories": cats, "poses": poses, "fixed": fixed, "left": ["trackpad", "riser", "cover"], "right": ["lcd", "spacers", "cover_lcd"], "wires": wires, "wire_d": A.WIRE_D,
+    # 動く部品の置き方は、ページの中でスライダーの値から計算する。電線は、動く点の番号と一緒に渡す
+    paths = A.cable_paths([0.0] * 5, (0.0, 0.0, 0.0))
+    cables = []
+    for k, (pts, n) in enumerate(paths):
+        move = {"kind": "col", "i": k, "idx": [0, 1, 2]} if k < 5 else {"kind": "thumb", "idx": [0, 1, 2, 3]}
+        cables.append({"pts": [[round(c, 3) for c in p] for p in pts], "n": n, "move": move})
+    rig = {
+        "col_x": A.COL_X, "col_y": [A.col_y(i) for i in range(5)], "names": A.NAMES,
+        "thumb_x": A.THUMB_X, "thumb_y": A.THUMB_Y,
+        "t_screws": [[x, y] for (x, y, _d, _a) in A.thumb_screw_default()],
+        "col_assets": ["c_" + p.name for p in local_cols] + ["c_screws"],
+        "thumb_assets": ["t_" + p.name for p in local_thumb],
+        "col_up": A.COL_UP, "t_side": A.T_SIDE,
+        "presets": {k: {"col": v["col"], "thumb": v["thumb"][0]} for k, v in A.POSES.items()},
+        "cables": cables, "wire_pitch": A.WIRE_PITCH,
+    }
+    model = {"assets": assets, "colors": colors, "categories": cats, "fixed": fixed, "left": ["trackpad", "riser", "cover"],
+             "right": ["lcd", "spacers", "cover_lcd"], "wire_d": A.WIRE_D, "rig": rig,
              "size": [round(A.outline().bounding_box().max.X, 1), round(A.outline().bounding_box().max.Y, 1)], "gap": 40.0}
     data = {"model": model, "report": report, "rigid": rigid, "unverified": A.UNVERIFIED,
             "dims": {"base": list(A.size())}}

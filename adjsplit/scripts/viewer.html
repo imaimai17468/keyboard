@@ -1,89 +1,145 @@
 <title>ズレを合わせる分割キーボード 3D</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: the 3D stage first with pose buttons and part toggles, then the collision table per pose */
+/* Layout: the 3D stage fills the screen; controls live in a left sidebar (wide) or a bottom drawer (phone) */
 :root {
-  --bg: #f2f4f3; --surface: #ffffff; --fg: #1c2622; --muted: #5a6862; --line: #d3dcd8;
-  --stage: #e3e9e6; --accent: #2f6fb0; --ok: #2f7d4f; --bad: #b8432b;
+  --bg: #e3e9e6; --panel: #f7f9f8; --fg: #1c2622; --muted: #5a6862; --line: #d3dcd8;
+  --accent: #2f6fb0; --on-accent: #ffffff; --ok: #2f7d4f; --warn: #9a6a12; --bad: #b8432b; --scrim: rgba(20, 28, 25, 0.35);
   --sans: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --side: 320px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #121615; --surface: #1a201e; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
-  --stage: #1f2623; --accent: #6aa5e0; --ok: #5cbf86; --bad: #e57b5e; color-scheme: dark } }
+  --bg: #1b2220; --panel: #141917; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
+  --accent: #6aa5e0; --on-accent: #0e1412; --ok: #5cbf86; --warn: #d9a64a; --bad: #e57b5e; --scrim: rgba(0, 0, 0, 0.5); color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #121615; --surface: #1a201e; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
-  --stage: #1f2623; --accent: #6aa5e0; --ok: #5cbf86; --bad: #e57b5e; color-scheme: dark }
-body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.65; }
-main { max-width: 1100px; margin: 0 auto; display: grid; gap: 22px; padding-block: 28px 48px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-h1 { font-size: 1.6rem; margin: 0; line-height: 1.3; text-wrap: balance; }
-h2 { font-size: 1.05rem; margin: 0 0 8px; }
-p { margin: 0; }
+  --bg: #1b2220; --panel: #141917; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
+  --accent: #6aa5e0; --on-accent: #0e1412; --ok: #5cbf86; --warn: #d9a64a; --bad: #e57b5e; --scrim: rgba(0, 0, 0, 0.5); color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.55; overflow: hidden; }
+#app { position: fixed; inset: 0; display: grid; grid-template-columns: var(--side) 1fr; }
+#stage { position: relative; min-width: 0; overflow: hidden; }
+#stage canvas { display: block; touch-action: none; }
+#status { position: absolute; left: 16px; bottom: 12px; color: var(--muted); margin: 0; }
+
+#panel { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; align-content: start; gap: 20px;
+  padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px; }
+h1 { font-size: 1.05rem; margin: 0; line-height: 1.35; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 0.82rem; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+h2 { font-size: 0.74rem; font-weight: 500; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
 section { min-width: 0; }
-.lead { color: var(--muted); margin-top: 6px; max-width: 70ch; }
-.controls { display: grid; gap: 10px; }
-.row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
-.row > span { color: var(--muted); font-size: 0.82rem; min-width: 5.5em; }
-button { font: inherit; font-size: 0.86rem; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 5px 11px; border-radius: 6px; }
-button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-label { font-size: 0.86rem; display: inline-flex; gap: 5px; align-items: center; }
-#stage { position: relative; height: clamp(320px, 62vh, 640px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--stage); }
-#stage canvas { display: block; }
-#status { position: absolute; left: 12px; bottom: 10px; color: var(--muted); }
-#verdict { font-weight: 500; }
-#verdict.ok { color: var(--ok); }
-#verdict.bad { color: var(--bad); }
-.tablewrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-weight: 500; color: var(--muted); font-size: 0.78rem; letter-spacing: 0.04em; }
-td.ok { color: var(--ok); }
-td.bad { color: var(--bad); }
-ul { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; }
-.note { color: var(--muted); font-size: 0.85rem; }
-code { font-family: var(--mono); font-size: 0.85em; }
+p { margin: 0; }
+
+#verdict { font-weight: 500; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); }
+#verdict.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+#verdict.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+#verdict.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+#verdict small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+
+.slider { display: grid; grid-template-columns: 4.5em 1fr 4.2em; align-items: center; gap: 8px; }
+.slider + .slider { margin-top: 6px; }
+.slider label { font-size: 0.86rem; }
+.slider output { font-family: var(--mono); font-size: 0.8rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; font-size: 0.82rem; cursor: pointer; white-space: nowrap; border: 1px solid var(--line); background: transparent; color: var(--fg);
+  padding: 4px 10px; border-radius: 6px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.toggles label { font-size: 0.84rem; display: flex; gap: 6px; align-items: center; }
+
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-size: 0.86rem; font-weight: 500; }
+details[open] summary { margin-bottom: 8px; }
+.list { display: grid; gap: 6px; font-size: 0.82rem; }
+.list .ok { color: var(--ok); }
+.list .bad { color: var(--bad); }
+ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 0.82rem; }
+.note { color: var(--muted); font-size: 0.8rem; }
+
+#open-panel, #close-panel { display: none; }
+
+@media (max-width: 860px) {
+  /* 引き出しを開くと、3D は上の半分に縮み、スライダーを動かしながら形を見られる */
+  #app { grid-template-columns: 1fr; --drawer: 52%; }
+  #stage { position: fixed; inset: 0; transition: bottom 0.25s ease; }
+  #app.drawer #stage { bottom: var(--drawer); }
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; height: var(--drawer); z-index: 20; border-right: 0; border-top: 1px solid var(--line);
+    border-radius: 14px 14px 0 0; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.14);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-top: 12px;
+    transform: translateY(105%); transition: transform 0.25s ease; }
+  #app.drawer #panel { transform: none; }
+  #app.drawer #open-panel { display: none; }
+  #open-panel { display: block; position: fixed; z-index: 10; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    background: var(--accent); color: var(--on-accent); border-color: var(--accent); padding: 9px 16px; font-size: 0.9rem; border-radius: 22px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
+  #close-panel { display: block; }
+  .head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  #status { left: calc(16px + env(safe-area-inset-left, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { #panel, #stage { transition: none; } }
 </style>
-<main>
-  <header>
-    <h1>ズレを合わせる分割キーボード 3D</h1>
-    <p class="lead">CAD で全部の部品を寸法どおりに組んだもの。列と親指を動く範囲の端まで動かした置き方ごとに、部品どうしの重なりの体積を測った。</p>
-  </header>
 
-  <section class="controls" aria-label="表示の切り替え">
-    <div class="row" id="poses"><span>置き方</span></div>
-    <div class="row" id="views"><span>視点</span>
-      <button data-view="iso" aria-pressed="true">斜め</button>
-      <button data-view="top">上から</button>
-      <button data-view="side">横から</button>
+<div id="app">
+  <aside id="panel" aria-label="調整と表示">
+    <div class="head">
+      <div>
+        <h1>ズレを合わせる分割キーボード</h1>
+        <p class="sub" id="dims"></p>
+      </div>
+      <button id="close-panel" type="button">閉じる</button>
     </div>
-    <div class="row" id="cats"><span>表示する物</span></div>
+
     <p id="verdict" aria-live="polite"></p>
-  </section>
 
+    <section aria-labelledby="h-move">
+      <h2 id="h-move">列の高さ（いちばん下から）</h2>
+      <div id="col-sliders"></div>
+    </section>
+
+    <section aria-labelledby="h-thumb">
+      <h2 id="h-thumb">親指（左右）</h2>
+      <div id="thumb-slider"></div>
+    </section>
+
+    <section aria-labelledby="h-preset">
+      <h2 id="h-preset">確かめた置き方</h2>
+      <div class="chips" id="presets"></div>
+    </section>
+
+    <section aria-labelledby="h-view">
+      <h2 id="h-view">視点</h2>
+      <div class="chips" id="views">
+        <button type="button" data-view="iso" aria-pressed="true">斜め</button>
+        <button type="button" data-view="top">上から</button>
+        <button type="button" data-view="side">横から</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-show">
+      <h2 id="h-show">表示する物</h2>
+      <div class="toggles" id="cats"></div>
+    </section>
+
+    <details>
+      <summary>置き方ごとのぶつかり</summary>
+      <div class="list" id="report"></div>
+      <p class="note" style="margin-top:8px">重なりの体積が 0.001 mm³ を超えたものを「ぶつかり」とした。ネジとインサートのように、作りとしてつながる所は数えていない。</p>
+    </details>
+    <details>
+      <summary>まだ確かめていない寸法</summary>
+      <ul id="unverified"></ul>
+    </details>
+  </aside>
   <div id="stage"><p id="status">読み込み中</p></div>
+  <button id="open-panel" type="button" aria-controls="panel" aria-expanded="false">調整</button>
+</div>
 
-  <section>
-    <h2>置き方ごとのぶつかり</h2>
-    <div class="tablewrap"><table>
-      <thead><tr><th>置き方</th><th>結果</th></tr></thead>
-      <tbody id="report"></tbody>
-    </table></div>
-    <p class="note" style="margin-top:6px">重なりの体積が 0.001 mm³ を超えたものを「ぶつかり」とした。ネジとナット、ケーブルとプラグのように、作りとしてつながる所は数えていない。</p>
-  </section>
-
-  <section>
-    <h2>大きさ</h2>
-    <p id="dims"></p>
-  </section>
-
-  <section>
-    <h2>まだ確かめていない寸法</h2>
-    <ul id="unverified"></ul>
-  </section>
-</main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
@@ -91,27 +147,137 @@ code { font-family: var(--mono); font-size: 0.85em; }
 <script>
 const DATA = JSON.parse(document.querySelector("#model-data").textContent);
 const { model, report, rigid, unverified, dims } = DATA;
-const poseNames = Object.keys(model.poses);
+const rig = model.rig;
+const presetNames = Object.keys(rig.presets);
+const state = { col: [0, 0, 0, 0, 0], thumb: 0 };
 
-// 表とメモ（3D が動かなくても読めるように先に書く）
-const tbody = document.querySelector("#report");
-const rows = [["一緒に動く部品の中（トラックパッドの側）", rigid.pad], ["一緒に動く部品の中（液晶の側）", rigid.lcd],
-  ...poseNames.map(n => [n, report[n]])];
-for (const [name, hits] of rows) {
-  const tr = document.createElement("tr");
-  const td1 = document.createElement("td"); td1.textContent = name;
-  const td2 = document.createElement("td");
-  if (hits.length === 0) { td2.textContent = "ぶつかりなし"; td2.className = "ok"; }
-  else { td2.textContent = hits.map(h => `${h[0]} と ${h[1]}（${h[2]} mm³）`).join("、"); td2.className = "bad"; }
-  tr.append(td1, td2); tbody.append(tr);
+// ---- 文字の部分（3D が動かなくても読めるように先に作る）
+document.querySelector("#dims").textContent = `片手 ${dims.base[0]} × ${dims.base[1]} mm。左にトラックパッド、右に液晶`;
+const rep = document.querySelector("#report");
+for (const [name, hits] of [["一緒に動く部品の中（トラックパッドの側）", rigid.pad], ["一緒に動く部品の中（液晶の側）", rigid.lcd],
+  ...presetNames.map(n => [n, report[n]])]) {
+  const p = document.createElement("p");
+  p.innerHTML = "";
+  const b = document.createElement("span"); b.textContent = name + "：";
+  const r = document.createElement("span");
+  r.textContent = hits.length ? hits.map(h => `${h[0]} と ${h[1]}（${h[2]} mm³）`).join("、") : "ぶつかりなし";
+  r.className = hits.length ? "bad" : "ok";
+  p.append(b, r); rep.append(p);
 }
-document.querySelector("#dims").textContent =
-  `底板は片手 ${dims.base[0]} × ${dims.base[1]} mm。左右の間は 40 mm で並べた。左手にトラックパッド、右手に液晶を付けている（2 つは入れ替えられる）。`;
 const ul = document.querySelector("#unverified");
-for (const [k, v] of Object.entries(unverified)) {
-  const li = document.createElement("li"); li.textContent = `${k}: ${v}`; ul.append(li);
+for (const [k, v] of Object.entries(unverified)) { const li = document.createElement("li"); li.textContent = `${k}：${v}`; ul.append(li); }
+
+// ---- スライダー
+function slider(parent, id, label, min, max, step, get, set) {
+  const row = document.createElement("div"); row.className = "slider";
+  const lab = document.createElement("label"); lab.htmlFor = id; lab.textContent = label;
+  const inp = document.createElement("input"); inp.type = "range"; inp.id = id; inp.min = min; inp.max = max; inp.step = step; inp.value = get();
+  const out = document.createElement("output"); out.htmlFor = id;
+  const show = () => { const v = +inp.value; out.textContent = (v > 0 && min < 0 ? "+" : "") + v.toFixed(1) + " mm"; };
+  inp.addEventListener("input", () => { set(+inp.value); show(); onChange(); });
+  row.append(lab, inp, out); parent.append(row); show();
+  return { inp, show };
+}
+const colSliders = rig.names.map((n, i) => slider(document.querySelector("#col-sliders"), "col-" + i, n, 0, rig.col_up, 0.5,
+  () => state.col[i], v => { state.col[i] = v; }));
+const thumbSlider = slider(document.querySelector("#thumb-slider"), "thumb", "左右", -rig.t_side, rig.t_side, 0.5,
+  () => state.thumb, v => { state.thumb = v; });
+function syncSliders() {
+  colSliders.forEach((s, i) => { s.inp.value = state.col[i]; s.show(); });
+  thumbSlider.inp.value = state.thumb; thumbSlider.show();
 }
 
+// ---- いまの位置が、確かめた置き方のどれかと同じか
+function matchedPreset() {
+  return presetNames.find(n => rig.presets[n].col.every((v, i) => Math.abs(v - state.col[i]) < 1e-6) && Math.abs(rig.presets[n].thumb - state.thumb) < 1e-6);
+}
+function updateVerdict() {
+  const name = matchedPreset();
+  const v = document.querySelector("#verdict");
+  document.querySelectorAll("#presets button").forEach(b => b.setAttribute("aria-pressed", b.dataset.preset === name));
+  if (name) {
+    const hits = report[name];
+    v.innerHTML = "";
+    v.append(hits.length ? `「${name}」では ${hits.length} か所ぶつかる` : `「${name}」では、ぶつかる所はない`);
+    v.className = hits.length ? "bad" : "ok";
+  } else {
+    const allOk = presetNames.every(n => report[n].length === 0);
+    v.innerHTML = "";
+    v.append("この位置は直接は測っていない");
+    const s = document.createElement("small");
+    s.textContent = allOk ? "動く範囲の端の置き方はすべてぶつかりなし。下の「確かめた置き方」で選ぶと結果が出る" : "確かめた置き方の中に、ぶつかるものがある";
+    v.append(s);
+    v.className = "warn";
+  }
+}
+
+// ---- 電線（スライダーの値から、通り道と 4 本の並びを計算する）
+function polylines(points, n, pitch) {
+  const clean = [points[0]];
+  for (const p of points.slice(1)) if (Math.hypot(p[0] - clean.at(-1)[0], p[1] - clean.at(-1)[1], p[2] - clean.at(-1)[2]) > 1e-3) clean.push(p);
+  const pts = [clean[0]];
+  for (let i = 1; i < clean.length - 1; i++) {
+    const a = pts.at(-1), b = clean[i], c = clean[i + 1];
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+    const cr = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]);
+    if (cr > 1e-6 * Math.hypot(...u) * Math.hypot(...w)) pts.push(b);
+  }
+  pts.push(clean.at(-1));
+  const lines = [];
+  for (let k = 0; k < n; k++) {
+    const off = (k - (n - 1) / 2) * pitch;
+    lines.push(pts.map((p, i) => {
+      const a = pts[Math.max(i - 1, 0)], b = pts[Math.min(i + 1, pts.length - 1)];
+      const dx = b[0] - a[0], dy = b[1] - a[1], ln = Math.hypot(dx, dy);
+      const [nx, ny] = ln > 1e-6 ? [-dy / ln, dx / ln] : [1, 0];
+      return [p[0] + nx * off, p[1] + ny * off, p[2]];
+    }));
+  }
+  return lines;
+}
+function cablePoints(c) {
+  return c.pts.map((p, j) => {
+    if (!c.move.idx.includes(j)) return p;
+    return c.move.kind === "col" ? [p[0], p[1] + state.col[c.move.i], p[2]] : [p[0] + state.thumb, p[1], p[2]];
+  });
+}
+
+let applyPose = () => {}, applyVisibility = () => {};
+let pending = false;
+function onChange() {
+  updateVerdict();
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; applyPose(); });
+}
+
+// ---- 確かめた置き方と視点のボタン
+const presetRow = document.querySelector("#presets");
+for (const name of presetNames) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.dataset.preset = name;
+  b.addEventListener("click", () => { state.col = [...rig.presets[name].col]; state.thumb = rig.presets[name].thumb; syncSliders(); onChange(); });
+  presetRow.append(b);
+}
+const catOrder = ["カバー", "底板", "列・親指の台", "基板", "スイッチ", "キーキャップ", "ネジ", "ケーブル", "モジュール", "マイコン"];
+const hidden = new Set();
+for (const c of catOrder) {
+  const lab = document.createElement("label");
+  const inp = document.createElement("input"); inp.type = "checkbox"; inp.checked = true; inp.id = "cat-" + catOrder.indexOf(c);
+  inp.addEventListener("change", () => { inp.checked ? hidden.delete(c) : hidden.add(c); applyVisibility(); });
+  lab.append(inp, document.createTextNode(c));
+  document.querySelector("#cats").append(lab);
+}
+
+// ---- スマホの引き出し
+const app = document.querySelector("#app"), openBtn = document.querySelector("#open-panel");
+function drawer(open) { app.classList.toggle("drawer", open); openBtn.setAttribute("aria-expanded", open); }
+openBtn.addEventListener("click", () => drawer(true));
+document.querySelector("#close-panel").addEventListener("click", () => drawer(false));
+addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
+
+updateVerdict();
+
+// ---- 3D
 try {
   const stage = document.querySelector("#stage");
   const scene = new THREE.Scene();
@@ -135,13 +301,11 @@ try {
     geo[name].computeVertexNormals();
     mat[name] = new THREE.MeshStandardMaterial({ color: new THREE.Color(...model.colors[name]), roughness: 0.7, side: THREE.DoubleSide });
   }
-  const cats = new Map();
-  function mesh(name, m) {
+  model.categories["__wire"] = "ケーブル";
+  const meshes = [];   // [mesh, category]
+  function mesh(name) {
     const me = new THREE.Mesh(geo[name], mat[name]);
-    if (m) { me.matrixAutoUpdate = false; me.matrix.set(...m); }
-    const c = model.categories[name];
-    if (!cats.has(c)) cats.set(c, []);
-    cats.get(c).push(me);
+    meshes.push([me, model.categories[name]]);
     return me;
   }
   const [W, H] = model.size;
@@ -151,73 +315,35 @@ try {
     if (side === "right") { g.scale.x = -1; g.position.x = 2 * W + model.gap; }
     for (const n of model.fixed) g.add(mesh(n));
     for (const n of model[side]) g.add(mesh(n));
-    const moving = new THREE.Group();
-    g.add(moving);
-    halves.push(moving);
+    // 列ごとのまとまりと親指のまとまり（位置はスライダーで変える）
+    const cols = rig.col_x.map(() => { const cg = new THREE.Group(); for (const n of rig.col_assets) cg.add(mesh(n)); g.add(cg); return cg; });
+    const thumb = new THREE.Group(); for (const n of rig.thumb_assets) thumb.add(mesh(n)); g.add(thumb);
+    const tscrews = rig.t_screws.map(() => { const s = mesh("t_screw"); g.add(s); return s; });
+    const wires = new THREE.Group(); g.add(wires);
+    halves.push({ cols, thumb, tscrews, wires });
     scene.add(g);
   }
-
   const wireMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.85, 0.22, 0.20), roughness: 0.6, side: THREE.DoubleSide });
-  function wireMeshes(name) {
-    const out = [];
-    for (const line of model.wires[name]) {
-      const path = new THREE.CurvePath();
-      for (let i = 0; i + 1 < line.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(...line[i]), new THREE.Vector3(...line[i + 1])));
-      const me = new THREE.Mesh(new THREE.TubeGeometry(path, line.length * 6, model.wire_d / 2, 6, false), wireMat);
-      me.userData.asset = "__wire";
-      out.push(me);
-    }
-    return out;
-  }
-  model.categories["__wire"] = "ケーブル";
-  function setPose(name) {
-    for (const g of halves) {
-      for (const child of [...g.children]) {
-        g.remove(child);
-        const list = cats.get(model.categories[child.userData.asset]);
-        if (list) list.splice(list.indexOf(child), 1);
-      }
-      for (const [asset, m] of model.poses[name]) {
-        const me = mesh(asset, m);
-        me.userData.asset = asset;
-        g.add(me);
-      }
-      for (const me of wireMeshes(name)) {
-        if (!cats.has("ケーブル")) cats.set("ケーブル", []);
-        cats.get("ケーブル").push(me);
-        g.add(me);
+  applyVisibility = () => { for (const [me, c] of meshes) me.visible = !hidden.has(c); };
+  applyPose = () => {
+    const lines = rig.cables.flatMap(c => polylines(cablePoints(c), c.n, rig.wire_pitch));
+    for (const h of halves) {
+      h.cols.forEach((cg, i) => cg.position.set(rig.col_x[i], rig.col_y[i] + state.col[i], 0));
+      h.thumb.position.set(rig.thumb_x + state.thumb, rig.thumb_y, 0);
+      h.tscrews.forEach((s, k) => s.position.set(rig.t_screws[k][0] + state.thumb, rig.t_screws[k][1], 0));
+      for (const old of [...h.wires.children]) { old.geometry.dispose(); h.wires.remove(old); }
+      for (let i = meshes.length - 1; i >= 0; i--) if (meshes[i][0].userData.wire && !meshes[i][0].parent) meshes.splice(i, 1);
+      for (const line of lines) {
+        const path = new THREE.CurvePath();
+        for (let i = 0; i + 1 < line.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(...line[i]), new THREE.Vector3(...line[i + 1])));
+        const me = new THREE.Mesh(new THREE.TubeGeometry(path, line.length * 4, model.wire_d / 2, 5, false), wireMat);
+        me.userData.wire = true;
+        meshes.push([me, "ケーブル"]);
+        h.wires.add(me);
       }
     }
     applyVisibility();
-    document.querySelectorAll("#poses button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pose === name));
-    const hits = report[name];
-    const v = document.querySelector("#verdict");
-    v.textContent = hits.length ? `この置き方では ${hits.length} か所ぶつかる` : "この置き方では、ぶつかる所はない";
-    v.className = hits.length ? "bad" : "ok";
-  }
-
-  const poseRow = document.querySelector("#poses");
-  for (const name of poseNames) {
-    const b = document.createElement("button");
-    b.textContent = name; b.dataset.pose = name;
-    b.addEventListener("click", () => setPose(name));
-    poseRow.append(b);
-  }
-  const catOrder = ["カバー", "底板", "列・親指の台", "基板", "スイッチ", "キーキャップ", "ネジ", "ケーブル", "モジュール", "マイコン"];
-  const hidden = new Set();
-  const catRow = document.querySelector("#cats");
-  for (const c of catOrder) {
-    const id = "cat-" + catOrder.indexOf(c);
-    const lab = document.createElement("label");
-    const inp = document.createElement("input");
-    inp.type = "checkbox"; inp.checked = true; inp.id = id;
-    inp.addEventListener("change", () => { inp.checked ? hidden.delete(c) : hidden.add(c); applyVisibility(); });
-    lab.append(inp, document.createTextNode(c));
-    catRow.append(lab);
-  }
-  function applyVisibility() {
-    for (const [c, list] of cats) for (const me of list) me.visible = !hidden.has(c);
-  }
+  };
 
   const center = new THREE.Vector3(W + model.gap / 2, H / 2, 10);
   const span = 2 * W + model.gap;
@@ -232,17 +358,18 @@ try {
     const dir = { iso: [0.25, -0.9, 0.9], top: [0, -0.0001, 1], side: [0, -1, 0.08] }[kind];
     controls.target.copy(center);
     camera.position.copy(center).add(new THREE.Vector3(...dir).normalize().multiplyScalar(900));
-    camera.zoom = kind === "side" ? 1.0 : 1.0;
+    camera.zoom = 1.0;
     camera.updateProjectionMatrix();
     controls.update();
     document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === kind));
   }
   document.querySelectorAll("#views button").forEach(b => b.addEventListener("click", () => view(b.dataset.view)));
-  window.__viewer = { camera, controls, view, setPose };  // 確認用（拡大・視点の切り替え）
+  function setPose(name) { state.col = [...rig.presets[name].col]; state.thumb = rig.presets[name].thumb; syncSliders(); onChange(); }
+  window.__viewer = { camera, controls, view, setPose, state, apply: () => { syncSliders(); onChange(); } };  // 確認用
   new ResizeObserver(fit).observe(stage);
   fit();
   view("iso");
-  setPose(poseNames[0]);
+  applyPose();
   renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
   document.querySelector("#status").hidden = true;
 } catch (e) {

@@ -55,7 +55,7 @@ def main(template: Path, out: Path):
     for p in local_cols:
         add("c_" + p.name, p)
     # 列のネジ（列の中心が原点。列と一緒に動く）
-    add("c_screws", A.Part("col_screws", A.union(A.bottom_screw(A.COL_SCREW_X, e * (A.KEY / 2 + A.END / 2), A.SCREW_LEN) for e in (-1, 1)),
+    add("c_screws", A.Part("col_screws", A.union(A.bottom_screw(A.COL_SCREW_X, e * A.COL_SCREW_Y, A.SCREW_LEN) for e in (-1, 1)),
                            (0.55, 0.55, 0.58), "ネジ"))
     for p in local_thumb:
         add("t_" + p.name, p)

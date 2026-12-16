@@ -28,7 +28,8 @@ from parts import box, cyl  # noqa: E402
 # ---- 寸法 ----------------------------------------------------------------------------------------
 P = 19.05
 KEY = 3 * P
-END = 5.0                  # 列の両端の塊（インサートが入る）
+END = 5.0                  # 列の両端の塊（インサートが入る）。カバーの穴（スイッチの上の部分 ± TRAVEL）を、ふだんの位置でふさぐ長さ（4.7 以上）
+COL_SCREW_Y = KEY / 2 + END / 2   # 列のネジ: 両端の塊の真ん中
 LS = KEY + 2 * END
 GAP = 0.6
 W = P - GAP
@@ -70,7 +71,7 @@ NAMES = ["小指", "薬指", "中指", "人差し指", "内側"]
 FAN = 12.0
 T_KEYS = 3
 T_END = 0.0                # 両端の塊は無し（ネジはキーとキーのあいだの真下）
-T_DOWN = 12.0              # 親指は、ふだんの位置から下（手前）へだけ動かす
+T_DOWN = 6.0               # 親指は、ふだんの位置から下（手前）へだけ動かす
 T_LIP = T_DOWN             # 台の手前の張り出し
 T_D = P + 0.45
 T_END_D = T_D              # 両端の塊の奥行き（キーと同じ。扇形に沿う）
@@ -175,7 +176,7 @@ def column_sled() -> Shape:
     for r in (-1, 0, 1):
         s -= box(-7.0, 7.0, r * P - 7.0, r * P + 7.0, Z_PLATE_TOP - PLATE_T - 0.01, Z_PLATE_TOP + 0.01)
     for e in (-1, 1):
-        y = e * (KEY / 2 + END / 2)
+        y = e * COL_SCREW_Y
         s -= cyl(COL_SCREW_X, y, Z0 - 0.01, Z0 + 3.2, 3.2) + cyl(COL_SCREW_X, y, Z0 + 3.19, Z0 + 4.5, 2.4)
     return s
 
@@ -191,7 +192,7 @@ def column_pcb() -> Shape:
 def column_parts():
     sw = union(Pos(0, r * P, 0) * PT.mx_switch(Z_PCB_TOP, Z_PLATE_TOP) for r in (-1, 0, 1))
     caps = union(Pos(0, r * P, 0) * PT.keycap(Z_PLATE_TOP) for r in (-1, 0, 1))
-    ins = union(Pos(COL_SCREW_X, e * (KEY / 2 + END / 2), Z0) * PT.insert_m2() for e in (-1, 1))
+    ins = union(Pos(COL_SCREW_X, e * (COL_SCREW_Y), Z0) * PT.insert_m2() for e in (-1, 1))
     return [
         Part("sled", column_sled(), (0.30, 0.32, 0.36), "列・親指の台"),
         Part("col_inserts", ins, (0.80, 0.62, 0.25), "ネジ"),
@@ -367,7 +368,7 @@ BAY_Y1 = BAY_Y0 + 42.0
 BAY_C = ((BAY[0] + BAY[1]) / 2, (BAY_Y0 + BAY_Y1) / 2)
 Z_BAY = 10.6               # モジュールの台の板（厚さ 2.0）の下面。Pico（上面 10.3）の上
 Z_BAY_TOP = Z_BAY + 2.0
-TOP_Y = Y_MID + 48.0
+TOP_Y = col_y(4) + LS / 2 + TRAVEL + 1.5      # 右の帯の上の端 = 内側の列の届く範囲の上の端（Pico はこれより上に出さない）
 PICO_C = (BAY_C[0], TOP_Y - 0.5 - 26.8)
 HUB = (PICO_C[0] - 14.0, PICO_C[0] + 14.0, BAND_Y0 - 1.0, TOP_Y - 0.5)
 LCD_HOLES = [(BAY_C[0] + sx * (43.72 / 2 - 2.5), BAY_C[1] + sy * 13.5) for sx in (-1, 1) for sy in (-1, 1)]   # 液晶は 90° 回して横長
@@ -383,7 +384,7 @@ def bay_post_points():
 
 
 def column_screw_points(i):
-    return [(COL_X[i] + COL_SCREW_X, col_y(i) + e * (KEY / 2 + END / 2)) for e in (-1, 1)]
+    return [(COL_X[i] + COL_SCREW_X, col_y(i) + e * (COL_SCREW_Y)) for e in (-1, 1)]
 
 
 def thumb_screw_default():
@@ -400,7 +401,6 @@ def _left_bottom_y():
 
 def edge_posts():
     """カバーを留める外周の柱（モジュールの台の 4 本に加える）。どれも動く部品の届く範囲の外。"""
-    top0 = max(col_y(1), col_y(2)) + LS / 2 + TRAVEL
     pinky_bottom = col_y(0) - LS / 2 - TRAVEL
     xs = [c[0] for (dx, dy, a) in THUMB_EXTREMES for c in thumb_corners(dx, dy, a, THUMB_Y)]
     ys = [c[1] for (dx, dy, a) in THUMB_EXTREMES for c in thumb_corners(dx, dy, a, THUMB_Y)]
@@ -408,7 +408,7 @@ def edge_posts():
         (X0 - 3.5, col_y(0) + 10.0),
         (BAY[1] - 4.0, BAY_Y1 + 6.0),      # モジュールの上、Pico の右
         (BAY[1] - 4.0, TOP_Y - 5.0),
-        (COL_X[1] + P / 2, top0 + 3.8),
+        (COL_X[1] - W / 2 - 3.2, col_y(0) + LS / 2 + TRAVEL + 3.2),   # 小指の列の届く範囲の上、薬指の台の左
         (X0 + 5.5, _left_bottom_y() + 4.0),   # 左下の角（親指の左を埋めた所）
         (max(xs) + 3.8, (min(ys) + max(ys)) / 2),
     ]
@@ -562,7 +562,7 @@ def thumb_fix_parts(screws):
 
 
 def col_screws(i, dy):
-    return union(bottom_screw(COL_X[i] + COL_SCREW_X, col_y(i) + dy + e * (KEY / 2 + END / 2), SCREW_LEN) for e in (-1, 1))
+    return union(bottom_screw(COL_X[i] + COL_SCREW_X, col_y(i) + dy + e * (COL_SCREW_Y), SCREW_LEN) for e in (-1, 1))
 
 
 WIRE_D = 0.9
@@ -602,8 +602,9 @@ POSES = {
     "親指をいちばん下・列を全部いちばん下": dict(col=[-TRAVEL] * 5, thumb=(0, -T_DOWN, 0)),
     "親指をいちばん下": dict(col=[0] * 5, thumb=(0, -T_DOWN, 0)),
     "小指〜中指だけいちばん下": dict(col=[-TRAVEL] * 3 + [0, 0], thumb=(0, 0, 0)),
-    "列を互い違い・親指を半分下": dict(col=[TRAVEL, -TRAVEL, TRAVEL, -TRAVEL, TRAVEL], thumb=(0, -T_DOWN / 2, 0)),
-    "列を互い違い（逆）・親指を半分下": dict(col=[-TRAVEL, TRAVEL, -TRAVEL, TRAVEL, -TRAVEL], thumb=(0, -T_DOWN / 2, 0)),
+    "列を互い違い・親指をいちばん下": dict(col=[TRAVEL, -TRAVEL, TRAVEL, -TRAVEL, TRAVEL], thumb=(0, -T_DOWN, 0)),
+    "列を互い違い（逆）・親指をいちばん下": dict(col=[-TRAVEL, TRAVEL, -TRAVEL, TRAVEL, -TRAVEL], thumb=(0, -T_DOWN, 0)),
+    "親指を半分下": dict(col=[0] * 5, thumb=(0, -T_DOWN / 2, 0)),
 }
 
 

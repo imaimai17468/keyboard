@@ -110,7 +110,18 @@ def key_frame(i, x, y):
 
 
 # 両端の塊（ナットの溝）の中心と、溝の向き（台の座標）
-T_JOINTS = [((T_CENTERS[i][0] + T_CENTERS[i + 1][0]) / 2, (T_CENTERS[i][1] + T_CENTERS[i + 1][1]) / 2) for i in range(T_KEYS - 1)]
+_TJ0 = [((T_CENTERS[i][0] + T_CENTERS[i + 1][0]) / 2, (T_CENTERS[i][1] + T_CENTERS[i + 1][1]) / 2) for i in range(T_KEYS - 1)]
+T_SCREW_Y = sum(y for (_x, y) in _TJ0) / len(_TJ0)   # 2 本のネジを前後で同じ位置にそろえ、底板の 1 本の溝に通す
+
+
+def _along_beam(i, x, y):
+    """境目の梁 i の中心 (x, y) から、梁の長い向きに沿って y = T_SCREW_Y まで動かした点。"""
+    a = math.radians((T_ANG[i] + T_ANG[i + 1]) / 2)
+    t = (T_SCREW_Y - y) / math.cos(a)
+    return (x - t * math.sin(a), T_SCREW_Y)
+
+
+T_JOINTS = [_along_beam(i, x, y) for i, (x, y) in enumerate(_TJ0)]
 # 電線の穴: 1 個目と 2 個目のキーのあいだ
 # 電線の穴: 真ん中のキーの奥側（スイッチの足より奥、壁より手前）
 T_PAD_C = (WIRE_PAD_X, 6.6)        # スイッチの足（奥 5.83）と、基板の棚（奥 7.55 から）のあいだ
@@ -533,8 +544,8 @@ def cover_posts():
     pad = thumb_pad_world(0)
     rects.append((pad[0] - T_SIDE - 6.0, pad[0] + T_SIDE + 6.0, pad[1] - 6.0, BAND_Y0))   # 親指の電線の溝
     rects.append((HUB[0] - 3.0, HUB[1] + 3.0, HUB[2] - 3.0, HUB[3] + 3.0))                   # マイコンの基板
-    for (x, y, _d, _a) in thumb_screw_default():
-        rects.append((x - T_SIDE - 4.5, x + T_SIDE + 4.5, y - 4.5, y + 4.5))
+    tsc = thumb_screw_default()
+    rects.append((min(q[0] for q in tsc) - T_SIDE - 4.5, max(q[0] for q in tsc) + T_SIDE + 4.5, tsc[0][1] - 4.5, tsc[0][1] + 4.5))
     out = []
     for f in pieces.faces():
         cand = []
@@ -573,9 +584,11 @@ def base_plate() -> Shape:
         kx = COL_X[i] + COL_SCREW_X
         s -= box(kx - KEY_W / 2 - KEY_CLR, kx + KEY_W / 2 + KEY_CLR, col_y(i) + KEY_Y0 - KEY_CLR, col_y(i) + KEY_Y1 + COL_UP + KEY_CLR,
                  BASE_T - KEY_H - 0.2, BASE_T + 0.01)
-    for (x, y, _t, _a) in thumb_screw_default():   # 親指のネジ: 左右に ±T_SIDE
-        s -= slot_x(x, y, CB_W, 2 * T_SIDE + 2.2 + 2.0, -0.01, CB_D)
-        s -= slot_x(x, y, SLOT_W, 2 * T_SIDE + 2.2, CB_D - 0.01, BASE_T + 0.01)
+    # 親指のネジ: 2 本とも 1 本の溝に通す（左右に ±T_SIDE。2 本が同じ溝にあるので台は回らない）
+    tsc = thumb_screw_default()
+    tx0, tx1, ty = min(q[0] for q in tsc), max(q[0] for q in tsc), tsc[0][1]
+    s -= slot_x((tx0 + tx1) / 2, ty, CB_W, tx1 - tx0 + 2 * T_SIDE + 2.2 + 2.0, -0.01, CB_D)
+    s -= slot_x((tx0 + tx1) / 2, ty, SLOT_W, tx1 - tx0 + 2 * T_SIDE + 2.2, CB_D - 0.01, BASE_T + 0.01)
     for (x, y) in bay_post_points() + cover_posts():   # 柱のネジ（底の座ぐりから柱へ）
         s -= cyl(x, y, -0.01, CB_D, 4.4) + cyl(x, y, CB_D - 0.01, BASE_T + 0.01, 2.4)
     # 電線の溝: 列ごとに、電線の穴から帯まで

@@ -34,14 +34,6 @@ h2 { font-size: 0.74rem; font-weight: 500; letter-spacing: 0.06em; color: var(--
 section { min-width: 0; }
 p { margin: 0; }
 
-/* 中身が変わっても高さを変えない: 見出し 1 行 + 補足 2 行の高さに固定 */
-#verdict { box-sizing: border-box; height: calc(1.55em + 2 * 1.55 * 0.82em + 2px + 18px); overflow: hidden;
-  font-weight: 500; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); }
-#verdict b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#verdict.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
-#verdict.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
-#verdict.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
-#verdict small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 0.82em; line-height: 1.55; font-weight: 400; color: var(--muted); margin-top: 2px; }
 
 .slider { display: grid; grid-template-columns: 4.5em 1fr 4.2em; align-items: center; gap: 8px; }
 .slider + .slider { margin-top: 6px; }
@@ -97,8 +89,6 @@ ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 0.82rem
       </div>
       <button id="close-panel" type="button">閉じる</button>
     </div>
-
-    <p id="verdict" aria-live="polite"></p>
 
     <section aria-labelledby="h-move">
       <h2 id="h-move">列の高さ（いちばん下から）</h2>
@@ -197,23 +187,10 @@ function matchedPreset() {
 function updateVerdict() {
   const name = matchedPreset();
   document.querySelectorAll("#presets button").forEach(b => b.setAttribute("aria-pressed", b.dataset.preset === name));
-  let head, note, cls;
-  if (name) {
-    const hits = report[name];
-    head = hits.length ? `${hits.length} か所ぶつかる` : "ぶつかりなし";
-    note = `測った置き方「${name}」の結果`;
-    cls = hits.length ? "bad" : "ok";
-  } else {
-    const allOk = presetNames.every(n => report[n].length === 0);
-    head = "この位置は測っていない";
-    note = allOk ? "動く範囲の端の置き方はすべてぶつかりなし。「確かめた置き方」を選ぶと結果が出る" : "確かめた置き方の中に、ぶつかるものがある";
-    cls = "warn";
-  }
-  const v = document.querySelector("#verdict");
-  const h = document.createElement("b"); h.textContent = head;
-  const s = document.createElement("small"); s.textContent = note;
-  v.replaceChildren(h, s);
-  v.className = cls;
+}
+{
+  const bad = presetNames.filter(n => report[n].length);
+  document.querySelector("#h-preset").textContent = bad.length ? `確かめた置き方（${bad.length} つでぶつかる）` : "確かめた置き方（どれもぶつかりなし）";
 }
 
 // ---- 電線（スライダーの値から、通り道と 4 本の並びを計算する）

@@ -5,7 +5,9 @@
   上のハウジングの高さ 6.6、軸の先端はプレート上面から 11.6、ピンは基板の下へ 3.3 は一般的な値（未確認）。
 - ZH: JST の ZH コネクタのカタログ（横向きのヘッダー S4B-ZR: 幅 7.5、奥行き 4.6、高さ 3.7、
   プラグを挿すと奥行き 7.1。ハウジング ZHR-4: 幅 7.5、厚さ 3.4、長さ 4.2）。
-- 液晶: M154-240240-RGB の仕様書（基板 32 × 43.72、厚さ 3.5 以下、表示部 27.72 角、φ2 の穴 4 つ、8 ピン 2.54 mm）。
+- 液晶: Waveshare 1.9inch Touch LCD（秋月 131295）。外形 28.8 × 52.36、表示部 23.10 × 43.12。厚さは未確認。
+- トラックパッド: Azoteq の I2C トラックパッドの資料（TPS43: 40.30 × 43.30、基板 1.0、接着層込み 2.03）。
+- マイコン: Seeed XIAO nRF52840 Plus（21 × 17.8）。
 - Pico・ダイオード（SOD-123）: KiCad の 3D モデル（models/）。
 """
 from __future__ import annotations
@@ -193,29 +195,48 @@ def trackpad() -> Shape:
     return pcb + overlay + parts + tail
 
 
-TPS43_W, TPS43_H, TPS43_T = 43.0, 40.0, 2.5
+TPS43_W, TPS43_H, TPS43_T = 40.3, 43.3, 2.03   # 縦向き。Azoteq の資料: 外形 40.30 × 43.30、基板 1.0、接着層込みで 2.03
 
 
 def trackpad_tps43() -> Shape:
-    """Azoteq TPS43（43 × 40 mm、資料の値）。表面の板 + 基板 + 裏の部品。下面が z = 0（厚さ 2.5 は仮の値）。"""
+    """Azoteq TPS43（縦向き）。基板 + 表面。下面が z = 0。裏の部品の位置と大きさは仮の値（中央の ±12 mm に収まる前提）。"""
     body = extrude(RectangleRounded(TPS43_W, TPS43_H, 1.0), TPS43_T - 0.6).moved(Location((0, 0, 0.6)))
-    parts = box(-8, 8, -6, 6, 0, 0.6) + box(-18, -8, 12, 17, 0, 0.6)
+    parts = box(-6, 6, -6, 6, 0, 0.6) + box(-11, -4, 8, 12, 0, 0.6)
     return body + parts
 
 
+LCD19_W, LCD19_H = 28.8, 52.36       # Waveshare 1.9inch Touch LCD（秋月 131295）の外形
+LCD19_AA = (23.10, 43.12)            # 表示部
+LCD19_T = 4.0                        # 全体の厚さ（基板 + 液晶 + タッチ）。未確認の仮の値
+
+
 def lcd_module() -> Shape:
-    """M154-240240-RGB。基板の下面が z = 0。基板の中心が原点。ピンヘッダーは付けず、電線を 8 つのパッドに直接はんだ付けする。"""
-    W, H = 32.0, 43.72
-    pcb = box(-W / 2, W / 2, -H / 2, H / 2, 0, 1.0)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            pcb -= cyl(sx * (W / 2 - 2.5), sy * (H / 2 - 2.5), -0.01, 1.01, 2.0)
-    # バックライト付きの液晶（基板の下の端から 2.0、幅 31.52 × 33.72、厚さ 2.5）
-    y0 = -H / 2 + 2.5 + 2.0
-    panel = box(-31.52 / 2, 31.52 / 2, y0, y0 + 33.72, 1.0, 3.5)
-    glass = box(-27.72 / 2, 27.72 / 2, y0 + 3.0, y0 + 3.0 + 27.72, 3.5, 3.51)
+    """Waveshare 1.9inch Touch LCD（170 × 320、ST7789V2 + CST816）。基板の下面が z = 0、中心が原点。
+    基板 1.6 の上に、タッチパネル付きの液晶（外形より各 1 mm 小さいと仮定）。電線は基板の裏のパッドに直接はんだ付けする。"""
+    pcb = box(-LCD19_W / 2, LCD19_W / 2, -LCD19_H / 2, LCD19_H / 2, 0, 1.6)
+    panel = box(-LCD19_W / 2 + 1.0, LCD19_W / 2 - 1.0, -LCD19_H / 2 + 1.0, LCD19_H / 2 - 1.0, 1.6, LCD19_T - 0.01)
+    glass = box(-LCD19_AA[0] / 2, LCD19_AA[0] / 2, -LCD19_AA[1] / 2, LCD19_AA[1] / 2, LCD19_T - 0.01, LCD19_T)
     return pcb + panel + glass
 
 
-LCD_GLASS_CENTER_Y = -43.72 / 2 + 2.5 + 2.0 + 3.0 + 27.72 / 2   # 基板の中心から、表示部の中心まで
-LCD_TOP = 3.51
+XIAO_L, XIAO_W = 21.0, 17.8
+
+
+def xiao() -> Shape:
+    """Seeed XIAO nRF52840 Plus（21 × 17.8）。基板の下面が z = 0、中心が原点、USB-C は +x の端。
+    基板 1.2、上の部品は高さ 2.0 の箱、USB-C は幅 9.0 × 高さ 3.2 で端から 1.0 はみ出す（部品の高さと USB の寸法は一般的な値、未確認）。"""
+    pcb = box(-XIAO_L / 2, XIAO_L / 2, -XIAO_W / 2, XIAO_W / 2, 0, 1.2)
+    can = box(-XIAO_L / 2 + 1.0, XIAO_L / 2 - 8.0, -6.0, 6.0, 1.2, 3.2)
+    usb = box(XIAO_L / 2 - 7.5, XIAO_L / 2 + 1.0, -4.5, 4.5, 1.2, 4.4)
+    return pcb + can + usb
+
+
+BAT_L, BAT_W, BAT_T = 30.0, 20.0, 4.5   # リチウムポリマー電池（3.7 V、仮の大きさ。買う物は未定）
+
+
+def battery() -> Shape:
+    """電池。下面が z = 0、中心が原点。"""
+    return extrude(RectangleRounded(BAT_L, BAT_W, 1.5), BAT_T)
+
+
+LCD_TOP = LCD19_T

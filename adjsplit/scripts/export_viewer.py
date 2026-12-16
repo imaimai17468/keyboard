@@ -80,7 +80,7 @@ def main(template: Path, out: Path):
         poses[pname] = items
         # 電線は通り道の折れ線だけを渡し、表示する側で管として描く
         wires[pname] = [[[round(c, 3) for c in pt] for pt in line]
-                        for (path, n) in A.cable_paths(spec["col"], spec["thumb"]) for line in PT.wire_polylines(path, n)[0]]
+                        for (path, n) in A.cable_paths(spec["col"], spec["thumb"]) for line in PT.wire_polylines(path, n, A.WIRE_PITCH)[0]]
         print(pname, hits or "ぶつかりなし", flush=True)
 
     model = {"assets": assets, "colors": colors, "categories": cats, "poses": poses, "fixed": fixed, "left": ["trackpad", "riser", "cover"], "right": ["lcd", "spacers", "cover_lcd"], "wires": wires, "wire_d": A.WIRE_D,

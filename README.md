@@ -21,7 +21,7 @@
 - 部品の選び方（キーボード用の部品はまず遊舎工房・ふもっふのお店で探す）、ケースのすき間と誤差、CAD で全部組んで衝突を確かめてから見せる進め方、3D で見せる方法も入っています
 - [lessons.md](skills/diy-keyboard/references/lessons.md) に、作った物と設計の途中で起きた失敗と、その防ぎ方をまとめています
 
-組み立てまで実物で確かめたのは macjis（一体型）だけです。分割（ulpsplit・adjsplit）は設計の途中で、分割についての指針はまだ実物で確かめていません。
+組み立てまで実物で確かめたのは macjis（一体型）だけです。分割（ulpsplit・adjsplit）はまだ組み立てていないので、分割についての指針はまだ実物で確かめていません。
 
 ```bash
 npx skills add imaimai17468/keyboard

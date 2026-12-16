@@ -32,7 +32,11 @@ from parts import box, cyl  # noqa: E402
 P = 19.05
 KEY = 3 * P
 END = 1.2                  # 列の両端は壁だけ
-COL_SCREW_Y = P / 2        # 列のネジ: 上の段と真ん中の段、真ん中の段と下の段の境目の真下
+COL_SCREW_Y = P / 2        # 列のネジは 1 本: 真ん中の段と下の段の境目の真下（y = -COL_SCREW_Y）
+# 回り止め: 上の段と真ん中の段の境目の梁を上へ伸ばし、その下の突起が底板の溝を滑る（ネジの軸と突起の 2 か所で横のずれを止める）
+KEY_Y0, KEY_Y1 = P / 2 - 2.4 + 0.5, P - 0.9 - 0.3 - 0.8      # 突起の y（上の段のスイッチの脚 φ1.8 の手前まで）
+KEY_W, KEY_H = 2.4, 1.4    # 突起の幅と、台の底から下へ出る高さ
+KEY_CLR = 0.2              # 突起と溝のすき間（片側）
 LS = KEY + 2 * END
 GAP = 0.6
 W = P - GAP
@@ -180,11 +184,13 @@ def column_sled() -> Shape:
         s += box(min(x_in, x_in - sx * 1.0), max(x_in, x_in - sx * 1.0), -KEY / 2, KEY / 2, Z_PCB - 1.0, Z_PCB)
     for r in (-1, 0, 1):
         s -= box(-7.0, 7.0, r * P - 7.0, r * P + 7.0, Z_PLATE_TOP - PLATE_T - 0.01, Z_PLATE_TOP + 0.01)
-    for e in (-1, 1):
-        y = e * COL_SCREW_Y
-        # キーとキーのあいだの真下に、左の壁から渡した梁（基板も載る）。電線の穴（x 0〜3）とダイオード（x 0 付近）は避ける
-        s += box(-W / 2 + WALL - 0.01, -2.5, y - 2.4, y + 2.4, Z0, Z_PCB)
-        s -= cyl(COL_SCREW_X, y, Z0 - 0.01, Z0 + 3.2, 3.2) + cyl(COL_SCREW_X, y, Z0 + 3.19, Z0 + 4.5, 2.4)
+    # キーとキーのあいだの真下に、左の壁から渡した梁（基板も載る）。電線の穴（x 0〜3）とダイオード（x 0 付近）は避ける
+    y = -COL_SCREW_Y      # 下の梁: インサート
+    s += box(-W / 2 + WALL - 0.01, -2.5, y - 2.4, y + 2.4, Z0, Z_PCB)
+    s -= cyl(COL_SCREW_X, y, Z0 - 0.01, Z0 + 3.2, 3.2) + cyl(COL_SCREW_X, y, Z0 + 3.19, Z0 + 4.5, 2.4)
+    # 上の梁: 上の段のスイッチの脚の手前まで伸ばし、下に回り止めの突起
+    s += box(-W / 2 + WALL - 0.01, -2.5, COL_SCREW_Y - 2.4, KEY_Y1 + 0.5, Z0, Z_PCB)
+    s += box(COL_SCREW_X - KEY_W / 2, COL_SCREW_X + KEY_W / 2, KEY_Y0, KEY_Y1, Z0 - KEY_H, Z0 + 0.01)
     return s
 
 
@@ -199,7 +205,7 @@ def column_pcb() -> Shape:
 def column_parts():
     sw = union(Pos(0, r * P, 0) * PT.mx_switch(Z_PCB_TOP, Z_PLATE_TOP) for r in (-1, 0, 1))
     caps = union(Pos(0, r * P, 0) * PT.keycap(Z_PLATE_TOP) for r in (-1, 0, 1))
-    ins = union(Pos(COL_SCREW_X, e * (COL_SCREW_Y), Z0) * PT.insert_m2() for e in (-1, 1))
+    ins = Pos(COL_SCREW_X, -COL_SCREW_Y, Z0) * PT.insert_m2()
     return [
         Part("sled", column_sled(), (0.30, 0.32, 0.36), "列・親指の台"),
         Part("col_inserts", ins, (0.80, 0.62, 0.25), "ネジ"),
@@ -431,7 +437,7 @@ def bay_post_points():
 
 
 def column_screw_points(i):
-    return [(COL_X[i] + COL_SCREW_X, col_y(i) + e * COL_SCREW_Y) for e in (-1, 1)]
+    return [(COL_X[i] + COL_SCREW_X, col_y(i) - COL_SCREW_Y)]
 
 
 def thumb_screw_default():
@@ -563,6 +569,10 @@ def base_plate() -> Shape:
         for (x, y) in column_screw_points(i):
             s -= slot_y(x, y + COL_UP / 2, CB_W, SLOT_LEN + 2.0, -0.01, CB_D)
             s -= slot_y(x, y + COL_UP / 2, SLOT_W, SLOT_LEN, CB_D - 0.01, BASE_T + 0.01)
+        # 回り止めの溝（上の面から、突起の高さ + 0.2）
+        kx = COL_X[i] + COL_SCREW_X
+        s -= box(kx - KEY_W / 2 - KEY_CLR, kx + KEY_W / 2 + KEY_CLR, col_y(i) + KEY_Y0 - KEY_CLR, col_y(i) + KEY_Y1 + COL_UP + KEY_CLR,
+                 BASE_T - KEY_H - 0.2, BASE_T + 0.01)
     for (x, y, _t, _a) in thumb_screw_default():   # 親指のネジ: 左右に ±T_SIDE
         s -= slot_x(x, y, CB_W, 2 * T_SIDE + 2.2 + 2.0, -0.01, CB_D)
         s -= slot_x(x, y, SLOT_W, 2 * T_SIDE + 2.2, CB_D - 0.01, BASE_T + 0.01)
@@ -664,7 +674,7 @@ def thumb_fix_parts(screws):
 
 
 def col_screws(i, dy):
-    return union(bottom_screw(COL_X[i] + COL_SCREW_X, col_y(i) + dy + e * COL_SCREW_Y, SCREW_LEN) for e in (-1, 1))
+    return bottom_screw(COL_X[i] + COL_SCREW_X, col_y(i) + dy - COL_SCREW_Y, SCREW_LEN)
 
 
 WIRE_D = 0.55              # 被覆の外径（30 AWG のラッピング線の太さ）

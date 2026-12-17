@@ -93,10 +93,11 @@ if __name__ == "__main__":
         con = "--contour" in sys.argv            # 天面を面に沿わせる版（既定は沿わせない）
         plain = "--plain" in sys.argv            # G-code を書き換えない、普通にスライスする 3MF
         fine = "--fine" in sys.argv              # 設定だけで積層痕を減らす（keycap_print.UPRIGHT_FINE）
-        tail = (f"-plain{'-fine' if fine else ''}.3mf" if plain
-                else f"{'-contour' if con else ''}{'-fine' if fine else ''}.gcode.3mf")
+        pad = "--no-pad" not in sys.argv         # レベリングの範囲を広げる四角を置く（--no-pad で外す）
+        opt = f"{'-fine' if fine else ''}{'' if pad else '-nopad'}"
+        tail = f"-plain{opt}.3mf" if plain else f"{'-contour' if con else ''}{opt}.gcode.3mf"
         sys.exit(0 if upright_plate(kws, f"{s0}_{'-'.join(classes)}_upright{'-sup' if sup else ''}{tail}",
-                                    PLATES, labels=labels, support=sup, contour=con, plain=plain, fine=fine) else 1)
+                                    PLATES, labels=labels, support=sup, contour=con, plain=plain, fine=fine, pad=pad) else 1)
     if "--dish-tilt" in sys.argv:
         i = sys.argv.index("--dish-tilt")
         side, cls = sys.argv[i + 1], sys.argv[i + 2]

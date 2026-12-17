@@ -341,7 +341,7 @@ UPRIGHT_FINE = {
 }
 
 
-def upright_plate(kws, name, out, labels=None, support=False, contour=False, plain=False, fine=False):
+def upright_plate(kws, name, out, labels=None, support=False, contour=False, plain=False, fine=False, pad=True):
     """天面を上にして立てたキーキャップを x の向きに BOTH_PITCH の間隔で並べ、なめらかに刷る版と同じ刷り方（SMOOTH ＋ 外壁を先に刷る順）
     でスライスし、外の面の外壁を螺旋に書き換え、天面の線のノズルの高さを天面の形（keycap_parts.Shape.h）に沿わせて .gcode.3mf に包む。
     スライスする形は天面を層の厚みの半分だけ上げておく（zcontour の前提）。Bambu Studio でスライスし直さずにそのまま刷る。
@@ -361,7 +361,8 @@ def upright_plate(kws, name, out, labels=None, support=False, contour=False, pla
     for lb, kw, c in zip(labels, kws, xs):
         m = C.sculpted(C.Shape(**dict(kw, height=kw["height"] + half)), seat=0.0)
         items.append((lb, _Tess(m), (c, 128), {"enable_support": "1" if support else "0", "support_type": "tree(auto)", "support_critical_regions_only": "1"}))
-    items.append(leveling_pad())
+    if pad:                                  # レベリングで測る範囲を広げる 1 層の四角（pad=False は外して比べる版）
+        items.append(leveling_pad())
     shapes = [C.Shape(**kw) for kw in kws]
 
     def surface(x, y):

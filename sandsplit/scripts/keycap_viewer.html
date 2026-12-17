@@ -1,0 +1,283 @@
+<title>sandsplit キーキャップ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the 3D stage fills the screen; controls live in a left sidebar (wide) or a bottom drawer (phone) */
+:root {
+  --bg: #e3e9e6; --panel: #f7f9f8; --fg: #1c2622; --muted: #5a6862; --line: #d3dcd8;
+  --accent: #2f6fb0; --on-accent: #ffffff; --ok: #2f7d4f; --warn: #9a6a12; --bad: #b8432b; --scrim: rgba(20, 28, 25, 0.35);
+  --sans: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --side: 360px;
+  --row-top: #d9822b; --row-home: #4f8a5b; --row-bottom: #3f7cc0; --row-thumb: #9b6bb3;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1b2220; --panel: #141917; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
+  --accent: #6aa5e0; --on-accent: #0e1412; --ok: #5cbf86; --warn: #d9a64a; --bad: #e57b5e; --scrim: rgba(0, 0, 0, 0.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1b2220; --panel: #141917; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
+  --accent: #6aa5e0; --on-accent: #0e1412; --ok: #5cbf86; --warn: #d9a64a; --bad: #e57b5e; --scrim: rgba(0, 0, 0, 0.5); color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.55; overflow: hidden; }
+#app { position: fixed; inset: 0; display: grid; grid-template-columns: var(--side) 1fr; }
+#stage { position: relative; min-width: 0; overflow: hidden; }
+#stage canvas { display: block; touch-action: none; }
+#status { position: absolute; left: 16px; bottom: 12px; color: var(--muted); margin: 0; }
+
+#panel { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; align-content: start; gap: 20px;
+  padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px; }
+h1 { font-size: 1.05rem; margin: 0; line-height: 1.35; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 0.82rem; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+h2 { font-size: 0.74rem; font-weight: 500; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
+section { min-width: 0; }
+p { margin: 0; }
+
+
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; font-size: 0.82rem; cursor: pointer; white-space: nowrap; border: 1px solid var(--line); background: transparent; color: var(--fg);
+  padding: 4px 10px; border-radius: 6px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.toggles label { font-size: 0.84rem; display: flex; gap: 6px; align-items: center; }
+
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-size: 0.86rem; font-weight: 500; }
+details[open] summary { margin-bottom: 8px; }
+.list { display: grid; gap: 6px; font-size: 0.82rem; }
+.list .ok { color: var(--ok); }
+.list .bad { color: var(--bad); }
+ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 0.82rem; }
+.note { color: var(--muted); font-size: 0.8rem; }
+
+#open-panel, #close-panel { display: none; }
+
+@media (max-width: 860px) {
+  /* 引き出しを開くと、3D は上の半分に縮み、スライダーを動かしながら形を見られる */
+  #app { grid-template-columns: 1fr; --drawer: 52%; }
+  #stage { position: fixed; inset: 0; transition: bottom 0.25s ease; }
+  #app.drawer #stage { bottom: var(--drawer); }
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; height: var(--drawer); z-index: 20; border-right: 0; border-top: 1px solid var(--line);
+    border-radius: 14px 14px 0 0; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.14);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-top: 12px;
+    transform: translateY(105%); transition: transform 0.25s ease; }
+  #app.drawer #panel { transform: none; }
+  #app.drawer #open-panel { display: none; }
+  #open-panel { display: block; position: fixed; z-index: 10; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    background: var(--accent); color: var(--on-accent); border-color: var(--accent); padding: 9px 16px; font-size: 0.9rem; border-radius: 22px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
+  #close-panel { display: block; }
+  .head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  #status { left: calc(16px + env(safe-area-inset-left, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { #panel, #stage { transition: none; } }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+thead th { color: var(--muted); font-weight: 500; font-size: 0.74rem; }
+tr.me td { font-weight: 700; }
+.verdict { font-size: 0.84rem; }
+.verdict .ok { color: var(--ok); } .verdict .bad { color: var(--bad); }
+
+.classes { display: grid; gap: 14px; }
+.group h3 { font-size: 0.78rem; font-weight: 500; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.group h3 i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.cls { display: grid; gap: 4px; }
+.cls button { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; white-space: normal; padding: 6px 10px; width: 100%; }
+.cls button .n { font-weight: 500; }
+.cls button .h { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.cls button .d { grid-column: 1 / -1; color: var(--muted); font-size: 0.76rem; }
+.cls button[aria-pressed="true"] .h, .cls button[aria-pressed="true"] .d { color: var(--on-accent); }
+</style>
+
+<div id="app">
+  <aside id="panel" aria-label="表示">
+    <div class="head">
+      <div>
+        <h1>sandsplit のキーキャップ</h1>
+        <p class="sub">段 × 指の役割で片手 12 種類。数字は試し刷りの前の初めの値</p>
+      </div>
+      <button id="close-panel" type="button">閉じる</button>
+    </div>
+
+    <section aria-labelledby="h-cls">
+      <h2 id="h-cls">形の種類（左手の値。右手は左右の縁を入れ替える）</h2>
+      <div class="classes" id="classes"></div>
+    </section>
+
+    <section aria-labelledby="h-view">
+      <h2 id="h-view">視点</h2>
+      <div class="chips" id="views">
+        <button type="button" data-view="iso" aria-pressed="true">斜め</button>
+        <button type="button" data-view="top">上から</button>
+        <button type="button" data-view="side">左から（左手だけ）</button>
+        <button type="button" data-view="front">手前から</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-show">
+      <h2 id="h-show">表示する物</h2>
+      <div class="toggles"><label><input type="checkbox" id="show-plate" checked>プレート</label></div>
+      <p class="note" style="margin-top:6px">高さは天面の中心で、キーキャップの下の端から測る。縁は左右の縁を上げる高さ。キーを押すと、同じ形のキーが選ばれる。</p>
+    </section>
+  </aside>
+  <div id="stage"><p id="status">読み込み中</p></div>
+  <button id="open-panel" type="button" aria-controls="panel" aria-expanded="false">形の種類</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script id="model-data" type="application/json">__MODEL_DATA__</script>
+<script>
+const DATA = JSON.parse(document.querySelector("#model-data").textContent);
+const LABEL = {
+  top_pinky: "小指", top: "薬指・中指・人差し指", top_inner: "内側の列",
+  home_pinky: "小指", home: "薬指・中指・人差し指", home_inner: "内側の列",
+  bottom_pinky: "小指", bottom: "薬指・中指・人差し指", bottom_inner: "内側の列",
+  thumb_outer: "外側（指の列に近い方）", thumb_home: "中央（ホーム）", thumb_inner: "内側",
+};
+const ROWS = [["上段", "--row-top"], ["ホーム", "--row-home"], ["下段", "--row-bottom"], ["親指", "--row-thumb"]];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let selected = null, applySelection = () => {};
+
+// ---- 形の種類の一覧（3D が動かなくても読めるように先に作る）
+const wrap = document.querySelector("#classes");
+for (const [row, tok] of ROWS) {
+  const g = document.createElement("div"); g.className = "group";
+  const h = document.createElement("h3"); const sw = document.createElement("i"); sw.style.background = `var(${tok})`;
+  h.append(sw, document.createTextNode(row)); g.append(h);
+  const list = document.createElement("div"); list.className = "cls";
+  for (const [name, c] of Object.entries(DATA.classes).filter(([, c]) => c.row === row)) {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.cls = name; b.setAttribute("aria-pressed", "false");
+    const n = document.createElement("span"); n.className = "n"; n.textContent = LABEL[name];
+    const hh = document.createElement("span"); hh.className = "h"; hh.textContent = c.height.toFixed(1) + " mm";
+    const d = document.createElement("span"); d.className = "d";
+    const rim = c.rim_l || c.rim_r ? `縁 左 ${c.rim_l.toFixed(1)}・右 ${c.rim_r.toFixed(1)} mm` : "縁なし";
+    d.textContent = `${c.fb}、${rim}`;
+    b.append(n, hh, d);
+    b.addEventListener("click", () => select(selected === name ? null : name));
+    list.append(b);
+  }
+  g.append(list); wrap.append(g);
+}
+function select(name) {
+  selected = name;
+  document.querySelectorAll("#classes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.cls === name));
+  applySelection();
+}
+
+// ---- スマホの引き出し
+const app = document.querySelector("#app"), openBtn = document.querySelector("#open-panel");
+function drawer(open) { app.classList.toggle("drawer", open); openBtn.setAttribute("aria-expanded", open); }
+openBtn.addEventListener("click", () => drawer(true));
+document.querySelector("#close-panel").addEventListener("click", () => drawer(false));
+addEventListener("keydown", e => { if (e.key === "Escape") { drawer(false); select(null); } });
+
+// ---- 3D
+try {
+  const stage = document.querySelector("#stage");
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
+  camera.up.set(0, 0, 1);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.prepend(renderer.domElement);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a938e, 0.9));
+  const lamp = new THREE.DirectionalLight(0xffffff, 0.6);
+  lamp.position.set(-150, 220, 400);
+  scene.add(lamp);
+
+  const dec = (s, T) => { const b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new T(b.buffer); };
+  function geom(m) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(dec(m.v, Float32Array), 3));
+    g.setIndex(new THREE.BufferAttribute(dec(m.t, Uint32Array), 1));
+    g.computeVertexNormals();
+    return g;
+  }
+  const capGeo = Object.fromEntries(Object.entries(DATA.meshes).map(([k, m]) => [k, geom(m)]));
+  const rowTok = Object.fromEntries(ROWS);
+  const accent = new THREE.Color(css("--accent") || "#2f6fb0");
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.8, side: THREE.DoubleSide });
+  const groups = { left: new THREE.Group(), right: new THREE.Group() };
+  groups.right.position.x = 2 * DATA.xmax + DATA.gap;
+  const plates = [], caps = [];
+  for (const side of ["left", "right"]) {
+    const p = new THREE.Mesh(geom(DATA.plates[side]), plateMat); plates.push(p); groups[side].add(p);
+    for (const k of DATA.keys[side]) {
+      const base = new THREE.Color(css(rowTok[DATA.classes[k.cls].row]) || "#888");
+      const mat = new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.55, side: THREE.DoubleSide, transparent: true });
+      const me = new THREE.Mesh(capGeo[k.cls], mat);
+      const inner = new THREE.Group(); inner.add(me);
+      if (side === "right") me.scale.x = -1;          // 右手は左手の形を左右反転
+      inner.rotation.z = THREE.MathUtils.degToRad(k.rot);
+      inner.position.set(k.x, k.y, DATA.z_cap);
+      me.userData = { cls: k.cls, base };
+      caps.push(me); groups[side].add(inner);
+    }
+  }
+  scene.add(groups.left, groups.right);
+  applySelection = () => {
+    for (const me of caps) {
+      const on = selected === null || me.userData.cls === selected;
+      me.material.color.copy(selected && on ? accent : me.userData.base);
+      me.material.opacity = on ? 1 : 0.25;
+      me.material.depthWrite = on;
+    }
+  };
+  applySelection();
+  document.querySelector("#show-plate").addEventListener("change", e => plates.forEach(p => p.visible = e.target.checked));
+
+  // キーを押すと、その形の種類を選ぶ（ドラッグで回したときは選ばない）
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  let down = null;
+  renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener("pointerup", e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    const hit = ray.intersectObjects(caps, false)[0];
+    select(hit ? (hit.object.userData.cls === selected ? null : hit.object.userData.cls) : null);
+  });
+
+  const box = new THREE.Box3().setFromObject(scene);
+  const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  let kind = "iso";
+  function fit() {
+    const w = stage.clientWidth, h = stage.clientHeight, aspect = w / h;
+    const span = kind === "side" ? size.y : size.x;
+    const tall = kind === "top" || kind === "iso" ? size.y : size.z * 3.2;
+    const half = (kind === "iso" ? 0.5 : 0.56) * Math.max(span / aspect, tall);
+    camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  function view(k) {
+    kind = k;
+    groups.right.visible = k !== "side";           // 左から見るときは右手が重なるので、左手だけにする
+    const dir = { iso: [0.25, -0.9, 0.9], top: [0, -0.0001, 1], side: [-1, 0, 0.05], front: [0, -1, 0.05] }[k];
+    controls.target.copy(center);
+    camera.position.copy(center).add(new THREE.Vector3(...dir).normalize().multiplyScalar(900));
+    camera.zoom = 1.0;
+    fit();
+    controls.update();
+    document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === k));
+  }
+  document.querySelectorAll("#views button").forEach(b => b.addEventListener("click", () => view(b.dataset.view)));
+  window.__viewer = { view, select };  // 確認用
+  new ResizeObserver(fit).observe(stage);
+  view("iso");
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+  document.querySelector("#status").hidden = true;
+} catch (e) {
+  document.querySelector("#status").textContent = "3D を表示できませんでした";
+  console.error(e);
+}
+</script>

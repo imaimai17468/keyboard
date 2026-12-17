@@ -173,6 +173,10 @@ BOTH_PITCH = 30.0
 HELIX_TURNS = 2
 HELIX_NOZZLE_R = 0.5
 HIT_DEPTH = 0.02
+HELIX_JUMP = 1.0          # 外の面の輪がこれ（mm）より大きく変わった層は螺旋にしない（helix_wall.rewrite の jump）
+SEAM_CORNER = (0.0, 1.0, 1.0)  # 斜めの版で螺旋の始まり（継ぎ目）を寄せる向き。使う向きの (x, y, z)。奥（+y）で天面の側。
+                               # 継ぎ目は、低い層では奥の +x 側の縦の角、高い層では天面の奥の縁に沿う。(-1, 1, 0)（奥の -x 側）に
+                               # すると低い層の始まりが下の縁の先（薄い壁の先）になり、そう刷った 2 個のうち 1 個が途中で崩れた
 # 上向きの部品のくぼみ（physical_ai bce2e58 の params.py と parts.py の値）
 _DISH_TOP, _DISH_EDGE, _DISH_DEPTH, _DISH_HEIGHT = 13.0, 0.3, 1.0, 7.5
 _DISH_D = _DISH_TOP - 2 * _DISH_EDGE
@@ -261,20 +265,23 @@ def tilt_helix_plate(poses, name, out, labels=None):
             print(f"{name}: スライスに失敗した → NG")
             return False
         text = g.read_text()
-        new, reps = text, []
-        for reg in regions:
-            new, rep = helix_wall.rewrite(new, HELIX_TURNS, region=reg)
+        new, reps, skips = text, [], []
+        for reg, p in zip(regions, poses):
+            d3 = p.R @ np.array(SEAM_CORNER)
+            sk = []
+            new, rep = helix_wall.rewrite(new, HELIX_TURNS, region=reg, start_dir=d3[:2], jump=HELIX_JUMP, skipped=sk)
             reps.append(len(rep))
+            skips.append(sk)
         helix_wall.repack(src, out / name, new)
     hits, _, _ = gcode_check.check(new, HELIX_NOZZLE_R)
     tm = re.search(r"; total estimated time: ([^;\n]+)", text)
     ok_all = True
-    for lb, p, c, reg, nrep in zip(labels, poses, xs, regions, reps):
+    for lb, p, c, reg, nrep, sk in zip(labels, poses, xs, regions, reps, skips):
         hit = [h for h in hits if reg(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
         cnt, brim, n_sup = support_contacts(text, p, (c, 128.0), 12.0)
         ok = nrep > 0 and not hit and cnt["キートップ"] == 0 and cnt["外の側面"] == 0 and n_sup > 0 and brim > 0
         ok_all = ok_all and ok
-        print(f"{name} の {lb}: 螺旋にした層 {nrep}、ノズルが刷った所に当たる動き {len(hit)}、サポート（触れる点 "
+        print(f"{name} の {lb}: 螺旋にした層 {nrep}（輪が変わって残した層 {len(sk)}: z {', '.join(f'{z:.2f}' for z in sk)}）、ノズルが刷った所に当たる動き {len(hit)}、サポート（触れる点 "
               + "、".join(f"{k} {v}" for k, v in cnt.items()) + f"）、ブリム {'あり' if brim else 'なし'}、"
               f"刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}（書き換える前） → {'OK' if ok else 'NG'}")
     return ok_all

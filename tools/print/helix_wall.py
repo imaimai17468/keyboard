@@ -93,11 +93,38 @@ def _at(loop, frac):
     return np.c_[np.interp(frac, s, p[:, 0]), np.interp(frac, s, p[:, 1])]
 
 
-def rewrite(text, turns=2, region=None):
+def _start_at(pts, direction):
+    """輪の始まりを、direction（xy）の向きにいちばん出た点に移す（向きと点の並びは変えない）。"""
+    p, s, total = _loop(pts)
+    fr = np.linspace(0.0, 1.0, max(int(total / 0.05), 200), endpoint=False)
+    q = _at((p, s, total), fr)
+    f0 = fr[int(np.argmax(q @ np.asarray(direction, dtype=float)))]
+    start = tuple(_at((p, s, total), np.array([f0]))[0])
+    after = [tuple(v) for v, sv in zip(p[:-1], s[:-1]) if sv > f0]
+    before = [tuple(v) for v, sv in zip(p[:-1], s[:-1]) if sv < f0]
+    return [start] + after + before
+
+
+def rewrite(text, turns=2, region=None, start_dir=None, jump=None, skipped=None):
     """region(x, y): 外の面の輪を探す範囲（輪の始まりの点で判定する）。同じ板に別の部品（レベリングのための四角など）が
-    あり、ある層でその輪のほうが大きいときに渡す。"""
+    あり、ある層でその輪のほうが大きいときに渡す。
+
+    start_dir（xy の向き）: 各層の螺旋の始まりを、スライサーの継ぎ目ではなく、輪のうちこの向きにいちばん出た点にする。
+    継ぎ目が層ごとに動いて平らな面を横切ると、その跡が斜めの線になる。角の向きを渡すと、継ぎ目が角に沿う。
+    始まりへは、ノズルをこの層の高さ + z_hop まで上げて動き、始まりで下ろしてから、スライサーが自分の継ぎ目で押し戻して
+    いた材料（G1 E.. だけの行）を押し出す。上げずに動くと、前の層の上面との隙間が層の高さしかなく、材料を出せる状態の
+    ノズルが前の層の外壁の上を数 mm なぞる（そう書いた版で、2 個のうち 1 個が途中で崩れた）。
+
+    jump（mm）: 前の層の輪と、周の長さの割合が同じ点どうしの距離の最大がこれを超える層（空洞の断面が変わって輪が切れたり
+    別の輪に替わったりした層）、向きが逆の層、始まりが 1 mm 以上動いた層は、螺旋にせずスライサーの外壁のまま残し、
+    次の層から螺旋をやり直す。螺旋は二つの輪を同じ割合の点どうしで混ぜるので、形が急に変わると道が外の面から外れ、
+    その層の跡が線になる。None のときは、向きと始まりで止める（前からの動き）。残した層の高さは skipped（リスト）に足す。"""
     head, *layers = text.split("; CHANGE_LAYER")
     w = float(re.search(r"^; outer_wall_line_width = ([\d.]+)", text, re.M).group(1))
+    m = re.search(r"^; z_hop = ([\d.]+)", text, re.M)
+    hop = float(m.group(1)) if m and float(m.group(1)) > 0 else 0.4
+    m = re.search(r"^; travel_speed = ([\d.]+)", text, re.M)
+    f_travel = float(m.group(1)) * 60 if m else 12000.0
     state = {"x": 0.0, "y": 0.0, "z": 0.0, "f": 0.0, "feat": None}
     _scan(head.splitlines(), state)
     found = []
@@ -118,7 +145,8 @@ def rewrite(text, turns=2, region=None):
     frac = (np.arange(GRID) + 0.5) / GRID
     first = found[idx[0]]
     top = np.full(GRID, first["z"])          # 外の面の位置ごとの、いま刷ってある高さ
-    prev = _loop(first["run"]["pts"])
+    pts_of = (lambda r: _start_at(r["pts"], start_dir)) if start_dir is not None else (lambda r: r["pts"])
+    prev = _loop(pts_of(first["run"]))
     zprev = first["z"]
     sign = np.sign(_shoelace(prev[0]))
     out = [head] + ["; CHANGE_LAYER" + layers[0]] if idx[0] == 0 else None
@@ -130,17 +158,54 @@ def rewrite(text, turns=2, region=None):
         run = cur_f["run"]
         z0, z1 = zprev, cur_f["z"]
         h_layer = z1 - z0
-        loop = _loop(run["pts"])
+        loop = _loop(pts_of(run))
+        why = None
         if np.sign(_shoelace(loop[0])) != sign:
-            raise SystemExit(f"z {z1}: 外の面の輪の向きが前の層と逆")
-        if np.hypot(*(loop[0][0] - prev[0][0])) > 1.0:
-            raise SystemExit(f"z {z1}: 外の面の輪の始まりが前の層から 1 mm 以上ずれた（継ぎ目を固定する）")
+            why = f"z {z1}: 外の面の輪の向きが前の層と逆"
+        elif np.hypot(*(loop[0][0] - prev[0][0])) > 1.0:
+            why = f"z {z1}: 外の面の輪の始まりが前の層から 1 mm 以上ずれた（継ぎ目を固定する）"
+        elif jump is not None:
+            fr = np.linspace(0.0, 1.0, 400, endpoint=False)
+            d = float(np.max(np.hypot(*(_at(prev, fr) - _at(loop, fr)).T)))
+            if d > jump:
+                why = f"z {z1}: 外の面の輪が前の層から {d:.1f} mm 変わった"
+        if why is not None:
+            if jump is None:
+                raise SystemExit(why)
+            if skipped is not None:
+                skipped.append(z1)
+            sign = np.sign(_shoelace(loop[0]))
+            top = np.full(GRID, z1)          # この層はスライサーの外壁のまま、平らに z1 まで刷られる
+            prev, zprev = loop, z1
+            continue
         e_mm = run["e"] / run["len"] / _area(h_layer, w)   # 断面積 1 mm² あたりの 1 mm あたりの E
         last = i == idx[-1]
         n = max(int(loop[2] / STEP), 60)
         g = []
         x0, y0 = _at(prev, np.array([0.0]))[0]
-        g.append(f"G1 X{x0:.3f} Y{y0:.3f} Z{z0:.3f} ; helix start")
+        lines = cur_f["lines"]
+        a, b_ = run["first"], run["last"]
+        drop = None
+        if start_dir is not None:
+            # スライサーの継ぎ目への移動のあとの、材料を押し出すだけの行を探す（その前の XY の移動まで遡る）
+            for j in range(a - 1, -1, -1):
+                code = lines[j].split(";")[0].strip()
+                if not code.startswith(("G0", "G1")):
+                    continue
+                if _num(code, "X") is not None or _num(code, "Y") is not None:
+                    break
+                ev = _num(code, "E")
+                if ev is not None and ev > 0 and _num(code, "Z") is None:
+                    drop = j
+                    break
+            g.append(f"G1 Z{z1 + hop:.3f} F{f_travel:.0f}")
+            g.append(f"G1 X{x0:.3f} Y{y0:.3f} ; helix start (travel lifted)")
+            g.append(f"G1 Z{z0:.3f}")
+            if drop is not None:
+                fe = _num(lines[drop], "F")
+                g.append(f"G1 E{_num(lines[drop], 'E'):.5f}" + (f" F{fe:.0f}" if fe else ""))
+        else:
+            g.append(f"G1 X{x0:.3f} Y{y0:.3f} Z{z0:.3f} ; helix start")
         g.append(f"G1 F{run['f']:.0f}")
         hb_all = []
         rounds = turns + (1 if last else 0)
@@ -163,10 +228,9 @@ def rewrite(text, turns=2, region=None):
             # この周で刷った所の高さを覚える
             lo = (np.arange(GRID) + 0.5) / GRID
             top = np.maximum(top, np.minimum(z0 + h_layer * (t + lo) / turns, z1))
-        lines = cur_f["lines"]
-        a, b_ = run["first"], run["last"]
         keep = [ln for ln in lines[a:b_ + 1] if not ln.split(";")[0].strip().startswith(("G0", "G1", "G2", "G3"))]
-        lines = lines[:a] + keep + g + lines[b_ + 1:]   # 線の途中のタイムラプスの撮影や進み具合の行は、螺旋の前に残す
+        before = [ln for j, ln in enumerate(lines[:a]) if j != drop]
+        lines = before + keep + g + lines[b_ + 1:]   # 線の途中のタイムラプスの撮影や進み具合の行は、螺旋の前に残す
         cur_f["lines"] = lines
         report.append((z1, min(hb_all[n:] or hb_all), max(hb_all)))
         prev = loop

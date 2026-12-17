@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 import keycap_params as KP
@@ -26,3 +27,13 @@ def test_seat_chamfer_gives_flat_contact_on_the_bed(kw):  # 斜めに置いた�
     a = p.m.slice(0.1)
     assert a.area() >= 15.0                      # 面取りなしでは 2.4 mm²（幅 0.15 mm × 16 mm）
     assert len(a.to_polygons()) == 1             # 1 つの面（空洞に届いて 2 本に分かれない）
+
+
+@pytest.mark.parametrize("kw", [dict(height=7.5), dict(height=9.0, fb="tilted", rim_r=0.8), dict(height=8.5, rim_l=0.6)])
+def test_all_bottom_edges_are_chamfered(kw):  # 下の端の 4 辺を同じに面取りする（左右・前後で形がそろう）
+    k = sculpted(Shape(**kw))
+    pts = np.vstack([np.array(p) for p in k.slice(0.05).to_polygons()])
+    w = KP.BASE - 2 * KP.SEAT_CHAMFER + 2 * 0.05             # 45° の面取りなので、高さ 0.05 では片側 0.05 広い
+    assert pts[:, 0].max() - pts[:, 0].min() == pytest.approx(w, abs=0.05)
+    assert pts[:, 1].max() - pts[:, 1].min() == pytest.approx(w, abs=0.05)
+    assert pts[:, 0].max() == pytest.approx(-pts[:, 0].min(), abs=0.05)

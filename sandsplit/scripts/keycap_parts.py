@@ -130,9 +130,10 @@ def sculpted(s=None, stem_d=P.STEM_D, stem_gap=P.STEM_GAP, seat=P.SEAT_CHAMFER):
     for a, b in (P.CROSS, P.CROSS[::-1]):
         m -= Manifold.cube([a, b, z_low - stem_gap + 0.1]).translate([-a / 2, -b / 2, stem_gap - 0.1])
     if seat > 0:
-        # 斜めに刷るとき板に着く辺（右の縁が高い形は 180° 回して置くので -x、ほかは +x）を、傾ける角度 TILT_ANGLE で面取りする
-        side = -1 if s.right_higher() else 1
+        # 下の端の 4 辺を、傾ける角度 TILT_ANGLE で面取りする。斜めに刷るとき、そのうちの 1 辺が板と平行な面になって板に着く
+        # （右の縁が高い形は 180° 回して置くので -x の辺、ほかは +x の辺）。4 辺ともそろえて、左右・前後で形を同じにする
         d = (P.BASE / 2 - seat) * np.cos(np.radians(P.TILT_ANGLE))
-        cut = Manifold.cube([200, 200, 200], True).translate([100 + d, 0, 0])
-        m -= cut.rotate([0, P.TILT_ANGLE if side > 0 else 180 - P.TILT_ANGLE, 0])
+        cut = Manifold.cube([200, 200, 200], True).translate([100 + d, 0, 0]).rotate([0, P.TILT_ANGLE, 0])
+        for zr in (0, 90, 180, 270):
+            m -= cut.rotate([0, 0, zr])
     return Manifold.compose([p for p in m.decompose() if p.volume() > 1e-3])

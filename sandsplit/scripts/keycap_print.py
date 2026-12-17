@@ -85,6 +85,10 @@ class Pose:
         return (np.atleast_2d(p) - self.off) @ self.R
 
 
+# 下の縁にサポートを付けるときの設定。木の形の枝が外の側面に触れたので普通の形にし、壁との横のすき間を広げる。
+# 螺旋の外壁は 1 層（0.08 mm）低い所から回り始めるので、サポートの上の面とのすき間を 2 層にして、その上を通らないようにする
+RIM_SUPPORT = {"support_type": "normal(auto)", "support_object_xy_distance": "0.65", "support_top_z_distance": "0.16"}
+RIM_EDGE = 0.8                       # 外の側面の下の端のうち、下の縁の続きとみなす高さ（使う向き）
 RIM_Z = 0.2                          # 下の縁（壁の先の下向きの面）とみなす高さ（使う向き）
 
 
@@ -149,6 +153,9 @@ def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
     side = ~top & ~stem & ~seat & ((nn[:, 0] * cp[:, 0] + nn[:, 1] * cp[:, 1]) > 0) & (np.abs(nn[:, 2]) < 0.9)
     # 下の縁（使う向きで高さ 0 の、下向きの面。壁の先）。スイッチに付けると見えない
     rim = ~top & ~stem & ~seat & ~side & (nn[:, 2] < -0.9) & (cp[:, 2] < RIM_Z)
+    # 外の側面の下の端（高さ RIM_EDGE まで）は、下の縁との境目で、スイッチに付けるとほぼ見えない。下の縁に数える（利用者が決めた）
+    edge = side & (cp[:, 2] < RIM_EDGE)
+    rim, side = rim | edge, side & ~edge
     rest = ~top & ~stem & ~seat & ~side & ~rim
     return ({"キートップ": int(top.sum()), "外の側面": int(side.sum()), "板に着く面": int(seat.sum()), "下の縁": int(rim.sum()),
              "軸": int(stem.sum()), "そのほか": int(rest.sum())}, brim, len(pts))
@@ -279,7 +286,7 @@ def tilt_helix_plate(poses, name, out, labels=None, rim_support=False):
     xs = [128 + (i - (n - 1) / 2) * BOTH_PITCH for i in range(n)]
     regions = [(lambda x, y, c=c: abs(x - c) < 12 and abs(y - 128) < 12) for c in xs]
     def opts(p):
-        return dict(P.TILT_SUPPORT, _paint={"paint_supports": rim_paint(p)}) if rim_support else P.TILT_SUPPORT
+        return dict(P.TILT_SUPPORT, **RIM_SUPPORT, _paint={"paint_supports": rim_paint(p)}) if rim_support else P.TILT_SUPPORT
     items = [(lb, _Tess(p.m), (c, 128), opts(p)) for lb, p, c in zip(labels, poses, xs)] + [leveling_pad()]
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:

@@ -1,0 +1,260 @@
+<title>sandsplit 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the 3D stage fills the screen; controls live in a left sidebar (wide) or a bottom drawer (phone) */
+:root {
+  --bg: #e3e9e6; --panel: #f7f9f8; --fg: #1c2622; --muted: #5a6862; --line: #d3dcd8;
+  --accent: #2f6fb0; --on-accent: #ffffff; --ok: #2f7d4f; --warn: #9a6a12; --bad: #b8432b; --scrim: rgba(20, 28, 25, 0.35);
+  --sans: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --side: 380px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1b2220; --panel: #141917; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
+  --accent: #6aa5e0; --on-accent: #0e1412; --ok: #5cbf86; --warn: #d9a64a; --bad: #e57b5e; --scrim: rgba(0, 0, 0, 0.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1b2220; --panel: #141917; --fg: #e2e8e5; --muted: #9aa8a2; --line: #2d3633;
+  --accent: #6aa5e0; --on-accent: #0e1412; --ok: #5cbf86; --warn: #d9a64a; --bad: #e57b5e; --scrim: rgba(0, 0, 0, 0.5); color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.55; overflow: hidden; }
+#app { position: fixed; inset: 0; display: grid; grid-template-columns: var(--side) 1fr; }
+#stage { position: relative; min-width: 0; overflow: hidden; }
+#stage canvas { display: block; touch-action: none; }
+#status { position: absolute; left: 16px; bottom: 12px; color: var(--muted); margin: 0; }
+
+#panel { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; align-content: start; gap: 20px;
+  padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px; }
+h1 { font-size: 1.05rem; margin: 0; line-height: 1.35; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 0.82rem; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+h2 { font-size: 0.74rem; font-weight: 500; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
+section { min-width: 0; }
+p { margin: 0; }
+
+
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; font-size: 0.82rem; cursor: pointer; white-space: nowrap; border: 1px solid var(--line); background: transparent; color: var(--fg);
+  padding: 4px 10px; border-radius: 6px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.toggles label { font-size: 0.84rem; display: flex; gap: 6px; align-items: center; }
+
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-size: 0.86rem; font-weight: 500; }
+details[open] summary { margin-bottom: 8px; }
+.list { display: grid; gap: 6px; font-size: 0.82rem; }
+.list .ok { color: var(--ok); }
+.list .bad { color: var(--bad); }
+ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 0.82rem; }
+.note { color: var(--muted); font-size: 0.8rem; }
+
+#open-panel, #close-panel { display: none; }
+
+@media (max-width: 860px) {
+  /* 引き出しを開くと、3D は上の半分に縮み、スライダーを動かしながら形を見られる */
+  #app { grid-template-columns: 1fr; --drawer: 52%; }
+  #stage { position: fixed; inset: 0; transition: bottom 0.25s ease; }
+  #app.drawer #stage { bottom: var(--drawer); }
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; height: var(--drawer); z-index: 20; border-right: 0; border-top: 1px solid var(--line);
+    border-radius: 14px 14px 0 0; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.14);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-top: 12px;
+    transform: translateY(105%); transition: transform 0.25s ease; }
+  #app.drawer #panel { transform: none; }
+  #app.drawer #open-panel { display: none; }
+  #open-panel { display: block; position: fixed; z-index: 10; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    background: var(--accent); color: var(--on-accent); border-color: var(--accent); padding: 9px 16px; font-size: 0.9rem; border-radius: 22px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
+  #close-panel { display: block; }
+  .head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  #status { left: calc(16px + env(safe-area-inset-left, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { #panel, #stage { transition: none; } }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+thead th { color: var(--muted); font-weight: 500; font-size: 0.74rem; }
+tr.me td { font-weight: 700; }
+.verdict { font-size: 0.84rem; }
+.verdict .ok { color: var(--ok); } .verdict .bad { color: var(--bad); }
+</style>
+
+<div id="app">
+  <aside id="panel" aria-label="表示">
+    <div class="head">
+      <div>
+        <h1>sandsplit</h1>
+        <p class="sub">固定の 30% 分割、サンドイッチ型、MX。片側にトラックパッド、もう片側に液晶</p>
+      </div>
+      <button id="close-panel" type="button">閉じる</button>
+    </div>
+
+    <section aria-labelledby="h-size">
+      <h2 id="h-size">大きさ（片手、mm）</h2>
+      <div style="overflow-x:auto"><table id="sizes">
+        <thead><tr><th></th><th>横</th><th>縦</th><th>プレート上面</th><th>キー上面</th></tr></thead><tbody></tbody>
+      </table></div>
+      <p class="note" style="margin-top:6px">高さは底板の下面から。ゴム足（2 mm）は含まない。Corne のキーキャップの上面は、同じキーキャップを載せたとして計算した。Toucan は Choc（キーの間隔 約 17 mm）なので、横幅だけを比べる。</p>
+    </section>
+
+    <section aria-labelledby="h-side">
+      <h2 id="h-side">液晶を付ける側</h2>
+      <div class="chips" id="sides">
+        <button type="button" data-lcd="left" aria-pressed="true">左手</button>
+        <button type="button" data-lcd="right">右手</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-view">
+      <h2 id="h-view">視点</h2>
+      <div class="chips" id="views">
+        <button type="button" data-view="iso" aria-pressed="true">斜め</button>
+        <button type="button" data-view="top">上から</button>
+        <button type="button" data-view="side">横から</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-show">
+      <h2 id="h-show">表示する物</h2>
+      <div class="toggles" id="cats"></div>
+    </section>
+
+    <section aria-labelledby="h-check">
+      <h2 id="h-check">部品どうしのぶつかり</h2>
+      <div class="verdict list" id="report"></div>
+    </section>
+
+    <details>
+      <summary>まだ確かめていない寸法</summary>
+      <ul id="unverified"></ul>
+    </details>
+  </aside>
+  <div id="stage"><p id="status">読み込み中</p></div>
+  <button id="open-panel" type="button" aria-controls="panel" aria-expanded="false">表示</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script id="model-data" type="application/json">__MODEL_DATA__</script>
+<script>
+const DATA = JSON.parse(document.querySelector("#model-data").textContent);
+const state = { lcd: "left" };
+
+// ---- 文字の部分（3D が動かなくても読めるように先に作る）
+const fmt = v => v == null ? "—" : (+v).toFixed(1);
+const tb = document.querySelector("#sizes tbody");
+for (const r of DATA.sizes) {
+  const tr = document.createElement("tr"); if (r.name === "sandsplit") tr.className = "me";
+  for (const v of [r.name, fmt(r.w_mm), fmt(r.d_mm), fmt(r.h_plate_mm), fmt(r.h_cap_mm)]) { const td = document.createElement("td"); td.textContent = v; tr.append(td); }
+  tb.append(tr);
+}
+const names = { "left:lcd": "左手・液晶", "left:pad": "左手・トラックパッド", "right:lcd": "右手・液晶", "right:pad": "右手・トラックパッド" };
+const rep = document.querySelector("#report");
+const rows = [...Object.entries(DATA.report).map(([k, h]) => [names[k], h]), ["左手・液晶が 5.0 mm のとき", DATA.thick_lcd]];
+for (const [name, hits] of rows) {
+  const p = document.createElement("p");
+  const r = document.createElement("span");
+  r.textContent = hits.length ? hits.map(h => `${h[0]} と ${h[1]}（${h[2]} mm³）`).join("、") : "ぶつかりなし";
+  r.className = hits.length ? "bad" : "ok";
+  p.append(document.createTextNode(name + "："), r); rep.append(p);
+}
+{ const p = document.createElement("p"); p.className = "note"; p.textContent = "重なりの体積が 0.001 mm³ を超えたものを「ぶつかり」とした。スイッチの足とソケットは、はまる所なので数えていない。"; rep.append(p); }
+const ul = document.querySelector("#unverified");
+for (const v of DATA.unverified) { const li = document.createElement("li"); li.textContent = v; ul.append(li); }
+
+const hidden = new Set();
+for (const [i, c] of DATA.order.entries()) {
+  const lab = document.createElement("label");
+  const inp = document.createElement("input"); inp.type = "checkbox"; inp.checked = true; inp.id = "cat-" + i;
+  inp.addEventListener("change", () => { inp.checked ? hidden.delete(c) : hidden.add(c); applyVisibility(); });
+  lab.append(inp, document.createTextNode(c));
+  document.querySelector("#cats").append(lab);
+}
+let applyVisibility = () => {};
+document.querySelectorAll("#sides button").forEach(b => b.addEventListener("click", () => {
+  state.lcd = b.dataset.lcd;
+  document.querySelectorAll("#sides button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  applyVisibility();
+}));
+
+// ---- スマホの引き出し
+const app = document.querySelector("#app"), openBtn = document.querySelector("#open-panel");
+function drawer(open) { app.classList.toggle("drawer", open); openBtn.setAttribute("aria-expanded", open); }
+openBtn.addEventListener("click", () => drawer(true));
+document.querySelector("#close-panel").addEventListener("click", () => drawer(false));
+addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
+
+// ---- 3D
+try {
+  const stage = document.querySelector("#stage");
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
+  camera.up.set(0, 0, 1);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.prepend(renderer.domElement);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a938e, 0.95));
+  const lamp = new THREE.DirectionalLight(0xffffff, 0.55);
+  lamp.position.set(-150, 220, 400);
+  scene.add(lamp);
+
+  const loader = new THREE.STLLoader();
+  const meshes = [];   // [mesh, category, side, module or null]
+  const groups = { left: new THREE.Group(), right: new THREE.Group() };
+  groups.right.position.x = 2 * DATA.xmax + DATA.gap;
+  for (const [key, enc] of Object.entries(DATA.assets)) {
+    const bytes = Uint8Array.from(atob(enc), c => c.charCodeAt(0));
+    const g = loader.parse(bytes.buffer); g.computeVertexNormals();
+    const me = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color(DATA.colors[key]), roughness: 0.7, side: THREE.DoubleSide }));
+    const [side, rest] = key.split(":");
+    const m = rest.match(/_(lcd|pad)$/);
+    meshes.push([me, DATA.categories[key], side, m ? m[1] : null]);
+    groups[side].add(me);
+  }
+  scene.add(groups.left, groups.right);
+  applyVisibility = () => {
+    for (const [me, c, side, mod] of meshes) {
+      const want = mod == null || (mod === "lcd") === (side === state.lcd);
+      me.visible = want && !hidden.has(c);
+    }
+  };
+  applyVisibility();
+
+  const box = new THREE.Box3().setFromObject(scene);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  function fit() {
+    const w = stage.clientWidth, h = stage.clientHeight, aspect = w / h;
+    const half = 0.56 * Math.max(size.x / aspect, size.y);
+    camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  function view(kind) {
+    const dir = { iso: [0.25, -0.9, 0.9], top: [0, -0.0001, 1], side: [0, -1, 0.08] }[kind];
+    controls.target.copy(center);
+    camera.position.copy(center).add(new THREE.Vector3(...dir).normalize().multiplyScalar(900));
+    camera.zoom = 1.0;
+    camera.updateProjectionMatrix();
+    controls.update();
+    document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === kind));
+  }
+  document.querySelectorAll("#views button").forEach(b => b.addEventListener("click", () => view(b.dataset.view)));
+  window.__viewer = { camera, controls, view, state };  // 確認用
+  new ResizeObserver(fit).observe(stage);
+  fit();
+  view("iso");
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+  document.querySelector("#status").hidden = true;
+} catch (e) {
+  document.querySelector("#status").textContent = "3D を表示できませんでした";
+  console.error(e);
+}
+</script>

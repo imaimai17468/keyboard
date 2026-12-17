@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from build123d import Align, Axis, Box, Cylinder, Location, Plane, Pos, Rectangle, RectangleRounded, Shape, Sphere, extrude, fillet, loft
+from build123d import Align, Axis, Box, Circle, Cylinder, Location, Plane, Pos, Rectangle, RectangleRounded, Shape, Sphere, extrude, fillet, loft
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -149,3 +149,16 @@ BAT_L, BAT_W, BAT_T = 40.0, 30.0, 4.0
 def battery(l: float = BAT_L, w: float = BAT_W, t: float = BAT_T) -> Shape:
     """下面が z = 0、中心が原点。"""
     return extrude(RectangleRounded(l, w, 1.5), t)
+
+
+
+def screw_m2_flat(length: float) -> Shape:
+    """M2 皿ネジ（頭 φ3.8、90°）。頭の上面（座面の反対）が z = 0 で、軸は +z へ（底板の下から締める）。底板より下に出ない。"""
+    cone = loft([Plane.XY * Circle(1.9), Plane.XY.offset(0.95) * Circle(0.95)])
+    return cone + cyl(0, 0, 0.5, length, 1.9)
+
+
+def countersink_m2(z0: float, t: float) -> Shape:
+    """板（下面 z0、厚さ t）に開ける皿ネジの穴。原点が中心。"""
+    cone = loft([Plane.XY.offset(z0 - 0.01) * Circle(2.0), Plane.XY.offset(z0 + 1.0) * Circle(1.1)])
+    return cone + cyl(0, 0, z0 - 0.01, z0 + t + 0.01, 2.2)

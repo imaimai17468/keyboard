@@ -1,0 +1,13 @@
+{
+  "_source": "Corne v4.1 の基板（foostan/crkbd pcbs/corne-cherry/hotswap）。docs/research.md を参照",
+  "pitch_mm": 19.05,
+  "cols": 5,
+  "rows": 3,
+  "col_stagger_mm": [7.144, 2.381, 0.0, 2.381, 4.763],
+  "thumb_ref": "中指の列（col 2）のホームの段（row 1）のスイッチの中心からの位置。回転は上から見て時計回り",
+  "thumbs": [
+    {"dx_mm": 9.525, "dy_mm": 42.863, "rot_deg": 0.0},
+    {"dx_mm": 30.340, "dy_mm": 45.039, "rot_deg": 11.94},
+    {"dx_mm": 52.181, "dy_mm": 47.120, "rot_deg": 23.88}
+  ]
+}

@@ -235,3 +235,46 @@ def dish_tilt_plate(pose, name, out):
           + "、".join(f"{k} {v}" for k, v in cnt.items()) + f"）、ブリム {'あり' if brim else 'なし'}、"
           f"刷る時間 {tm.group(1).strip() if tm else '不明'}（書き換える前） → {'OK' if ok else 'NG'}")
     return ok
+
+
+def tilt_helix_plate(poses, name, out, labels=None):
+    """斜めの部品だけを x の向きに BOTH_PITCH の間隔で並べ、前にきれいに刷れた板と同じ刷り方（SMOOTH ＋ 外壁を先に刷る順、
+    サポートは部品ごと、ブリムは既定）でスライスし、部品ごとに外の面の外壁を螺旋に書き換えて .gcode.3mf に包む。
+    上向きの部品は置かない（利用者が決めた）。並べるのは、1 層の時間を延ばして冷えてから次の層が載るようにするため。
+    Bambu Studio でスライスし直さずにそのまま刷る。部品ごとにサポートの検査と、ノズルが刷った所に当たらないことを確かめる。"""
+    from tools.print import bambu3mf, gcode_check, helix_wall
+    from tools.print.slice import BAMBU
+
+    n = len(poses)
+    labels = labels or [f"{Path(name).name.split('.')[0]}_{i + 1}" for i in range(n)]
+    xs = [128 + (i - (n - 1) / 2) * BOTH_PITCH for i in range(n)]
+    regions = [(lambda x, y, c=c: abs(x - c) < 12 and abs(y - 128) < 12) for c in xs]
+    items = [(lb, _Tess(p.m), (c, 128), P.TILT_SUPPORT) for lb, p, c in zip(labels, poses, xs)] + [leveling_pad()]
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        base = bambu3mf.write(Path(d) / "plate.3mf", items, filament=FILAMENT, plate_name="keycap tilt helix",
+                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall"), print_preset=P.SMOOTH_PRINT_PRESET)
+        subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, "--export-3mf", "sliced.gcode.3mf", str(base)], capture_output=True)
+        src = Path(d) / "sliced.gcode.3mf"
+        g = next(Path(d).glob("*.gcode"), None)
+        if not src.exists() or g is None:
+            print(f"{name}: スライスに失敗した → NG")
+            return False
+        text = g.read_text()
+        new, reps = text, []
+        for reg in regions:
+            new, rep = helix_wall.rewrite(new, HELIX_TURNS, region=reg)
+            reps.append(len(rep))
+        helix_wall.repack(src, out / name, new)
+    hits, _, _ = gcode_check.check(new, HELIX_NOZZLE_R)
+    tm = re.search(r"; total estimated time: ([^;\n]+)", text)
+    ok_all = True
+    for lb, p, c, reg, nrep in zip(labels, poses, xs, regions, reps):
+        hit = [h for h in hits if reg(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
+        cnt, brim, n_sup = support_contacts(text, p, (c, 128.0), 12.0)
+        ok = nrep > 0 and not hit and cnt["キートップ"] == 0 and cnt["外の側面"] == 0 and n_sup > 0 and brim > 0
+        ok_all = ok_all and ok
+        print(f"{name} の {lb}: 螺旋にした層 {nrep}、ノズルが刷った所に当たる動き {len(hit)}、サポート（触れる点 "
+              + "、".join(f"{k} {v}" for k, v in cnt.items()) + f"）、ブリム {'あり' if brim else 'なし'}、"
+              f"刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}（書き換える前） → {'OK' if ok else 'NG'}")
+    return ok_all

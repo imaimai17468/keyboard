@@ -43,6 +43,7 @@ cd sandsplit
 ../.venv/bin/python scripts/keycap_export.py --range  # 形の範囲の端も確かめる
 ../.venv/bin/python scripts/keycap_export.py --plate left top home bottom   # 形を 1 枚の板に並べる（L_top-home-bottom.3mf）
 ../.venv/bin/python scripts/keycap_export.py --dish-tilt left home          # 前にきれいに刷れた板に合わせた版（L_home_dish-tilt.gcode.3mf）
+../.venv/bin/python scripts/keycap_export.py --tilt-helix left home home    # 斜めの部品だけを並べた螺旋の版（L_home-home_tilt-helix.gcode.3mf）
 ```
 
 ## まだ確かめていないこと
@@ -97,4 +98,9 @@ gcode_check では、今の形の斜めの部品に、ノズルが刷った所�
 利用者が L_home_dish-tilt.gcode.3mf を刷ると、斜めの部品の下の辺（U の字の壁の先）が上へ伸びるにつれて弧を描いて曲がり、その上をノズルが刷るとキーキャップが左右にぐらついた。失敗しそうだったので途中で止めた。
 刷る向きの断面で、U の字が箱に閉じる高さを比べると、前の斜めの部品（成功）も今の L_home（面取りなし）も 8.22 mm で同じだった。U の字が柔らかいこと自体は、成功と失敗の違いではない。前の部品との大きな違いは、4 辺の面取りで U の字の壁の先が刃のように薄くなっていたことだった。
 利用者が面取りをやめると決めた（keycap_params.SEAT_CHAMFER = 0）。L_home_dish-tilt.gcode.3mf を作り直し、斜めの部品の螺旋の層は 201（前の部品は 199）、サポートの検査は OK。24 個の 3MF も面取りなしで作り直し、すべて OK。
+
+### 2026-12-17 斜めの部品だけを 2 つ並べた螺旋の版を作った
+
+利用者が、上向きの部品は置かず、斜めの部品だけで成功させることにした。上向きの部品がなくなると 1 層の時間が短くなるので、斜めの L_home を 2 つ並べる案 A を選んだ（ほかの案は、1 つで 1 層の最短時間を延ばす）。
+keycap_print.tilt_helix_plate で、斜めの部品を x の向きに 30 mm 離して並べ、前に成功した板と同じ刷り方（SMOOTH ＋ 外壁を先に刷る順、サポートは部品ごと、ブリムは既定、面取りなし）にし、部品ごとに外の面の外壁を螺旋に書き換えた。L_home-home_tilt-helix.gcode.3mf は、2 つとも螺旋の層 201、ノズルが刷った所に当たる動き 0、サポートの検査 OK、刷る時間 42 分 23 秒（書き換える前）。1 層の時間は、U の字の柔らかい区間（高さ 2〜8 mm）で約 7.6 秒（前に成功した形の板は約 9.3 秒）。スライスし直さずにそのまま刷る。
 

@@ -93,3 +93,19 @@ def test_dish_tilt_plate_matches_the_print_that_worked(tmp_path, capsys):
     assert cfg["wall_sequence"] == "outer wall/inner wall"
     assert cfg["brim_object_gap"] == "0.1" and cfg["elefant_foot_compensation"] == "0.15"
     assert "→ OK" in capsys.readouterr().out
+
+
+def test_tilt_helix_plate_two_tilted_keycaps(tmp_path, capsys):
+    # 斜めの部品だけを 2 つ並べ、前にきれいに刷れた板と同じ刷り方（外壁を先、ブリムは既定、部品ごとに螺旋）にする
+    import json
+    import zipfile
+
+    from keycap_print import tilt_helix_plate
+    poses = [Pose(Shape(height=7.5)) for _ in range(2)]
+    assert tilt_helix_plate(poses, "two.gcode.3mf", tmp_path, labels=["L_home_a", "L_home_b"])
+    z = zipfile.ZipFile(tmp_path / "two.gcode.3mf")
+    assert "Metadata/plate_1.gcode" in z.namelist()
+    cfg = json.loads(z.read("Metadata/project_settings.config"))
+    assert cfg["wall_sequence"] == "outer wall/inner wall"
+    assert cfg["brim_object_gap"] == "0.1" and cfg["elefant_foot_compensation"] == "0.15"
+    assert capsys.readouterr().out.count("→ OK") == 2

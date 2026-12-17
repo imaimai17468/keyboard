@@ -6,6 +6,8 @@
   ../.venv/bin/python scripts/keycap_export.py --plate left top home bottom   # 形を 1 枚の板に並べた build/keycaps/L_top-home-bottom.3mf
   ../.venv/bin/python scripts/keycap_export.py --dish-tilt left home   # 前にきれいに刷れた板に合わせ、斜めの部品だけ今の形にした
                                                                        # build/keycaps/L_home_dish-tilt.gcode.3mf（螺旋。スライスし直さずに刷る）
+  ../.venv/bin/python scripts/keycap_export.py --tilt-helix left home home   # 斜めの部品だけを並べた螺旋の版
+                                                                       # build/keycaps/L_home-home_tilt-helix.gcode.3mf（スライスし直さずに刷る）
 
 3MF は Bambu Studio で開いてスライスし、そのまま刷る（G-code は書き換えない）。keycaps.json は、どのキーにどの 3MF を使うか。
 検査は、サポートがキートップか外の側面に触れたら NG（keycap_print.tilt_slice）。
@@ -20,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keycap_params as P  # noqa: E402
 import keycap_parts as C  # noqa: E402
-from keycap_print import Pose, dish_tilt_plate, tilt_slice  # noqa: E402
+from keycap_print import Pose, dish_tilt_plate, tilt_helix_plate, tilt_slice  # noqa: E402
 from keycap_profile import CLASSES, key_class, mirror  # noqa: E402
 from layout import generate, load_params  # noqa: E402
 
@@ -64,6 +66,14 @@ def plate(side: str, classes: list[str]) -> bool:
 
 
 if __name__ == "__main__":
+    if "--tilt-helix" in sys.argv:
+        i = sys.argv.index("--tilt-helix")
+        side, classes = sys.argv[i + 1], sys.argv[i + 2:]
+        kws = [CLASSES[c] if side == "left" else mirror(CLASSES[c]) for c in classes]
+        s0 = side[0].upper()
+        labels = [f"{s0}_{c}_{k + 1}" if classes.count(c) > 1 else f"{s0}_{c}" for k, c in enumerate(classes)]
+        sys.exit(0 if tilt_helix_plate([Pose(C.Shape(**kw)) for kw in kws], f"{s0}_{'-'.join(classes)}_tilt-helix.gcode.3mf", OUT,
+                                       labels=labels) else 1)
     if "--dish-tilt" in sys.argv:
         i = sys.argv.index("--dish-tilt")
         side, cls = sys.argv[i + 1], sys.argv[i + 2]

@@ -109,12 +109,13 @@ def _mesh(shape, tol=0.02):
 
 
 def _object_xml(oid, vv, tt, paint=None):
-    """paint: {属性の名前: 三角形ごとの bool の列}。True の三角形に、その属性で三角形ごと塗った印（"4"）を付ける
-    （例 {"paint_fuzzy_skin": ...} でファジースキンを塗る）。"""
+    """paint: {属性の名前: 三角形ごとの値の列}。True の三角形に、その属性で三角形ごと塗った印（"4"）を付ける
+    （例 {"paint_fuzzy_skin": ...} でファジースキンを塗る）。値が文字列ならその印を付ける（"paint_supports" では
+    "4" がサポートを強制、"8" がサポートを付けない）。False / None / "" は塗らない。"""
     vs = "".join(f'<vertex x="{a:.5f}" y="{b:.5f}" z="{c:.5f}"/>' for a, b, c in vv)
     paint = paint or {}
     ts = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"'
-                 + "".join(f' {k}="4"' for k, flags in paint.items() if flags[i]) + "/>"
+                 + "".join(f' {k}="{"4" if flags[i] is True else flags[i]}"' for k, flags in paint.items() if flags[i]) + "/>"
                  for i, (a, b, c) in enumerate(tt))
     return (f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
             f'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '

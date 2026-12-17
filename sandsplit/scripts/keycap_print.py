@@ -85,6 +85,29 @@ class Pose:
         return (np.atleast_2d(p) - self.off) @ self.R
 
 
+RIM_Z = 0.2                          # 下の縁（壁の先の下向きの面）とみなす高さ（使う向き）
+
+
+def rim_paint(pose):
+    """斜めの版の 3MF に書く形（pose.m を板の中心に置いたもの）の三角形のうち、下の縁（使う向きで高さ RIM_Z より下の、
+    下向きの面）に当たるものを選ぶ関数。bambu3mf.write の "_paint" に {"paint_supports": rim_paint(pose)} と渡すと、
+    そこにだけサポートを強制する（Bambu Studio のサポートを塗る機能）。斜めに刷ると壁の先が支えのないまま上へ伸び、
+    弧を描いて曲がってキーキャップがぐらついたので、ここを支える（2026-12-17 に利用者が決めた）。"""
+    def f(vv, tt):
+        tt = np.asarray(tt)
+        q = (np.asarray(vv) + [128.0, 128.0, 0.0] - pose.off) @ pose.R      # 使う向きの点
+        n = np.cross(q[tt[:, 1]] - q[tt[:, 0]], q[tt[:, 2]] - q[tt[:, 0]])
+        n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12
+        c = q[tt].mean(axis=1)
+        rim = (n[:, 2] < -0.9) & (c[:, 2] < RIM_Z)
+        # 外の側面とキートップ（外向きの面）には付けない: 中心から外へ向く面と、上を向く面
+        shell = np.hypot(c[:, 0], c[:, 1]) > 6.0                          # 外の殻（軸と空洞の中の壁は含めない）
+        outer = shell & ~rim & ((((n[:, 0] * c[:, 0] + n[:, 1] * c[:, 1]) > 0) & (np.abs(n[:, 2]) < 0.9))
+                                | ((n[:, 2] > 0.3) & (c[:, 2] > 2.0)))
+        return ["4" if r else ("8" if o else "") for r, o in zip(rim, outer)]
+    return f
+
+
 def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
     """スライスした G-code のサポートの線の点（板の上の位置）を使う向きの形の座標に戻し、形に触れる点を、
     使う向きの形の面（キートップ、外の側面、軸、そのほかの空洞の中）に分けて数える。ブリムの線の数も返す。
@@ -108,7 +131,7 @@ def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
                     pts.append((x - (center[0] - 128), y - (center[1] - 128), z))   # 板の中心に置いたときの位置に戻す
                 brim += cur == "Brim"
     if not pts:
-        return {"キートップ": 0, "外の側面": 0, "板に着く面": 0, "軸": 0, "そのほか": 0}, brim, 0
+        return {"キートップ": 0, "外の側面": 0, "板に着く面": 0, "下の縁": 0, "軸": 0, "そのほか": 0}, brim, 0
     q = pose.to_key(np.array(pts))
     v, tt = mesh_arrays(k)
     km = trimesh.Trimesh(v, tt, process=False)
@@ -124,9 +147,11 @@ def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
     n_seat = np.array([(-1 if s.right_higher() else 1) * np.sin(a), 0.0, -np.cos(a)])
     seat = ~top & ~stem & (nn @ n_seat > 0.98) & (cp[:, 2] < pose.seat + 0.2) if pose.seat > 0 else np.zeros(len(cp), bool)
     side = ~top & ~stem & ~seat & ((nn[:, 0] * cp[:, 0] + nn[:, 1] * cp[:, 1]) > 0) & (np.abs(nn[:, 2]) < 0.9)
-    rest = ~top & ~stem & ~seat & ~side
-    return ({"キートップ": int(top.sum()), "外の側面": int(side.sum()), "板に着く面": int(seat.sum()), "軸": int(stem.sum()),
-             "そのほか": int(rest.sum())}, brim, len(pts))
+    # 下の縁（使う向きで高さ 0 の、下向きの面。壁の先）。スイッチに付けると見えない
+    rim = ~top & ~stem & ~seat & ~side & (nn[:, 2] < -0.9) & (cp[:, 2] < RIM_Z)
+    rest = ~top & ~stem & ~seat & ~side & ~rim
+    return ({"キートップ": int(top.sum()), "外の側面": int(side.sum()), "板に着く面": int(seat.sum()), "下の縁": int(rim.sum()),
+             "軸": int(stem.sum()), "そのほか": int(rest.sum())}, brim, len(pts))
 
 
 def tilt_slice(poses, name, out, labels=None):
@@ -241,7 +266,7 @@ def dish_tilt_plate(pose, name, out):
     return ok
 
 
-def tilt_helix_plate(poses, name, out, labels=None):
+def tilt_helix_plate(poses, name, out, labels=None, rim_support=False):
     """斜めの部品だけを x の向きに BOTH_PITCH の間隔で並べ、前にきれいに刷れた板と同じ刷り方（SMOOTH ＋ 外壁を先に刷る順、
     サポートは部品ごと、ブリムは既定）でスライスし、部品ごとに外の面の外壁を螺旋に書き換えて .gcode.3mf に包む。
     上向きの部品は置かない（利用者が決めた）。並べるのは、1 層の時間を延ばして冷えてから次の層が載るようにするため。
@@ -253,7 +278,9 @@ def tilt_helix_plate(poses, name, out, labels=None):
     labels = labels or [f"{Path(name).name.split('.')[0]}_{i + 1}" for i in range(n)]
     xs = [128 + (i - (n - 1) / 2) * BOTH_PITCH for i in range(n)]
     regions = [(lambda x, y, c=c: abs(x - c) < 12 and abs(y - 128) < 12) for c in xs]
-    items = [(lb, _Tess(p.m), (c, 128), P.TILT_SUPPORT) for lb, p, c in zip(labels, poses, xs)] + [leveling_pad()]
+    def opts(p):
+        return dict(P.TILT_SUPPORT, _paint={"paint_supports": rim_paint(p)}) if rim_support else P.TILT_SUPPORT
+    items = [(lb, _Tess(p.m), (c, 128), opts(p)) for lb, p, c in zip(labels, poses, xs)] + [leveling_pad()]
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
         base = bambu3mf.write(Path(d) / "plate.3mf", items, filament=FILAMENT, plate_name="keycap tilt helix",
@@ -279,7 +306,8 @@ def tilt_helix_plate(poses, name, out, labels=None):
     for lb, p, c, reg, nrep, sk in zip(labels, poses, xs, regions, reps, skips):
         hit = [h for h in hits if reg(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
         cnt, brim, n_sup = support_contacts(text, p, (c, 128.0), 12.0)
-        ok = nrep > 0 and not hit and cnt["キートップ"] == 0 and cnt["外の側面"] == 0 and n_sup > 0 and brim > 0
+        ok = (nrep > 0 and not hit and cnt["キートップ"] == 0 and cnt["外の側面"] == 0 and n_sup > 0 and brim > 0
+              and (cnt["下の縁"] > 0 or not rim_support))
         ok_all = ok_all and ok
         print(f"{name} の {lb}: 螺旋にした層 {nrep}（輪が変わって残した層 {len(sk)}: z {', '.join(f'{z:.2f}' for z in sk)}）、ノズルが刷った所に当たる動き {len(hit)}、サポート（触れる点 "
               + "、".join(f"{k} {v}" for k, v in cnt.items()) + f"）、ブリム {'あり' if brim else 'なし'}、"

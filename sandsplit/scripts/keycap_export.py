@@ -69,11 +69,14 @@ if __name__ == "__main__":
     if "--tilt-helix" in sys.argv:
         i = sys.argv.index("--tilt-helix")
         side, classes = sys.argv[i + 1], sys.argv[i + 2:]
-        kws = [CLASSES[c] if side == "left" else mirror(CLASSES[c]) for c in classes]
         s0 = side[0].upper()
+        rim = "--rim-support" in sys.argv          # 下の縁にサポートを強制する
+        classes = [c for c in classes if not c.startswith("--")]
+        kws = [CLASSES[c] if side == "left" else mirror(CLASSES[c]) for c in classes]
         labels = [f"{s0}_{c}_{k + 1}" if classes.count(c) > 1 else f"{s0}_{c}" for k, c in enumerate(classes)]
-        sys.exit(0 if tilt_helix_plate([Pose(C.Shape(**kw)) for kw in kws], f"{s0}_{'-'.join(classes)}_tilt-helix.gcode.3mf", OUT,
-                                       labels=labels) else 1)
+        sys.exit(0 if tilt_helix_plate([Pose(C.Shape(**kw)) for kw in kws],
+                                       f"{s0}_{'-'.join(classes)}_tilt-helix{'-rim' if rim else ''}.gcode.3mf", OUT,
+                                       labels=labels, rim_support=rim) else 1)
     if "--dish-tilt" in sys.argv:
         i = sys.argv.index("--dish-tilt")
         side, cls = sys.argv[i + 1], sys.argv[i + 2]

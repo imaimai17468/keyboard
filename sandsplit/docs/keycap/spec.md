@@ -42,6 +42,7 @@ cd sandsplit
 ../.venv/bin/python scripts/keycap_export.py          # build/keycaps/ に 24 の 3MF と keycaps.json（どのキーにどれを使うか）
 ../.venv/bin/python scripts/keycap_export.py --range  # 形の範囲の端も確かめる
 ../.venv/bin/python scripts/keycap_export.py --plate left top home bottom   # 形を 1 枚の板に並べる（L_top-home-bottom.3mf）
+../.venv/bin/python scripts/keycap_export.py --dish-tilt left home          # 前にきれいに刷れた板に合わせた版（L_home_dish-tilt.gcode.3mf）
 ```
 
 ## まだ確かめていないこと
@@ -82,4 +83,12 @@ cd sandsplit
 利用者が、同じ形を 1 枚の板に並べて刷ることにし、数は 3 個（L_home は薬指・中指・人差し指で 3 個要る）にした。L_home_x3.3mf は y の向きに 30 mm 間隔で並べ、1 層は約 11 秒、刷る時間は 56 分 54 秒、3.69 g。サポートの検査は 1 個ずつかけ、3 つとも OK。
 3 個でも外れたら、斜めに置く刷り方そのものの余裕が足りないとみて、天面を上にして立てて刷る方法に切り替える。
 並べる形は、利用者の提案で、同じ形 3 つではなく中指の列の 3 つ（L_top、L_home、L_bottom）にした。手前から奥への曲線がいちばん違い、刷れたらスイッチに付けて指を上下に動かした感じを確かめられる。L_top-home-bottom.3mf は 1 時間 0 分 20 秒、3.95 g。3 つともサポートの検査は OK。
+
+### 2026-12-17 3 つ並べても 3 つとも剥がれたので、前にきれいに刷れた板に、形以外を合わせた
+
+利用者が L_top-home-bottom.3mf を刷ると、3 つとも剥がれた。面取り、ブリムを本体につなげる、並べる、の 3 つを直しても外れたことになる。
+前にきれいに刷れた板（physical_ai の order/keycap_dish_tilt.gcode.3mf、コミット bce2e58 の both()）と比べた。前の板は、上向きの部品と斜めの部品を 30 mm 離して並べ、刷り方は SMOOTH に外壁を先に刷る順（wall_sequence = outer wall/inner wall）を足し、サポートは斜めの部品だけ（部品ごとの設定）、ブリムは Bambu の既定（すき間 0.1 mm、象の足の補正 0.15 mm）で、外の面の外壁を部品ごとに螺旋に書き換え、上向きの部品のくぼみはノズルの高さを球面に沿わせた G-code だった。今の版とは、外壁を先に刷る順、螺旋、上向きの部品が違う。
+利用者が、斜めの部品の形以外を前の板に合わせ、螺旋にもすることにした。keycap_print.dish_tilt_plate で、上向きの部品は前の 3MF から取り出した形（data/keycap_dish_ref.stl）をそのまま置き、斜めの部品だけを今の L_home にした。tools/print/ の helix_wall.py、zcontour.py、gcode_check.py は bce2e58 の版を写した。上向きの部品の螺旋の層 91、くぼみで面に沿わせた線 426 mm は前と同じ数字になった。斜めの部品は螺旋の層 188、サポートの検査は OK。刷る時間は 36 分 25 秒（書き換える前）。
+gcode_check では、今の形の斜めの部品に、ノズルが刷った所に 0.005 mm ほど入る動きが空洞の天井の下に出た（丸めの差）。0.02 mm（層の 1/4）より浅いものは数えないことにした。なお、外れた 3 回の G-code（書き換えなし）では、ノズルが刷った所に当たる動きは 0 だった。
+このファイルは G-code を中に入れてあるので、Bambu Studio でスライスし直さずにそのまま刷る。スライスし直すと螺旋の書き換えが消える。
 

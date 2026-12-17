@@ -162,3 +162,75 @@ def tilt_slice(poses, name, out, labels=None):
               + f"）、ブリム {'あり' if brim else 'なし'}、刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}、"
               + f"{wt.group(1) if wt else '?'} g → {'OK' if ok else 'NG'}")
     return ok_all
+
+
+# ---- 前にきれいに刷れた板に合わせた版（physical_ai のコミット bce2e58 の both() と keycap_dish_tilt.gcode.3mf） ---------------
+# 斜めの部品の形だけを今の形にし、ほかは前と同じにする（利用者が決めた）: 上向きの部品（前と同じ形、data/keycap_dish_ref.stl）を
+# 30 mm 離して並べる、刷り方は SMOOTH ＋ 外壁を先に刷る順、サポートは斜めの部品だけ（部品ごとの設定）、ブリムは Bambu の既定、
+# 外の面の外壁を部品ごとに螺旋に書き換え、上向きの部品のくぼみはノズルの高さを球面に沿わせる。G-code ごと .gcode.3mf に包む
+BOTH_PITCH = 30.0
+HELIX_TURNS = 2
+HELIX_NOZZLE_R = 0.5
+HIT_DEPTH = 0.02
+# 上向きの部品のくぼみ（physical_ai bce2e58 の params.py と parts.py の値）
+_DISH_TOP, _DISH_EDGE, _DISH_DEPTH, _DISH_HEIGHT = 13.0, 0.3, 1.0, 7.5
+_DISH_D = _DISH_TOP - 2 * _DISH_EDGE
+_DISH_R = (_DISH_D ** 2 / 4 + _DISH_DEPTH ** 2) / (2 * _DISH_DEPTH)
+_DISH_CZ = _DISH_HEIGHT - _DISH_DEPTH + _DISH_R
+DISH_REF = Path(__file__).resolve().parent.parent / "data" / "keycap_dish_ref.stl"
+
+
+def _dish_surface(x, y):
+    """上向きの部品の中心からの位置 (x, y) のくぼみの面の高さ。くぼみの外なら None。"""
+    r2 = x * x + y * y
+    if r2 >= (_DISH_D / 2) ** 2:
+        return None
+    return _DISH_CZ - (_DISH_R ** 2 - r2) ** 0.5
+
+
+def _dish_ref():
+    import trimesh
+    from manifold3d import Manifold, Mesh
+    t = trimesh.load(DISH_REF)
+    return Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
+
+
+def dish_tilt_plate(pose, name, out):
+    """前にきれいに刷れた板と、斜めの部品の形だけを変えた板を書く。Bambu Studio で開いても、スライスし直さずにそのまま刷る
+    （スライスし直すと螺旋の書き換えが消える）。斜めの部品のサポートの検査と、書き換えた G-code でノズルが斜めの部品の
+    刷った所に当たらないことを確かめる。"""
+    from tools.print import bambu3mf, gcode_check, helix_wall, zcontour
+    from tools.print.slice import BAMBU
+
+    xd, xt = 128 - BOTH_PITCH / 2, 128 + BOTH_PITCH / 2
+    on_dish = lambda x, y: abs(x - xd) < 12 and abs(y - 128) < 12    # noqa: E731
+    on_tilt = lambda x, y: abs(x - xt) < 12 and abs(y - 128) < 12    # noqa: E731
+    items = [("keycap_dish", _Tess(_dish_ref()), (xd, 128), {"enable_support": "0"}),
+             (Path(name).name.split(".")[0], _Tess(pose.m), (xt, 128), P.TILT_SUPPORT), leveling_pad()]
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        base = bambu3mf.write(Path(d) / "plate.3mf", items, filament=FILAMENT, plate_name="keycap dish + tilt",
+                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall"), print_preset=P.SMOOTH_PRINT_PRESET)
+        subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, "--export-3mf", "sliced.gcode.3mf", str(base)], capture_output=True)
+        src = Path(d) / "sliced.gcode.3mf"
+        g = next(Path(d).glob("*.gcode"), None)
+        if not src.exists() or g is None:
+            print(f"{name}: スライスに失敗した → NG")
+            return False
+        text = g.read_text()
+        g1, rep_d = helix_wall.rewrite(text, HELIX_TURNS, region=on_dish)
+        g2, rep_t = helix_wall.rewrite(g1, HELIX_TURNS, region=on_tilt)
+        new, changed = zcontour.rewrite(g2, lambda x, y: _dish_surface(x - xd, y - 128))
+        helix_wall.repack(src, out / name, new)
+    hits, _, _ = gcode_check.check(new, HELIX_NOZZLE_R)
+    # 0.02 mm（層の 1/4）より浅いものは数えない。今の形では空洞の天井の下で 0.005 mm ほどのものが 6 つ出た（丸めの差）
+    hit_t = [h for h in hits if on_tilt(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
+    cnt, brim, n_sup = support_contacts(text, pose, (xt, 128.0), 12.0)
+    tm = re.search(r"; total estimated time: ([^;\n]+)", text)
+    ok = (len(rep_d) > 0 and len(rep_t) > 0 and not hit_t and cnt["キートップ"] == 0 and cnt["外の側面"] == 0
+          and n_sup > 0 and brim > 0)
+    print(f"{name}: 螺旋にした層 上向き {len(rep_d)}・斜め {len(rep_t)}、くぼみで面に沿わせた線 {changed:.0f} mm、"
+          f"ノズルが斜めの部品の刷った所に当たる動き {len(hit_t)}、斜めの部品のサポート（触れる点 "
+          + "、".join(f"{k} {v}" for k, v in cnt.items()) + f"）、ブリム {'あり' if brim else 'なし'}、"
+          f"刷る時間 {tm.group(1).strip() if tm else '不明'}（書き換える前） → {'OK' if ok else 'NG'}")
+    return ok

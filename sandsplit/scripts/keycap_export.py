@@ -4,6 +4,8 @@
   ../.venv/bin/python scripts/keycap_export.py            # build/keycaps/ に左手 12、右手 12 の 3MF と keycaps.json
   ../.venv/bin/python scripts/keycap_export.py --range    # 形の範囲の端（keycap_params.SCULPT_CHECK）も確かめる
   ../.venv/bin/python scripts/keycap_export.py --plate left top home bottom   # 形を 1 枚の板に並べた build/keycaps/L_top-home-bottom.3mf
+  ../.venv/bin/python scripts/keycap_export.py --dish-tilt left home   # 前にきれいに刷れた板に合わせ、斜めの部品だけ今の形にした
+                                                                       # build/keycaps/L_home_dish-tilt.gcode.3mf（螺旋。スライスし直さずに刷る）
 
 3MF は Bambu Studio で開いてスライスし、そのまま刷る（G-code は書き換えない）。keycaps.json は、どのキーにどの 3MF を使うか。
 検査は、サポートがキートップか外の側面に触れたら NG（keycap_print.tilt_slice）。
@@ -18,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keycap_params as P  # noqa: E402
 import keycap_parts as C  # noqa: E402
-from keycap_print import Pose, tilt_slice  # noqa: E402
+from keycap_print import Pose, dish_tilt_plate, tilt_slice  # noqa: E402
 from keycap_profile import CLASSES, key_class, mirror  # noqa: E402
 from layout import generate, load_params  # noqa: E402
 
@@ -62,6 +64,11 @@ def plate(side: str, classes: list[str]) -> bool:
 
 
 if __name__ == "__main__":
+    if "--dish-tilt" in sys.argv:
+        i = sys.argv.index("--dish-tilt")
+        side, cls = sys.argv[i + 1], sys.argv[i + 2]
+        kw = CLASSES[cls] if side == "left" else mirror(CLASSES[cls])
+        sys.exit(0 if dish_tilt_plate(Pose(C.Shape(**kw)), f"{side[0].upper()}_{cls}_dish-tilt.gcode.3mf", OUT) else 1)
     if "--plate" in sys.argv:
         i = sys.argv.index("--plate")
         sys.exit(0 if plate(sys.argv[i + 1], sys.argv[i + 2:]) else 1)

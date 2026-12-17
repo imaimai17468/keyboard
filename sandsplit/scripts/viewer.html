@@ -205,6 +205,8 @@ try {
   lamp.position.set(-150, 220, 400);
   scene.add(lamp);
 
+  // 透明の PETG で刷る部品は半透明で描く（奥の基板やスイッチが透けて見える）
+  const clearMat = on => on ? { transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.25 } : {};
   const loader = new THREE.STLLoader();
   const meshes = [];   // [mesh, category, side, module or null]
   const groups = { left: new THREE.Group(), right: new THREE.Group() };
@@ -212,7 +214,7 @@ try {
   for (const [key, enc] of Object.entries(DATA.assets)) {
     const bytes = Uint8Array.from(atob(enc), c => c.charCodeAt(0));
     const g = loader.parse(bytes.buffer); g.computeVertexNormals();
-    const me = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color(DATA.colors[key]), roughness: 0.7, side: THREE.DoubleSide }));
+    const me = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color(DATA.colors[key]), roughness: 0.7, side: THREE.DoubleSide, ...clearMat(DATA.clear.includes(key)) }));
     const [side, rest] = key.split(":");
     const m = rest.match(/_(lcd|pad)$/);
     meshes.push([me, DATA.categories[key], side, m ? m[1] : null]);
@@ -229,7 +231,7 @@ try {
       g.computeVertexNormals();
       kg[cls] = g;
     }
-    const km = new THREE.MeshStandardMaterial({ color: new THREE.Color(DATA.colors.keycap), roughness: 0.6, side: THREE.DoubleSide });
+    const km = new THREE.MeshStandardMaterial({ color: new THREE.Color(DATA.colors.keycap), roughness: 0.6, side: THREE.DoubleSide, ...clearMat(DATA.keycap_clear) });
     for (const side of ["left", "right"]) {
       for (const k of DATA.keycaps.inst[side]) {
         const me = new THREE.Mesh(kg[k.cls], km);

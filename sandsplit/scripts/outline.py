@@ -3,8 +3,12 @@
 - モジュールの穴は、人差し指の内側の列（col 4）の右に置く。上の端はキーキャップの上の端にそろえる
 - XIAO は基板の表に載せ、プレートに穴を開けて逃がす（XIAO の高さ 4.4 < プレートの上面までの 5.0）。
   モジュールの穴の下に置き、USB-C を外形の右の端に向ける
-- ネジの柱（φ4.5）は外周に置き、キーキャップ・モジュールの穴・XIAO の穴から 0.4 mm 以上離す
-- 外形は、キーキャップ ＋ 2.0、モジュールの区画、XIAO、柱 ＋ 1.0 を包む凸の形（角は丸い）
+- ネジの柱（φ4.5）は外周に 6 本置き、キーキャップ・モジュールの穴・XIAO の穴から 0.4 mm 以上離す。柱どうしの
+  いちばん長い間（76 mm）が 8 本のときと同じになる 6 本（2026-12-17 に利用者が決めた）
+- 外形は、キーの列に沿った段々の形（Keyball の土台に寄せる。利用者が決めた）:
+  キーキャップ ＋ 2.0 の四角、モジュールの穴 ＋ 3.0、XIAO ＋ 0.5 を合わせ、柱の所は、柱のある辺をその幅いっぱいに
+  柱 ＋ 1.0 まで矩形で外へ出す。XIAO の下の矩形の左下の角から水平に左へ、親指まで埋める。親指の下は、中央の親指の
+  柱に接し、右の親指のいちばん手前の角を通る直線まで埋める。3 mm より狭いすき間を埋め、角を 1 mm で丸める
 """
 from __future__ import annotations
 
@@ -52,7 +56,7 @@ def _window_left(keys):
 
 
 def _pillars_left(keys):
-    """柱の中心。キーの位置から決める（キーとキーの間には置かない）。"""
+    """柱の中心。キーの位置から決める（キーとキーの間には置かない）。順番は外形とゴム足で使う。"""
     caps = {(k["col"], k["row"]): keycap_corners(k) for k in keys}
     top = lambda c: min(p[1] for p in caps[(c, 0)])
     bottom = lambda c: max(p[1] for p in caps[(c, 2)])
@@ -63,16 +67,12 @@ def _pillars_left(keys):
     t1 = caps[(3, 3)]
     t1_bottom = max(p[1] for p in t1)
     t1_cx = sum(p[0] for p in t1) / 4
-    outer_thumb_left = min(p[0] for p in caps[(2, 3)])
-    ring_right = max(p[0] for p in caps[(1, 2)])
     return [
         (cx(0), top(0) - clr),                                   # 小指の上
         (cx(4), top(4) - clr),                                   # 内側の列の上
         (cx(0), bottom(0) + clr),                                # 小指の下
-        ((ring_right + outer_thumb_left) / 2, bottom(1) + 12.0), # 薬指の下と親指の左の間（外形の左下の角）
         (t1_cx - 2.0, t1_bottom + clr),                          # 中央の親指の下
         (wx1 + clr, wy0 + 2.5),                                  # モジュールの右上
-        (wx1 + clr, wy1 - 2.5),                                  # モジュールの右下
         ((xr[0] + xr[1]) / 2 - 2.0, xr[3] + clr),                # XIAO の下
     ]
 
@@ -98,60 +98,133 @@ def screw_points(keys, side):
     return [(-x, y) if side == "right" else (x, y) for x, y in pts]
 
 
-def _circle_pts(x, y, r, n=32):
-    rc = r / math.cos(math.pi / n)      # 外接する多角形にして、半径 r を下回らないようにする
-    return [(x + rc * math.cos(2 * math.pi * i / n), y + rc * math.sin(2 * math.pi * i / n)) for i in range(n)]
+CORNER_R = 1.0                      # 外形の出っ張った角の丸み
+GAP_FILL = 3.0                      # これより狭いすき間は埋める（刃物 φ3 が通らない）
 
 
-def _hull(points):
-    pts = sorted(set((round(x, 9), round(y, 9)) for x, y in points))
-    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-    lower, upper = [], []
-    for p in pts:
-        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
-            lower.pop()
-        lower.append(p)
-    for p in reversed(pts):
-        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
-            upper.pop()
-        upper.append(p)
-    return lower[:-1] + upper[:-1]
+def _cs(pts):
+    from manifold3d import CrossSection
+    return CrossSection([[list(p) for p in pts]])
+
+
+def _cells_left(keys):
+    """外形を作る四角: キーキャップ ＋ CAP_MARGIN、モジュールの穴 ＋ WINDOW_RIM、XIAO ＋ XIAO_MARGIN。
+    (中心, 回転, 半分の幅, 半分の奥行き)。"""
+    cells = [((k["x_mm"], k["y_mm"]), math.radians(k["rot_deg"]), 9.0 + CAP_MARGIN, 9.0 + CAP_MARGIN) for k in keys]
+    x0, x1, y0, y1 = _window_left(keys)
+    cells.append((((x0 + x1) / 2, (y0 + y1) / 2), 0.0, (x1 - x0) / 2 + WINDOW_RIM, (y1 - y0) / 2 + WINDOW_RIM))
+    a0, a1, b0, b1 = xiao_rect_left(keys)
+    cells.append((((a0 + a1) / 2, (b0 + b1) / 2), 0.0, (a1 - a0) / 2 + XIAO_MARGIN, (b1 - b0) / 2 + XIAO_MARGIN))
+    return cells
+
+
+def _local_rect(cell, u0, u1, v0, v1):
+    (cx, cy), a, _hu, _hv = cell
+    ca, sa = math.cos(a), math.sin(a)
+    return _cs([(cx + u * ca - v * sa, cy + u * sa + v * ca) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))])
+
+
+def _to_local(cell, x, y):
+    (cx, cy), a, _hu, _hv = cell
+    return (x - cx) * math.cos(a) + (y - cy) * math.sin(a), -(x - cx) * math.sin(a) + (y - cy) * math.cos(a)
+
+
+def _outline_cs(keys):
+    """左手の外形（manifold3d の CrossSection）。"""
+    from manifold3d import CrossSection, JoinType
+    cells = _cells_left(keys)
+    shape = None
+    for c in cells:
+        r = _local_rect(c, -c[2], c[2], -c[3], c[3])
+        shape = r if shape is None else shape + r
+    rr = PILLAR_D / 2 + PILLAR_EDGE
+    thumbs = [k for k in keys if k["row"] == 3]
+    pillars = _pillars_left(keys)
+    p_thumb = pillars[3]                                   # 中央の親指の下（親指の下の直線で埋める）
+    for x, y in pillars:
+        if (x, y) == p_thumb:
+            continue
+        def gap(c):
+            u, v = _to_local(c, x, y)
+            return math.hypot(max(abs(u) - c[2], 0), max(abs(v) - c[3], 0))
+        c = min(cells, key=gap)                            # 柱にいちばん近い四角の、柱のある辺を外へ出す
+        u, v = _to_local(c, x, y)
+        hu, hv = c[2], c[3]
+        if abs(v) + rr > hv:
+            s = 1 if v > 0 else -1
+            shape += _local_rect(c, min(-hu, u - rr), max(hu, u + rr), *sorted((s * hv, v + s * rr)))
+        if abs(u) + rr > hu:
+            s = 1 if u > 0 else -1
+            shape += _local_rect(c, *sorted((s * hu, u + s * rr)), min(-hv, v - rr), max(hv, v + rr))
+        if abs(u) + rr > hu and abs(v) + rr > hv:
+            su, sv = (1 if u > 0 else -1), (1 if v > 0 else -1)
+            shape += _local_rect(c, *sorted((su * hu, u + su * rr)), *sorted((sv * hv, v + sv * rr)))
+    # XIAO の下の矩形の左下の角から、水平に左へ親指まで埋める
+    a0, a1, b0, b1 = xiao_rect_left(keys)
+    xb = pillars[5][1] + rr
+    top = _window_left(keys)[3]
+    shape += _cs([(thumbs[2]["x_mm"], top), (a0 - XIAO_MARGIN, top), (a0 - XIAO_MARGIN, xb), (thumbs[2]["x_mm"], xb)])
+    # 親指の下: 右の親指のいちばん手前の角から、中央の親指の柱（柱 ＋ 1.0 の円）に下から接する直線まで埋める
+    c2 = next(c for c in cells if c[0] == (thumbs[2]["x_mm"], thumbs[2]["y_mm"]))
+    lx, ly = max(((c2[0][0] + u * math.cos(c2[1]) - v * math.sin(c2[1]), c2[0][1] + u * math.sin(c2[1]) + v * math.cos(c2[1]))
+                  for u in (-c2[2], c2[2]) for v in (-c2[3], c2[3])), key=lambda p: p[1])
+    px, py = p_thumb
+    d = math.hypot(px - lx, py - ly)
+    ang = math.atan2(py - ly, px - lx) - math.asin((rr + 0.05) / d)  # 角から円への接線のうち、円の下を通るもの
+    xl = thumbs[0]["x_mm"] - 9.0 - CAP_MARGIN
+    yl = ly + (xl - lx) * math.tan(ang)
+    shape += _cs([(xl, top), (lx, top), (lx, ly), (xl, yl)])
+    g = GAP_FILL / 2
+    shape = shape.offset(g, JoinType.Miter).offset(-g, JoinType.Miter)
+    shape = shape.offset(-CORNER_R, JoinType.Round).offset(CORNER_R, JoinType.Round)
+    polys = shape.to_polygons()
+    outer = max(polys, key=lambda q: abs(CrossSection([q.tolist()]).area()))
+    return CrossSection([outer.tolist()])                  # 内側に残った小さな穴は埋める
 
 
 def outline(keys, side):
     lk = _left(keys, side)
-    pts = []
-    for k in lk:
-        for x, y in keycap_corners(k):
-            pts += _circle_pts(x, y, CAP_MARGIN)
-    x0, x1, y0, y1 = _window_left(lk)
-    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
-        pts += _circle_pts(x, y, WINDOW_RIM)
-    a0, a1, b0, b1 = xiao_rect_left(lk)
-    for x, y in ((a0, b0), (a1, b0), (a1, b1), (a0, b1)):      # USB-C の口は外形の外へ出すので含めない
-        pts += _circle_pts(x, y, XIAO_MARGIN)
-    for x, y in _pillars_left(lk):
-        pts += _circle_pts(x, y, PILLAR_D / 2 + PILLAR_EDGE)
-    hull = _hull(pts)
+    pts = [(float(x), float(y)) for x, y in _outline_cs(lk).to_polygons()[0]]
+    if _area(pts) < 0:
+        pts = pts[::-1]
     if side == "right":
-        hull = [(-x, y) for x, y in reversed(hull)]
-    return hull
+        pts = [(-x, y) for x, y in reversed(pts)]
+    return pts
+
+
+def _area(pts):
+    return 0.5 * sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
 
 
 FOOT_D = 8.0                        # 丸いゴム足 φ8
-FOOT_PILLARS = (0, 5, 2, 7)         # 足を寄せる柱: 小指の上、モジュールの右上、小指の下、XIAO の下
-FOOT_INSET = 7.0                    # 柱から外形の中心へ寄せる距離（皿ネジの頭 φ3.8 と重ならない）
+FOOT_PILLARS = (0, 4, 2, 5)         # 足を寄せる柱: 小指の上、モジュールの右上、小指の下、XIAO の下
+FOOT_INSET = 7.0                    # 柱から足の中心まで（皿ネジの頭 φ3.8 と重ならない）
+FOOT_EDGE = 1.0                     # 足から外形まで
 
 
 def foot_points(keys, side):
-    """ゴム足の位置。四隅の柱から外形の中心へ FOOT_INSET 寄せる。"""
+    """ゴム足の位置。四隅の柱から FOOT_INSET の所で、足が外形の内側に FOOT_EDGE 以上残る向きのうち、外形の中心に
+    いちばん近い向き（段々の外形では、中心へまっすぐ寄せると外へはみ出す所がある）。"""
+    from manifold3d import CrossSection
     lk = _left(keys, side)
-    ol = outline(lk, "left")
+    shape = _outline_cs(lk)
+    ol = shape.to_polygons()[0]
     cx, cy = sum(p[0] for p in ol) / len(ol), sum(p[1] for p in ol) / len(ol)
     pil = _pillars_left(lk)
     out = []
     for i in FOOT_PILLARS:
         x, y = pil[i]
-        d = math.hypot(cx - x, cy - y)
-        out.append((x + (cx - x) * FOOT_INSET / d, y + (cy - y) * FOOT_INSET / d))
+        base = math.atan2(cy - y, cx - x)
+        best = None
+        for k in range(360):
+            a = math.radians(k)
+            f = (x + FOOT_INSET * math.cos(a), y + FOOT_INSET * math.sin(a))
+            if (CrossSection.circle(FOOT_D / 2 + FOOT_EDGE + 0.05, 96).translate(list(f)) - shape).area() > 1e-6:
+                continue
+            da = abs((a - base + math.pi) % (2 * math.pi) - math.pi)
+            if best is None or da < best[0]:
+                best = (da, f)
+        if best is None:
+            raise ValueError(f"柱 {i} の近くにゴム足が入らない")
+        out.append(best[1])
     return [(-x, y) if side == "right" else (x, y) for x, y in out]

@@ -18,9 +18,10 @@ from stackup import zlevels
 
 Part = tuple  # (name, shape, color, category)
 
-COLORS = {"bottom": "#3a5a40", "pcb": "#141414", "plate": "#1e1e1e", "frame": "#adb5bd", "switch": "#4a4d50", "stem": "#c62828", "socket": "#6c757d",
-          "keycap": "#262626", "spacer": "#ced4da", "screw": "#adb5bd", "module": "#264653", "xiao": "#457b9d", "battery": "#e76f51",
+COLORS = {"bottom": "#cfe3ea", "pcb": "#f4f4f2", "plate": "#cfe3ea", "frame": "#cfe3ea", "switch": "#dfeef3", "stem": "#f2f2f2", "socket": "#6c757d",
+          "keycap": "#cfe3ea", "spacer": "#ced4da", "screw": "#adb5bd", "module": "#264653", "xiao": "#457b9d", "battery": "#e76f51",
           "foot": "#212529"}
+CLEAR = {"bottom", "plate", "frame", "keycap", "switch"}   # 透明の物（3D 表示で半透明にする）。スイッチは TTC Frozen Silent V2 の透明のハウジング
 ALLOWED_PREFIX = [("switch", "socket")]
 FRAME_RIM = 2.0                      # 枠がプレートの裏に入る幅
 OPENING = (10.0, 6.0)                # 液晶の裏のコネクタを逃がす基板の穴（幅、奥行き）
@@ -89,6 +90,9 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     for k in keys:
         plate -= _at(P.box(-P.MX_HOLE / 2, P.MX_HOLE / 2, -P.MX_HOLE / 2, P.MX_HOLE / 2, z["plate0"] - 0.01, z["plate1"] + 0.01),
                      k["x_mm"], k["y_mm"], k["rot_deg"])
+        if z["plate1"] - z["plate0"] > P.MX_CLIP_T + 1e-6:     # 厚いプレート: 下を掘り、爪が掛かる縁を MX_CLIP_T にする
+            h = P.MX_POCKET / 2
+            plate -= _at(P.box(-h, h, -h, h, z["plate0"] - 0.01, z["plate1"] - P.MX_CLIP_T), k["x_mm"], k["y_mm"], k["rot_deg"])
     plate -= _rect(win, z["plate0"] - 0.01, z["plate1"] + 0.01)
     xg = _grow(xr, FIT)
     notch = (xg[0], xg[1] + 30.0, xg[2], xg[3]) if side == "left" else (xg[0] - 30.0, xg[1], xg[2], xg[3])

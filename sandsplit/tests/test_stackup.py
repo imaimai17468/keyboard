@@ -13,9 +13,9 @@ def test_mx_spacing():
 def test_board_thicknesses():
     z = zlevels(battery_t=4.5, lcd_t=4.0)
     assert z["bottom0"] == pytest.approx(0.0)
-    assert z["bottom1"] - z["bottom0"] == pytest.approx(1.6)
+    assert z["bottom1"] - z["bottom0"] == pytest.approx(2.0)
     assert z["pcb1"] - z["pcb0"] == pytest.approx(1.6)
-    assert z["plate1"] - z["plate0"] == pytest.approx(1.5)
+    assert z["plate1"] - z["plate0"] == pytest.approx(3.0)
 
 
 def test_socket_clears_bottom():  # ホットスワップソケット（基板の裏）と底板のすき間 0.5 mm 以上

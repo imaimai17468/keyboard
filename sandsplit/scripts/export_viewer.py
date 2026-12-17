@@ -56,6 +56,7 @@ def stl_b64(shapes) -> str:
 
 def main(template: Path, out: Path):
     assets, colors, cats = {}, {}, {}
+    clear = set()                    # 透明の PETG の部品（ページで半透明にする）
     report = {}
     xmax = 0.0
     for side in ("left", "right"):
@@ -70,6 +71,8 @@ def main(template: Path, out: Path):
                     continue
                 groups.setdefault(key, []).append(shape)
                 colors[key], cats[key] = color, LABELS[cat]
+                if cat in A.CLEAR:
+                    clear.add(key)
             for key, shapes in groups.items():
                 if key != f"{side}:keycap":       # キーキャップは下の keycaps で、形の種類ごとに 1 つ渡して並べる
                     assets[key] = stl_b64(shapes)
@@ -89,9 +92,10 @@ def main(template: Path, out: Path):
     kc_z = zlevels(battery_t=P.BAT_T, lcd_t=P.LCD_T)["plate1"] + P.KEYCAP_Z
     colors["keycap"] = A.COLORS["keycap"]
     thick = A.collisions(A.build_half("left", "lcd", lcd_t=5.0))
-    data = {"assets": assets, "colors": colors, "categories": cats, "report": report, "thick_lcd": thick,
+    data = {"assets": assets, "colors": colors, "categories": cats, "report": report, "thick_lcd": thick, "clear": sorted(clear), "keycap_clear": "keycap" in A.CLEAR,
             "sizes": size_table(), "keycaps": {"mesh": kc_mesh, "inst": kc_inst, "z": kc_z}, "gap": 40.0, "xmax": xmax, "order": list(dict.fromkeys(LABELS.values())),
             "unverified": [
+                "スイッチ: TTC Frozen Silent V2（遊舎工房 https://shop.yushakobo.jp/products/10483 、35 個 3,465 円、1 個 149 円。片手 18 個 × 2 = 36 個）。Cherry MX 互換、3 ピン、サイレントリニア、39 gf、押し込み 3.5 mm。ハウジングの寸法は店に無いので Cherry MX と同じとして描いた。軸の色も店に無い",
                 "液晶（タッチ版）の厚さ: 資料に無い。仮に 4.6 mm（タッチ無し版の液晶と基板）。5.0 mm まで収まる",
                 "液晶の消費電流: タッチ版は資料に無い。タッチ無し版の最大 40 mA で電池を見積もった",
                 "ホットスワップソケットの厚さ 1.8 mm と外形: 一般的な値",

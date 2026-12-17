@@ -75,21 +75,29 @@ def _shell(s, base_w, base_z, wall, top_drop, edge_r, z_scale_h):
         rc = max(P.CORNER_BASE + (P.CORNER_TOP - P.CORNER_BASE) * z / z_scale_h - wall * 0.5, 0.3)
         return _ring(w, rc)
     hz = lambda q: s.h(q[:, 0], q[:, 1]) - top_drop                       # noqa: E731
+    # 縁の丸みは、斜めの側面（垂直から alpha 内へ傾く）に接する円弧にする。垂直な壁に接する 1/4 円にしていたときは、
+    # 丸みの始まりで側面が折れ、その上がまっすぐ延ばした線より外へふくらんだ（利用者が形を見て気づいた。2026-12-17）
+    alpha = np.arctan((P.BASE - P.TOP) / 2 / z_scale_h)
+    ca, sa = np.cos(alpha), np.sin(alpha)
     p0, _ = outline(base_z)
     ze = np.full(len(p0), s.height - top_drop - edge_r)
-    for _ in range(4):                                                    # 天面の縁の高さ（丸みの始まり）を、外形と合うまで求める
+    for _ in range(6):                                                    # 天面の縁の高さ（丸みの始まり）を、外形と合うまで求める
         pe = np.array([outline(z)[0][i] for i, z in enumerate(ze)])
-        ze = hz(pe) - edge_r
+        ne = np.array([outline(z)[1][i] for i, z in enumerate(ze)])
+        q_top = pe + ne * edge_r * ca                                     # 丸みの終わり（天面に水平に入る所）
+        ze = hz(q_top) - edge_r * (1 - sa)
     ne = np.array([outline(z)[1][i] for i, z in enumerate(ze)])
+    q_top = pe + ne * edge_r * ca
+    h_top = hz(q_top)
     rings = [np.c_[p0, np.full(len(p0), base_z)]]
     for t in (0.33, 0.66):
         pz = base_z + (ze - base_z) * t
         rings.append(np.c_[[outline(z)[0][i] for i, z in enumerate(pz)], pz])
     rings.append(np.c_[pe, ze])
-    if edge_r > 0:                                                        # 縁の丸み（側面から天面へ 1/4 の円弧）
-        for ph in np.radians(np.linspace(10, 90, 9)):
-            q = pe + ne * edge_r * (1 - np.cos(ph))
-            rings.append(np.c_[q, hz(q) - edge_r + edge_r * np.sin(ph)])
+    if edge_r > 0:                                                        # 縁の丸み（側面に接する向きから、天面で水平になるまでの円弧）
+        for ph in np.linspace(alpha, np.pi / 2, 10)[1:]:
+            q = pe + ne * edge_r * (ca - np.cos(ph))
+            rings.append(np.c_[q, h_top - edge_r * (1 - np.sin(ph))])
     q0 = rings[-1][:, :2]
     for f in np.linspace(0.92, 0.06, 14):                                 # 天面（中心へ縮めた輪）
         q = q0 * f

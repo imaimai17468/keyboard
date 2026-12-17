@@ -39,7 +39,7 @@ physical_ai の gadgets/keycap/（コミット 7eb65c0）から引き継いだ�
 
 ```
 cd sandsplit
-../.venv/bin/python scripts/keycap_export.py          # build/keycaps/ に 24 の 3MF と keycaps.json（どのキーにどれを使うか）
+../.venv/bin/python scripts/keycap_export.py          # build/keycaps/shapes/ に 24 の 3MF と keycaps.json（どのキーにどれを使うか）。試し刷りの板は build/keycaps/plates/、前にきれいに刷れた板の G-code は build/keycaps/reference/
 ../.venv/bin/python scripts/keycap_export.py --range  # 形の範囲の端も確かめる
 ../.venv/bin/python scripts/keycap_export.py --plate left top home bottom   # 形を 1 枚の板に並べる（L_top-home-bottom.3mf）
 ../.venv/bin/python scripts/keycap_export.py --dish-tilt left home          # 前にきれいに刷れた板に合わせた版（L_home_dish-tilt.gcode.3mf）
@@ -137,3 +137,8 @@ L_home-home_tilt-helix.gcode.3mf は剥がれずに刷り終わったが、+y �
 刷った G-code の上では、線が出た今の部品と出なかった前の部品の違いにならない。残っている違いは、1 層の時間（前は上向きの部品も並べて約 9.3 秒、今は約 7.6 秒）と、前の部品の 4 辺の面取り。前の部品にも薄い線があって見えていなかった可能性も残る。
 
 追記: physical_ai のセッションから、実際に刷った G-code（order/keycap_dish_tilt_success.gcode.3mf、plate_1.gcode の md5 1a1425865639b250e2f5321829895479）をもらって確かめた。スライサーの設定の値は今の版と全部同じだった。螺旋に書き換えたあとの斜めの部品でも、継ぎ目の動きと、輪が 1 mm より大きく変わる 4 層（z 7.32, 7.48, 8.44, 11.88、7.5〜11.3 mm）は、上のスライスし直しと同じだった。
+
+### 2026-12-17 成功版と同じ並べ方でも、今の形には線が出た（原因は形）
+
+成功版の G-code（keycap_dish_tilt_success.gcode.3mf）を今のフィラメントとプリンターで刷り直すと、ほぼきれいだった（少しがたつきはある）。フィラメントとプリンターの状態は原因ではない。
+次に、成功版と同じ並べ方（上向きの成功版の形 ＋ 斜めの今の L_home、L_home_dish-tilt.gcode.3mf、継ぎ目を寄せる変更とノズルを上げる変更は入れない）で刷ると、今の形にはいつもと同じ横線が出た。並べ方（1 層の時間）も原因ではなく、**原因は今のキーキャップの形**にある。成功版の形との違いは、下の 4 辺の面取りと天面の形。線が出るのは、斜めに置いたときに断面が U の字から箱に閉じる高さ（刷るときの z 8.0〜8.4）。

@@ -103,7 +103,7 @@ def test_key_map_points_every_key_to_its_class_file():
 
 def test_plate_of_different_shapes(tmp_path, monkeypatch, capsys):
     import keycap_export as E
-    monkeypatch.setattr(E, "OUT", tmp_path)
+    monkeypatch.setattr(E, "PLATES", tmp_path)
     assert E.plate("left", ["top", "home", "bottom"])
     assert (tmp_path / "L_top-home-bottom.3mf").exists()
     assert capsys.readouterr().out.count("→ OK") == 3

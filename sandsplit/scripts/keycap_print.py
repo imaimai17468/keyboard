@@ -87,7 +87,9 @@ class Pose:
 
 # 下の縁にサポートを付けるときの設定。木の形の枝が外の側面に触れたので普通の形にし、壁との横のすき間を広げる。
 # 螺旋の外壁は 1 層（0.08 mm）低い所から回り始めるので、サポートの上の面とのすき間を 2 層にして、その上を通らないようにする
-RIM_SUPPORT = {"support_type": "normal(auto)", "support_object_xy_distance": "0.65", "support_top_z_distance": "0.16"}
+RIM_SUPPORT = {"support_type": "normal(auto)", "support_object_xy_distance": "0.65", "support_top_z_distance": "0.16",
+               # 1 層目でサポートを形から離し、ブリム（幅 5 mm）を張る場所を空ける。0.2 のままだと 1 個だけの板でブリムが付かなかった
+               "support_object_first_layer_gap": "5.5"}
 RIM_EDGE = 0.8                       # 外の側面の下の端のうち、下の縁の続きとみなす高さ（使う向き）
 RIM_Z = 0.2                          # 下の縁（壁の先の下向きの面）とみなす高さ（使う向き）
 
@@ -286,7 +288,8 @@ def tilt_helix_plate(poses, name, out, labels=None, rim_support=False):
     xs = [128 + (i - (n - 1) / 2) * BOTH_PITCH for i in range(n)]
     regions = [(lambda x, y, c=c: abs(x - c) < 12 and abs(y - 128) < 12) for c in xs]
     def opts(p):
-        return dict(P.TILT_SUPPORT, **RIM_SUPPORT, _paint={"paint_supports": rim_paint(p)}) if rim_support else P.TILT_SUPPORT
+        o = dict(P.TILT_SUPPORT, **RIM_SUPPORT, _paint={"paint_supports": rim_paint(p)}) if rim_support else dict(P.TILT_SUPPORT)
+        return o
     items = [(lb, _Tess(p.m), (c, 128), opts(p)) for lb, p, c in zip(labels, poses, xs)] + [leveling_pad()]
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
@@ -319,4 +322,72 @@ def tilt_helix_plate(poses, name, out, labels=None, rim_support=False):
         print(f"{name} の {lb}: 螺旋にした層 {nrep}（輪が変わって残した層 {len(sk)}: z {', '.join(f'{z:.2f}' for z in sk)}）、ノズルが刷った所に当たる動き {len(hit)}、サポート（触れる点 "
               + "、".join(f"{k} {v}" for k, v in cnt.items()) + f"）、ブリム {'あり' if brim else 'なし'}、"
               f"刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}（書き換える前） → {'OK' if ok else 'NG'}")
+    return ok_all
+
+
+# 立てて（天面を上にして）刷る版（2026-12-17 に利用者が決めた）。斜めに置くと、断面が U の字から箱に閉じる高さで外壁に線が
+# 出て、成功版と同じ並べ方でも今の形では消えなかった。立てると断面はずっと四角の輪なので、外壁の螺旋が素直にかかる
+UPRIGHT_SEAM = (-1.0, 1.0)     # 螺旋の始まり（継ぎ目）を寄せる角（xy）。奥の左の角
+UPRIGHT_TOP_IN = 5.5           # 天面のうち、ノズルを面に沿わせる範囲（中心から x・y とも、mm）。天面 13 mm の半分から縁の丸み 1 mm を引いた所
+
+
+def upright_plate(kws, name, out, labels=None, support=False, contour=True):
+    """天面を上にして立てたキーキャップを x の向きに BOTH_PITCH の間隔で並べ、なめらかに刷る版と同じ刷り方（SMOOTH ＋ 外壁を先に刷る順）
+    でスライスし、外の面の外壁を螺旋に書き換え、天面の線のノズルの高さを天面の形（keycap_parts.Shape.h）に沿わせて .gcode.3mf に包む。
+    スライスする形は天面を層の厚みの半分だけ上げておく（zcontour の前提）。Bambu Studio でスライスし直さずにそのまま刷る。
+    contour=False: 天面を面に沿わせない（形はそのまま、天面は普通の層の段）。成功版の上向きの部品で、面に沿わせたくぼみの中に
+    段差が出たので、比べるための版。"""
+    from tools.print import bambu3mf, gcode_check, helix_wall, zcontour
+    from tools.print.slice import BAMBU
+
+    n = len(kws)
+    labels = labels or [f"{Path(name).name.split('.')[0]}_{i + 1}" for i in range(n)]
+    xs = [128 + (i - (n - 1) / 2) * BOTH_PITCH for i in range(n)]
+    regions = [(lambda x, y, c=c: abs(x - c) < 12 and abs(y - 128) < 12) for c in xs]
+    half = P.SMOOTH_LAYER / 2 if contour else 0.0
+    items = []
+    for lb, kw, c in zip(labels, kws, xs):
+        m = C.sculpted(C.Shape(**dict(kw, height=kw["height"] + half)), seat=0.0)
+        items.append((lb, _Tess(m), (c, 128), {"enable_support": "1" if support else "0", "support_type": "tree(auto)", "support_critical_regions_only": "1"}))
+    items.append(leveling_pad())
+    shapes = [C.Shape(**kw) for kw in kws]
+
+    def surface(x, y):
+        for c, s in zip(xs, shapes):
+            u, v = x - c, y - 128
+            if abs(u) < UPRIGHT_TOP_IN and abs(v) < UPRIGHT_TOP_IN:
+                return float(s.h(np.array([u]), np.array([v]))[0])
+        return None
+
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        base = bambu3mf.write(Path(d) / "plate.3mf", items, filament=FILAMENT, plate_name="keycap upright",
+                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall"), print_preset=P.SMOOTH_PRINT_PRESET)
+        subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, "--export-3mf", "sliced.gcode.3mf", str(base)], capture_output=True)
+        src = Path(d) / "sliced.gcode.3mf"
+        g = next(Path(d).glob("*.gcode"), None)
+        if not src.exists() or g is None:
+            print(f"{name}: スライスに失敗した → NG")
+            return False
+        text = g.read_text()
+        new, reps, skips = text, [], []
+        for reg in regions:
+            sk = []
+            new, rep = helix_wall.rewrite(new, HELIX_TURNS, region=reg, start_dir=UPRIGHT_SEAM, jump=HELIX_JUMP, skipped=sk)
+            reps.append(len(rep))
+            skips.append(sk)
+        new, changed = zcontour.rewrite(new, surface) if contour else (new, 0.0)
+        helix_wall.repack(src, out / name, new)
+    hits, _, _ = gcode_check.check(new, HELIX_NOZZLE_R)
+    tm = re.search(r"; total estimated time: ([^;\n]+)", text)
+    wt = re.search(r"; total filament weight \[g\] : ([\d.]+)", text)
+    ok_all = True
+    for lb, reg, nrep, sk in zip(labels, regions, reps, skips):
+        hit = [h for h in hits if reg(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
+        ok = nrep > 0 and not hit
+        ok_all = ok_all and ok
+        print(f"{name} の {lb}: 螺旋にした層 {nrep}（輪が変わって残した層 {len(sk)}: z {', '.join(f'{z:.2f}' for z in sk)}）、"
+              f"ノズルが刷った所に当たる動き {len(hit)} → {'OK' if ok else 'NG'}")
+    print(f"{name}: 天面で面に沿わせた線 {changed:.0f} mm、サポート {'あり' if support else 'なし'}、"
+          f"刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}（書き換える前）、{wt.group(1) if wt else '?'} g")
     return ok_all

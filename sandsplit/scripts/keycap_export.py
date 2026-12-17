@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""sandsplit のキーキャップを、分類（keycap_profile.py）ごとに 1 つずつ 3MF に書き、スライスして確かめる。
+
+  ../.venv/bin/python scripts/keycap_export.py            # build/keycaps/ に左手 12、右手 12 の 3MF と keycaps.json
+  ../.venv/bin/python scripts/keycap_export.py --range    # 形の範囲の端（keycap_params.SCULPT_CHECK）も確かめる
+
+3MF は Bambu Studio で開いてスライスし、そのまま刷る（G-code は書き換えない）。keycaps.json は、どのキーにどの 3MF を使うか。
+検査は、サポートがキートップか外の側面に触れたら NG（keycap_print.tilt_slice）。
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keycap_params as P  # noqa: E402
+import keycap_parts as C  # noqa: E402
+from keycap_print import Pose, tilt_slice  # noqa: E402
+from keycap_profile import CLASSES, key_class, mirror  # noqa: E402
+from layout import generate, load_params  # noqa: E402
+
+OUT = Path(__file__).resolve().parent.parent / "build" / "keycaps"
+
+
+def file_name(side: str, cls: str) -> str:
+    return f"{side[0].upper()}_{cls}.3mf"
+
+
+def key_map() -> dict:
+    """{"left": {キーの id: 3MF の名前}, "right": {...}}"""
+    params = load_params()
+    return {side: {k["id"]: file_name(side, key_class(k)) for k in generate(params, side)} for side in ("left", "right")}
+
+
+def main(check_range=False):
+    ok = True
+    for side in ("left", "right"):
+        for cls, kw in CLASSES.items():
+            kw = kw if side == "left" else mirror(kw)
+            s = C.Shape(**kw)
+            k = C.sculpted(s)
+            print(f"{side} {cls} [{s}] 塊 {len(k.decompose())} 個", flush=True)
+            ok = len(k.decompose()) == 1 and tilt_slice(Pose(s), file_name(side, cls), OUT) and ok
+    (OUT / "keycaps.json").write_text(json.dumps(key_map(), ensure_ascii=False, indent=1))
+    if check_range:
+        with tempfile.TemporaryDirectory() as d:
+            for i, kw in enumerate(P.SCULPT_CHECK):
+                s = C.Shape(**kw)
+                ok = tilt_slice(Pose(s), f"range_{i:02d}.3mf", Path(d)) and ok
+    print("すべて OK" if ok else "NG がある")
+    return ok
+
+
+if __name__ == "__main__":
+    sys.exit(0 if main("--range" in sys.argv) else 1)

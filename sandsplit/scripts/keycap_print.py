@@ -331,12 +331,24 @@ UPRIGHT_SEAM = (-1.0, 1.0)     # 螺旋の始まり（継ぎ目）を寄せる�
 UPRIGHT_TOP_IN = 5.5           # 天面のうち、ノズルを面に沿わせる範囲（中心から x・y とも、mm）。天面 13 mm の半分から縁の丸み 1 mm を引いた所
 
 
-def upright_plate(kws, name, out, labels=None, support=False, contour=True):
+# 立てた版で、G-code を書き換えずに設定だけで積層痕を減らすときに足す設定（--fine）
+UPRIGHT_FINE = {
+    "outer_wall_speed": "25",             # 外壁を遅く（40 → 25 mm/s）。線の太さと位置のむらを減らす
+    "outer_wall_acceleration": "500",     # 外壁の加速度（1000 → 500 mm/s²）
+    "precise_outer_wall": "1",            # 外壁と内壁の間隔を整え、外壁の線を外の面にそろえる（Bambu の「正確な壁」）
+    "slow_down_layer_time": "8",          # 1 層の最短時間（4 → 8 秒）。1 個だけだと上の層が冷え切らず、天面の縁がふくらむ
+    "ironing_type": "top",                # 天面のいちばん上の面にアイロンをかける（くぼみの坂の段には効かない）
+}
+
+
+def upright_plate(kws, name, out, labels=None, support=False, contour=False, plain=False, fine=False):
     """天面を上にして立てたキーキャップを x の向きに BOTH_PITCH の間隔で並べ、なめらかに刷る版と同じ刷り方（SMOOTH ＋ 外壁を先に刷る順）
     でスライスし、外の面の外壁を螺旋に書き換え、天面の線のノズルの高さを天面の形（keycap_parts.Shape.h）に沿わせて .gcode.3mf に包む。
     スライスする形は天面を層の厚みの半分だけ上げておく（zcontour の前提）。Bambu Studio でスライスし直さずにそのまま刷る。
-    contour=False: 天面を面に沿わせない（形はそのまま、天面は普通の層の段）。成功版の上向きの部品で、面に沿わせたくぼみの中に
-    段差が出たので、比べるための版。"""
+    contour: 天面を面に沿わせる。既定は沿わせない（形はそのまま、天面は普通の層の段。利用者が決めた）。成功版の上向きの部品で、
+    面に沿わせたくぼみの中に段差が出て、今の形でも天面にノズルが刷った所に当たる動きが出るため。
+    plain: G-code を書き換えない版。スライスする前のプロジェクトの 3MF（設定入り）をそのまま out/name に書く。Bambu Studio で
+    開いて普通にスライスして刷る（螺旋も面に沿わせる書き換えもしない）。検査は CLI でスライスした G-code で行う。"""
     from tools.print import bambu3mf, gcode_check, helix_wall, zcontour
     from tools.print.slice import BAMBU
 
@@ -362,7 +374,8 @@ def upright_plate(kws, name, out, labels=None, support=False, contour=True):
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
         base = bambu3mf.write(Path(d) / "plate.3mf", items, filament=FILAMENT, plate_name="keycap upright",
-                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall"), print_preset=P.SMOOTH_PRINT_PRESET)
+                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall", **(UPRIGHT_FINE if fine else {})),
+                              print_preset=P.SMOOTH_PRINT_PRESET)
         subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, "--export-3mf", "sliced.gcode.3mf", str(base)], capture_output=True)
         src = Path(d) / "sliced.gcode.3mf"
         g = next(Path(d).glob("*.gcode"), None)
@@ -371,13 +384,18 @@ def upright_plate(kws, name, out, labels=None, support=False, contour=True):
             return False
         text = g.read_text()
         new, reps, skips = text, [], []
-        for reg in regions:
-            sk = []
-            new, rep = helix_wall.rewrite(new, HELIX_TURNS, region=reg, start_dir=UPRIGHT_SEAM, jump=HELIX_JUMP, skipped=sk)
-            reps.append(len(rep))
-            skips.append(sk)
-        new, changed = zcontour.rewrite(new, surface) if contour else (new, 0.0)
-        helix_wall.repack(src, out / name, new)
+        if plain:
+            import shutil
+            shutil.copy(base, out / name)
+            reps, skips, changed = [1] * n, [[] for _ in range(n)], 0.0
+        else:
+            for reg in regions:
+                sk = []
+                new, rep = helix_wall.rewrite(new, HELIX_TURNS, region=reg, start_dir=UPRIGHT_SEAM, jump=HELIX_JUMP, skipped=sk)
+                reps.append(len(rep))
+                skips.append(sk)
+            new, changed = zcontour.rewrite(new, surface) if contour else (new, 0.0)
+            helix_wall.repack(src, out / name, new)
     hits, _, _ = gcode_check.check(new, HELIX_NOZZLE_R)
     tm = re.search(r"; total estimated time: ([^;\n]+)", text)
     wt = re.search(r"; total filament weight \[g\] : ([\d.]+)", text)
@@ -386,8 +404,9 @@ def upright_plate(kws, name, out, labels=None, support=False, contour=True):
         hit = [h for h in hits if reg(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
         ok = nrep > 0 and not hit
         ok_all = ok_all and ok
-        print(f"{name} の {lb}: 螺旋にした層 {nrep}（輪が変わって残した層 {len(sk)}: z {', '.join(f'{z:.2f}' for z in sk)}）、"
-              f"ノズルが刷った所に当たる動き {len(hit)} → {'OK' if ok else 'NG'}")
+        what = "G-code は書き換えない" if plain else \
+            f"螺旋にした層 {nrep}（輪が変わって残した層 {len(sk)}: z {', '.join(f'{z:.2f}' for z in sk)}）"
+        print(f"{name} の {lb}: {what}、ノズルが刷った所に当たる動き {len(hit)} → {'OK' if ok else 'NG'}")
     print(f"{name}: 天面で面に沿わせた線 {changed:.0f} mm、サポート {'あり' if support else 'なし'}、"
           f"刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}（書き換える前）、{wt.group(1) if wt else '?'} g")
     return ok_all

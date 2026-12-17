@@ -8,7 +8,7 @@
                                                                        # build/keycaps/plates/L_home_dish-tilt.gcode.3mf（螺旋。スライスし直さずに刷る）
   ../.venv/bin/python scripts/keycap_export.py --tilt-helix left home home [--rim-support]   # 斜めの部品だけを並べた螺旋の版
                                                                        # build/keycaps/plates/L_home-home_tilt-helix.gcode.3mf（スライスし直さずに刷る）
-  ../.venv/bin/python scripts/keycap_export.py --upright left home [--support] [--no-contour]   # 天面を上にして立てた版
+  ../.venv/bin/python scripts/keycap_export.py --upright left home [--support] [--contour]   # 天面を上にして立てた版（--contour で天面を面に沿わせる、--plain で書き換えない 3MF）
                                                                        # build/keycaps/plates/L_home_upright-sup.gcode.3mf（スライスし直さずに刷る）
 
 3MF は Bambu Studio で開いてスライスし、そのまま刷る（G-code は書き換えない）。keycaps.json は、どのキーにどの 3MF を使うか。
@@ -90,9 +90,13 @@ if __name__ == "__main__":
         s0 = side[0].upper()
         labels = [f"{s0}_{c}_{k + 1}" if classes.count(c) > 1 else f"{s0}_{c}" for k, c in enumerate(classes)]
         sup = "--support" in sys.argv
-        con = "--no-contour" not in sys.argv     # 天面を面に沿わせない版
-        sys.exit(0 if upright_plate(kws, f"{s0}_{'-'.join(classes)}_upright{'-sup' if sup else ''}{'' if con else '-flat'}.gcode.3mf",
-                                    PLATES, labels=labels, support=sup, contour=con) else 1)
+        con = "--contour" in sys.argv            # 天面を面に沿わせる版（既定は沿わせない）
+        plain = "--plain" in sys.argv            # G-code を書き換えない、普通にスライスする 3MF
+        fine = "--fine" in sys.argv              # 設定だけで積層痕を減らす（keycap_print.UPRIGHT_FINE）
+        tail = (f"-plain{'-fine' if fine else ''}.3mf" if plain
+                else f"{'-contour' if con else ''}{'-fine' if fine else ''}.gcode.3mf")
+        sys.exit(0 if upright_plate(kws, f"{s0}_{'-'.join(classes)}_upright{'-sup' if sup else ''}{tail}",
+                                    PLATES, labels=labels, support=sup, contour=con, plain=plain, fine=fine) else 1)
     if "--dish-tilt" in sys.argv:
         i = sys.argv.index("--dish-tilt")
         side, cls = sys.argv[i + 1], sys.argv[i + 2]

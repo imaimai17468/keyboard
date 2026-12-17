@@ -99,3 +99,11 @@ def test_key_map_points_every_key_to_its_class_file():
         assert len(m[side]) == 18 and len(set(m[side].values())) == 12
         assert all(v.startswith(side[0].upper() + "_") for v in m[side].values())
     assert m["left"]["t1"] == "L_thumb_home.3mf" and m["right"]["c4r0"] == "R_top_inner.3mf"
+
+
+def test_plate_of_different_shapes(tmp_path, monkeypatch, capsys):
+    import keycap_export as E
+    monkeypatch.setattr(E, "OUT", tmp_path)
+    assert E.plate("left", ["top", "home", "bottom"])
+    assert (tmp_path / "L_top-home-bottom.3mf").exists()
+    assert capsys.readouterr().out.count("→ OK") == 3

@@ -41,7 +41,7 @@ physical_ai の gadgets/keycap/（コミット 7eb65c0）から引き継いだ�
 cd sandsplit
 ../.venv/bin/python scripts/keycap_export.py          # build/keycaps/ に 24 の 3MF と keycaps.json（どのキーにどれを使うか）
 ../.venv/bin/python scripts/keycap_export.py --range  # 形の範囲の端も確かめる
-../.venv/bin/python scripts/keycap_export.py --plate left home 3   # 同じ形を 1 枚の板に 3 つ並べる（L_home_x3.3mf）
+../.venv/bin/python scripts/keycap_export.py --plate left top home bottom   # 形を 1 枚の板に並べる（L_top-home-bottom.3mf）
 ```
 
 ## まだ確かめていないこと
@@ -81,4 +81,5 @@ cd sandsplit
 面取りとブリムの 2 つを直しても外れたので、前にうまく刷れた斜めの版との違いを調べた。前の版は同じ板に 2 個並べていた。今の L_home は 1 個だけで、1 層が約 4 秒（材料の設定の下限 slow_down_layer_time）しかなく、刷った所が冷え切らないうちに次の層が重なる。反り上がった所にノズルが当たって剥がした、と考えた（確かめてはいない）。
 利用者が、同じ形を 1 枚の板に並べて刷ることにし、数は 3 個（L_home は薬指・中指・人差し指で 3 個要る）にした。L_home_x3.3mf は y の向きに 30 mm 間隔で並べ、1 層は約 11 秒、刷る時間は 56 分 54 秒、3.69 g。サポートの検査は 1 個ずつかけ、3 つとも OK。
 3 個でも外れたら、斜めに置く刷り方そのものの余裕が足りないとみて、天面を上にして立てて刷る方法に切り替える。
+並べる形は、利用者の提案で、同じ形 3 つではなく中指の列の 3 つ（L_top、L_home、L_bottom）にした。手前から奥への曲線がいちばん違い、刷れたらスイッチに付けて指を上下に動かした感じを確かめられる。L_top-home-bottom.3mf は 1 時間 0 分 20 秒、3.95 g。3 つともサポートの検査は OK。
 

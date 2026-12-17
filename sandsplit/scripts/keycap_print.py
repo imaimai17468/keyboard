@@ -128,9 +128,9 @@ def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
              "そのほか": int(rest.sum())}, brim, len(pts))
 
 
-def tilt_slice(poses, name, out):
+def tilt_slice(poses, name, out, labels=None):
     """斜めの版の 3MF を out/<name> に書き、Bambu Studio の CLI でスライスして確かめる。poses は 1 つの Pose か、そのリスト
-    （1 枚の板に y の向きに MULTI_PITCH の間隔で並べる）。キーキャップごとに、サポートが形に触れる点を数え、
+    （1 枚の板に y の向きに MULTI_PITCH の間隔で並べる）。labels は並べた部品の名前（Bambu Studio の画面に出る）。キーキャップごとに、サポートが形に触れる点を数え、
     キートップか外の側面に触れたら NG（跡が見える所）。サポートとブリムがあること、刷る時間と材料の重さも出す。"""
     from tools.print import bambu3mf
     from tools.print.slice import BAMBU
@@ -138,7 +138,8 @@ def tilt_slice(poses, name, out):
     poses = poses if isinstance(poses, list) else [poses]
     n, stem = len(poses), Path(name).stem
     centers = [(128.0, 128.0 + (i - (n - 1) / 2) * P.MULTI_PITCH) for i in range(n)]
-    items = [(stem if n == 1 else f"{stem}_{i + 1}", _Tess(p.m), c, {}) for i, (p, c) in enumerate(zip(poses, centers))]
+    labels = labels or ([stem] if n == 1 else [f"{stem}_{i + 1}" for i in range(n)])
+    items = [(lb, _Tess(p.m), c, {}) for lb, p, c in zip(labels, poses, centers)]
     out.mkdir(parents=True, exist_ok=True)
     path = bambu3mf.write(out / name, items + [leveling_pad()], filament=FILAMENT,
                           plate_name="keycap tilt", process=dict(SMOOTH, **P.TILT_SUPPORT, **P.TILT_BRIM), print_preset=P.SMOOTH_PRINT_PRESET)
@@ -156,7 +157,7 @@ def tilt_slice(poses, name, out):
         cnt, brim, n_sup = support_contacts(text, p, c, P.MULTI_PITCH / 2)
         ok = cnt["キートップ"] == 0 and cnt["外の側面"] == 0 and n_sup > 0 and brim > 0
         ok_all = ok_all and ok
-        label = name if n == 1 else f"{name} の {i + 1} 個目"
+        label = name if n == 1 else f"{name} の {labels[i]}"
         print(f"{label}: サポート {P.TILT_SUPPORT.get('support_type')}（触れる点 " + "、".join(f"{k} {v}" for k, v in cnt.items())
               + f"）、ブリム {'あり' if brim else 'なし'}、刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}、"
               + f"{wt.group(1) if wt else '?'} g → {'OK' if ok else 'NG'}")

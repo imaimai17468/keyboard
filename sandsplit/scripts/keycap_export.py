@@ -3,7 +3,7 @@
 
   ../.venv/bin/python scripts/keycap_export.py            # build/keycaps/ に左手 12、右手 12 の 3MF と keycaps.json
   ../.venv/bin/python scripts/keycap_export.py --range    # 形の範囲の端（keycap_params.SCULPT_CHECK）も確かめる
-  ../.venv/bin/python scripts/keycap_export.py --plate left home 3   # 同じ形を 1 枚の板に 3 つ並べた build/keycaps/L_home_x3.3mf
+  ../.venv/bin/python scripts/keycap_export.py --plate left top home bottom   # 形を 1 枚の板に並べた build/keycaps/L_top-home-bottom.3mf
 
 3MF は Bambu Studio で開いてスライスし、そのまま刷る（G-code は書き換えない）。keycaps.json は、どのキーにどの 3MF を使うか。
 検査は、サポートがキートップか外の側面に触れたら NG（keycap_print.tilt_slice）。
@@ -54,14 +54,15 @@ def main(check_range=False):
     return ok
 
 
-def plate(side: str, cls: str, n: int) -> bool:
-    """同じ形を 1 枚の板に n 個並べた 3MF（1 層の時間が n 倍に延び、刷った所が冷えてから次の層が載る）。"""
-    kw = CLASSES[cls] if side == "left" else mirror(CLASSES[cls])
-    return tilt_slice([Pose(C.Shape(**kw)) for _ in range(n)], f"{side[0].upper()}_{cls}_x{n}.3mf", OUT)
+def plate(side: str, classes: list[str]) -> bool:
+    """形を 1 枚の板に並べた 3MF（1 層の時間が並べた数だけ延び、刷った所が冷えてから次の層が載る）。"""
+    kws = [CLASSES[c] if side == "left" else mirror(CLASSES[c]) for c in classes]
+    return tilt_slice([Pose(C.Shape(**kw)) for kw in kws], f"{side[0].upper()}_{'-'.join(classes)}.3mf", OUT,
+                      labels=[f"{side[0].upper()}_{c}" for c in classes])
 
 
 if __name__ == "__main__":
     if "--plate" in sys.argv:
         i = sys.argv.index("--plate")
-        sys.exit(0 if plate(sys.argv[i + 1], sys.argv[i + 2], int(sys.argv[i + 3])) else 1)
+        sys.exit(0 if plate(sys.argv[i + 1], sys.argv[i + 2:]) else 1)
     sys.exit(0 if main("--range" in sys.argv) else 1)

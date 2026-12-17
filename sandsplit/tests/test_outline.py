@@ -6,7 +6,7 @@ from build123d import Face
 
 from conftest import poly
 from layout import generate, keycap_corners
-from outline import PILLAR_D, module_window, module_window_rect, outline, screw_points, xiao_rect
+from outline import FOOT_D, PILLAR_D, XIAO_USB_OUT, foot_points, module_window, module_window_rect, outline, screw_points, xiao_rect
 
 PARAMS = json.loads((Path(__file__).resolve().parent.parent / "data" / "layout_params.json").read_text())
 SIDES = ["left", "right"]
@@ -86,3 +86,34 @@ def test_right_outline_is_mirror():
     l = outline(generate(PARAMS, "left"), "left")
     r = outline(generate(PARAMS, "right"), "right")
     assert sorted((round(-x, 6), round(y, 6)) for x, y in l) == sorted((round(x, 6), round(y, 6)) for x, y in r)
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_usb_port_reaches_past_outline(side):  # USB-C の口が外形より外に出て、プラグの根元が基板の縁に当たらない
+    keys = generate(PARAMS, side)
+    xs = [p[0] for p in outline(keys, side)]
+    r = xiao_rect(keys, side)
+    if side == "left":
+        assert r[1] + XIAO_USB_OUT >= max(xs) + 0.3
+    else:
+        assert r[0] - XIAO_USB_OUT <= min(xs) - 0.3
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_feet_inside_and_clear_of_screws(side):  # ゴム足は底板の内側に収まり、皿ネジの頭（φ3.8）に重ならない
+    keys = generate(PARAMS, side)
+    o = poly(outline(keys, side))
+    feet = foot_points(keys, side)
+    assert len(feet) == 4
+    for x, y in feet:
+        c = circle(x, y, FOOT_D)
+        assert inter_area(o, c) == pytest.approx(c.area, rel=1e-3)
+        assert boundary_dist(o, c) >= 1.0 - 1e-6
+        for sx, sy in screw_points(keys, side):
+            assert ((x - sx) ** 2 + (y - sy) ** 2) ** 0.5 >= FOOT_D / 2 + 1.9 + 0.5
+
+
+def test_right_feet_are_mirror():
+    l = foot_points(generate(PARAMS, "left"), "left")
+    r = foot_points(generate(PARAMS, "right"), "right")
+    assert [(round(-x, 6), round(y, 6)) for x, y in l] == [(round(x, 6), round(y, 6)) for x, y in r]

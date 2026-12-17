@@ -22,7 +22,8 @@ PILLAR_D = 4.5                      # M2 のスペーサーの柱
 PILLAR_EDGE = 1.0                   # 柱から外形まで
 XIAO_L, XIAO_W = 21.0, 17.8
 XIAO_USB_OUT = 1.0                  # USB-C が基板の端から出る長さ
-XIAO_EDGE = 0.5                     # USB-C の先から外形まで
+USB_PAST = 0.5                      # USB-C の口の先を外形より外へ出す長さ（プラグの根元を基板の縁に当てない）
+XIAO_MARGIN = 0.5                   # XIAO の基板から外形まで（最小）
 WEB = 3.0                           # モジュールの穴と XIAO の穴の間に残すプレートの幅
 
 
@@ -78,8 +79,8 @@ def _pillars_left(keys):
 
 def xiao_rect_left(keys):
     wx0, wx1, wy0, wy1 = _window_left(keys)
-    x_end = wx1 + PILLAR_D / 2 + 0.5 + PILLAR_D / 2 + PILLAR_EDGE - XIAO_EDGE   # 外形の右の端（柱で決まる）から XIAO_EDGE 内側
-    x1 = x_end - XIAO_USB_OUT
+    edge = wx1 + PILLAR_D / 2 + 0.5 + PILLAR_D / 2 + PILLAR_EDGE   # 外形の右の端（モジュールの右の柱で決まる）
+    x1 = edge + USB_PAST - XIAO_USB_OUT
     y0 = wy1 + FIT + WEB + FIT
     return (x1 - XIAO_L, x1, y0, y0 + XIAO_W)
 
@@ -127,11 +128,30 @@ def outline(keys, side):
     for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
         pts += _circle_pts(x, y, WINDOW_RIM)
     a0, a1, b0, b1 = xiao_rect_left(lk)
-    for x, y in ((a0, b0), (a1 + XIAO_USB_OUT, b0), (a1 + XIAO_USB_OUT, b1), (a0, b1)):
-        pts += _circle_pts(x, y, XIAO_EDGE)
+    for x, y in ((a0, b0), (a1, b0), (a1, b1), (a0, b1)):      # USB-C の口は外形の外へ出すので含めない
+        pts += _circle_pts(x, y, XIAO_MARGIN)
     for x, y in _pillars_left(lk):
         pts += _circle_pts(x, y, PILLAR_D / 2 + PILLAR_EDGE)
     hull = _hull(pts)
     if side == "right":
         hull = [(-x, y) for x, y in reversed(hull)]
     return hull
+
+
+FOOT_D = 8.0                        # 丸いゴム足 φ8
+FOOT_PILLARS = (0, 5, 2, 7)         # 足を寄せる柱: 小指の上、モジュールの右上、小指の下、XIAO の下
+FOOT_INSET = 7.0                    # 柱から外形の中心へ寄せる距離（皿ネジの頭 φ3.8 と重ならない）
+
+
+def foot_points(keys, side):
+    """ゴム足の位置。四隅の柱から外形の中心へ FOOT_INSET 寄せる。"""
+    lk = _left(keys, side)
+    ol = outline(lk, "left")
+    cx, cy = sum(p[0] for p in ol) / len(ol), sum(p[1] for p in ol) / len(ol)
+    pil = _pillars_left(lk)
+    out = []
+    for i in FOOT_PILLARS:
+        x, y = pil[i]
+        d = math.hypot(cx - x, cy - y)
+        out.append((x + (cx - x) * FOOT_INSET / d, y + (cy - y) * FOOT_INSET / d))
+    return [(-x, y) if side == "right" else (x, y) for x, y in out]

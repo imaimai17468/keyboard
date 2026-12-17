@@ -13,7 +13,7 @@ from build123d import Location, Plane, Polyline, Pos, Rot, Shape, extrude, make_
 
 import parts as P
 from layout import generate, keycap_corners, load_params
-from outline import FIT, PILLAR_D, module_window_rect, outline, screw_points, xiao_rect
+from outline import FIT, PILLAR_D, foot_points, module_window_rect, outline, screw_points, xiao_rect
 from stackup import zlevels
 
 Part = tuple  # (name, shape, color, category)
@@ -135,9 +135,7 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     add("battery", _at(P.battery(bl, bw, bt), wc[0], bat_y, z=z["bottom1"]), "battery")
 
     # ゴム足（底板より下に出るのはこれだけ）
-    xs = [x for x, _ in ol]
-    ys = [y for _, y in ol]
-    for i, (fx, fy) in enumerate([(min(xs) + 8, min(ys) + 12), (max(xs) - 8, min(ys) + 12), (min(xs) + 8, max(ys) - 20), (max(xs) - 12, max(ys) - 20)]):
+    for i, (fx, fy) in enumerate(foot_points(keys, side)):
         add(f"foot{i}", _at(P.rubber_foot(), fx, fy, z=z["bottom0"]), "foot")
     return out
 

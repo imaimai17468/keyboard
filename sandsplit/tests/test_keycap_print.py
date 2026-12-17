@@ -17,9 +17,9 @@ def _on_bed(pose, q):
 
 def test_support_next_to_the_seat_chamfer_is_not_an_outer_side_contact():
     # 面取りした面（板に着く面）の上の点は、外の側面ではなく「板に着く面」に数える
-    pose = Pose(Shape(height=10.0, fb="tilted", rim_l=0.6))
-    x = KP.BASE / 2 - KP.SEAT_CHAMFER / 2
-    q = np.array([[x, y, KP.SEAT_CHAMFER / 2 - 0.05] for y in np.linspace(-4, 4, 5)])
+    pose = Pose(Shape(height=10.0, fb="tilted", rim_l=0.6), seat=KP.WALL)
+    x = KP.BASE / 2 - KP.WALL / 2
+    q = np.array([[x, y, KP.WALL / 2 - 0.05] for y in np.linspace(-4, 4, 5)])
     cnt, _brim, n = support_contacts(_gcode(_on_bed(pose, q)), pose)
     assert n == 4                                  # 1 点目は移動だけ（材料を出さない）
     assert cnt["外の側面"] == 0 and cnt["板に着く面"] >= 3

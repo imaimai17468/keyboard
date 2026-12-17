@@ -69,9 +69,10 @@ class Pose:
     回さないと外の側面にサポートが触れた）。板の上の点 p と使う向きの点 q は p = R q + off でつながる
     （板の中心 (128, 128) に置き、いちばん低い所が z = 0）。"""
 
-    def __init__(self, shape):
+    def __init__(self, shape, seat=None):
         self.shape = shape
-        self.k = C.sculpted(shape)
+        self.seat = P.SEAT_CHAMFER if seat is None else seat     # 下の端の面取り（keycap_parts.sculpted の seat）
+        self.k = C.sculpted(shape, seat=self.seat)
         zr = 180.0 if shape.right_higher() else 0.0
         self.R = _rot_y(P.TILT_ANGLE) @ _rot_z(zr)
         mr = self.k.rotate([0, 0, zr]).rotate([0, P.TILT_ANGLE, 0])
@@ -121,7 +122,7 @@ def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
     # 下の端の辺の面取り（板に着く面。keycap_parts.sculpted の seat）。スイッチに付けると見えないので、外の側面に数えない
     a = np.radians(P.TILT_ANGLE)
     n_seat = np.array([(-1 if s.right_higher() else 1) * np.sin(a), 0.0, -np.cos(a)])
-    seat = ~top & ~stem & (nn @ n_seat > 0.98) & (cp[:, 2] < P.SEAT_CHAMFER + 0.2)
+    seat = ~top & ~stem & (nn @ n_seat > 0.98) & (cp[:, 2] < pose.seat + 0.2) if pose.seat > 0 else np.zeros(len(cp), bool)
     side = ~top & ~stem & ~seat & ((nn[:, 0] * cp[:, 0] + nn[:, 1] * cp[:, 1]) > 0) & (np.abs(nn[:, 2]) < 0.9)
     rest = ~top & ~stem & ~seat & ~side
     return ({"キートップ": int(top.sum()), "外の側面": int(side.sum()), "板に着く面": int(seat.sum()), "軸": int(stem.sum()),

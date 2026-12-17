@@ -84,9 +84,10 @@ class Pose:
         return (np.atleast_2d(p) - self.off) @ self.R
 
 
-def support_contacts(text, pose):
+def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
     """スライスした G-code のサポートの線の点（板の上の位置）を使う向きの形の座標に戻し、形に触れる点を、
-    使う向きの形の面（キートップ、外の側面、軸、そのほかの空洞の中）に分けて数える。ブリムの線の数も返す。"""
+    使う向きの形の面（キートップ、外の側面、軸、そのほかの空洞の中）に分けて数える。ブリムの線の数も返す。
+    板に複数並べたときは、center（置いた所の中心）のまわり（x ±20、y ±half）の線だけを数える。"""
     import trimesh
     from scipy.spatial import cKDTree
 
@@ -100,9 +101,10 @@ def support_contacts(text, pose):
             v = dict(re.findall(r"([XYZE])(-?[\d.]+)", code))
             x, y, z = float(v.get("X", x)), float(v.get("Y", y)), float(v.get("Z", z))
             # XY の動きがある線だけ（外壁の刷り始めの押し戻し G1 E は線の種類の印の前に書かれ、前の線の種類に数えてしまう）
-            if cur and "E" in v and float(v["E"]) > 0 and ("X" in v or "Y" in v) and abs(x - 128) < 20:
+            if cur and "E" in v and float(v["E"]) > 0 and ("X" in v or "Y" in v) and abs(x - center[0]) < 20 \
+                    and abs(y - center[1]) < half:
                 if cur.startswith("Support"):
-                    pts.append((x, y, z))
+                    pts.append((x - (center[0] - 128), y - (center[1] - 128), z))   # 板の中心に置いたときの位置に戻す
                 brim += cur == "Brim"
     if not pts:
         return {"キートップ": 0, "外の側面": 0, "板に着く面": 0, "軸": 0, "そのほか": 0}, brim, 0
@@ -126,14 +128,19 @@ def support_contacts(text, pose):
              "そのほか": int(rest.sum())}, brim, len(pts))
 
 
-def tilt_slice(pose, name, out):
-    """斜めの版の 3MF を out/<name> に書き、Bambu Studio の CLI でスライスして確かめる。サポートが形に触れる点を数え、
+def tilt_slice(poses, name, out):
+    """斜めの版の 3MF を out/<name> に書き、Bambu Studio の CLI でスライスして確かめる。poses は 1 つの Pose か、そのリスト
+    （1 枚の板に y の向きに MULTI_PITCH の間隔で並べる）。キーキャップごとに、サポートが形に触れる点を数え、
     キートップか外の側面に触れたら NG（跡が見える所）。サポートとブリムがあること、刷る時間と材料の重さも出す。"""
     from tools.print import bambu3mf
     from tools.print.slice import BAMBU
 
+    poses = poses if isinstance(poses, list) else [poses]
+    n, stem = len(poses), Path(name).stem
+    centers = [(128.0, 128.0 + (i - (n - 1) / 2) * P.MULTI_PITCH) for i in range(n)]
+    items = [(stem if n == 1 else f"{stem}_{i + 1}", _Tess(p.m), c, {}) for i, (p, c) in enumerate(zip(poses, centers))]
     out.mkdir(parents=True, exist_ok=True)
-    path = bambu3mf.write(out / name, [(Path(name).stem, _Tess(pose.m), (128, 128), {}), leveling_pad()], filament=FILAMENT,
+    path = bambu3mf.write(out / name, items + [leveling_pad()], filament=FILAMENT,
                           plate_name="keycap tilt", process=dict(SMOOTH, **P.TILT_SUPPORT, **P.TILT_BRIM), print_preset=P.SMOOTH_PRINT_PRESET)
     with tempfile.TemporaryDirectory() as d:
         subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, str(path)], capture_output=True)
@@ -142,11 +149,15 @@ def tilt_slice(pose, name, out):
     if not text:
         print(f"{name}: スライスに失敗した → NG")
         return False
-    cnt, brim, n_sup = support_contacts(text, pose)
     tm = re.search(r"; total estimated time: ([^;\n]+)", text)
     wt = re.search(r"; total filament weight \[g\] : ([\d.]+)", text)
-    ok = cnt["キートップ"] == 0 and cnt["外の側面"] == 0 and n_sup > 0 and brim > 0
-    print(f"{name}: サポート {P.TILT_SUPPORT.get('support_type')}（触れる点 " + "、".join(f"{k} {v}" for k, v in cnt.items())
-          + f"）、ブリム {'あり' if brim else 'なし'}、刷る時間 {tm.group(1).strip() if tm else '不明'}、{wt.group(1) if wt else '?'} g"
-          + f" → {'OK' if ok else 'NG'}")
-    return ok
+    ok_all = True
+    for i, (p, c) in enumerate(zip(poses, centers)):
+        cnt, brim, n_sup = support_contacts(text, p, c, P.MULTI_PITCH / 2)
+        ok = cnt["キートップ"] == 0 and cnt["外の側面"] == 0 and n_sup > 0 and brim > 0
+        ok_all = ok_all and ok
+        label = name if n == 1 else f"{name} の {i + 1} 個目"
+        print(f"{label}: サポート {P.TILT_SUPPORT.get('support_type')}（触れる点 " + "、".join(f"{k} {v}" for k, v in cnt.items())
+              + f"）、ブリム {'あり' if brim else 'なし'}、刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}、"
+              + f"{wt.group(1) if wt else '?'} g → {'OK' if ok else 'NG'}")
+    return ok_all

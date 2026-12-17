@@ -63,3 +63,17 @@ def test_brim_is_fused_to_the_keycap_on_the_first_layer(tmp_path):
             x, y = nx, ny
     d, _ = cKDTree(pts["Brim"]).query(pts["Outer wall"])
     assert np.median(d) <= 0.52                    # 1 層目の線の幅 0.5 mm で触れ合う。すき間 0.1 mm と象の足の補正 0.15 mm では約 0.73 mm
+
+
+def test_three_keycaps_on_one_plate_are_each_checked(tmp_path, capsys):
+    # 1 枚の板に同じ形を 3 つ並べ、1 個ずつサポートの検査をする。1 個だけだと 1 層が約 4 秒で冷え切らず、途中で外れた
+    import json
+    import zipfile
+
+    from keycap_print import tilt_slice
+    poses = [Pose(Shape(height=7.5)) for _ in range(3)]
+    assert tilt_slice(poses, "three.3mf", tmp_path)
+    out = capsys.readouterr().out
+    assert out.count("→ OK") == 3
+    z = zipfile.ZipFile(tmp_path / "three.3mf")
+    assert sum(n.startswith("3D/Objects/object_") for n in z.namelist()) == 4    # キーキャップ 3 つとレベリングの四角

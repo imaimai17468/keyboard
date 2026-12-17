@@ -60,23 +60,36 @@ def test_rows_by_finger_motion():  # ホームがいちばん低い。上段は�
 
 
 def test_columns_by_finger_role():
+    # 指で押すキーは全部、左右の縁を上げた円筒のくぼみ。小指は外の縁、内側の列は内の縁を反対側より高くする
+    from keycap_profile import DISH
     for side, outer, inner in (("left", "rim_l", "rim_r"), ("right", "rim_r", "rim_l")):
         k = by_pos(side)
         for r in range(3):
+            for c in range(5):
+                kw = shape_kwargs(k[(c, r)], side)
+                assert min(kw.get("rim_l", 0), kw.get("rim_r", 0)) >= DISH
             pinky, ring, idx_in = (shape_kwargs(k[(c, r)], side) for c in (0, 1, 4))
             assert pinky["height"] > ring["height"]                  # 小指は短いので高く
-            assert pinky.get(outer, 0) > 0 and pinky.get(inner, 0) == 0   # 小指の外の縁
-            assert idx_in.get(inner, 0) > 0 and idx_in.get(outer, 0) == 0  # 内側の列の内の縁（人差し指の止まり）
-            assert ring.get("rim_l", 0) == ring.get("rim_r", 0) == 0
+            assert pinky[outer] > pinky[inner]                       # 小指の外の縁
+            assert idx_in[inner] > idx_in[outer]                     # 内側の列の内の縁（人差し指の止まり）
+            assert ring["rim_l"] == ring["rim_r"]
 
 
-def test_thumbs():  # 中央がホームで両方の縁をくぼませ、外側と内側は動く先の縁を上げる
+def test_top_row_is_one_mm_above_home():
+    k = by_pos("left")
+    for c in range(5):
+        assert shape_kwargs(k[(c, 0)], "left")["height"] - shape_kwargs(k[(c, 1)], "left")["height"] == pytest.approx(1.0)
+
+
+def test_thumbs():  # 中央がホームで両方の縁をくぼませ、外側と内側は動く先の縁を高くする。3 つとも天面を手前に向ける
     for side, finger, end in (("left", "rim_l", "rim_r"), ("right", "rim_r", "rim_l")):
         k = by_pos(side)
         outer, home, inner = (shape_kwargs(k[(c, 3)], side) for c in (2, 3, 4))
-        assert home.get("rim_l", 0) > 0 and home.get("rim_r", 0) > 0
-        assert outer.get(finger, 0) > 0 and outer.get(end, 0) == 0
-        assert inner.get(end, 0) > 0 and inner.get(finger, 0) == 0
+        assert home["rim_l"] == home["rim_r"] > 0
+        assert outer[finger] > outer[end]
+        assert inner[end] > inner[finger]
+        for kw in (outer, home, inner):
+            assert _fb(kw)[4] > _fb(kw)[0]
 
 
 def test_key_map_points_every_key_to_its_class_file():

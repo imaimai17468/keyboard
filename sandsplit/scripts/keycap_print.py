@@ -105,7 +105,7 @@ def support_contacts(text, pose):
                     pts.append((x, y, z))
                 brim += cur == "Brim"
     if not pts:
-        return {"キートップ": 0, "外の側面": 0, "軸": 0, "そのほか": 0}, brim, 0
+        return {"キートップ": 0, "外の側面": 0, "板に着く面": 0, "軸": 0, "そのほか": 0}, brim, 0
     q = pose.to_key(np.array(pts))
     v, tt = mesh_arrays(k)
     km = trimesh.Trimesh(v, tt, process=False)
@@ -116,9 +116,14 @@ def support_contacts(text, pose):
     r = np.hypot(cp[:, 0], cp[:, 1])
     top = (cp[:, 2] > s.h(cp[:, 0], cp[:, 1]) - s.edge_r - 0.1) & (nn[:, 2] > 0.3)   # 天面と縁の丸み
     stem = ~top & (r < P.STEM_D / 2 + P.STEM_FLARE + 0.6)
-    side = ~top & ~stem & ((nn[:, 0] * cp[:, 0] + nn[:, 1] * cp[:, 1]) > 0) & (np.abs(nn[:, 2]) < 0.9)
-    rest = ~top & ~stem & ~side
-    return {"キートップ": int(top.sum()), "外の側面": int(side.sum()), "軸": int(stem.sum()), "そのほか": int(rest.sum())}, brim, len(pts)
+    # 下の端の辺の面取り（板に着く面。keycap_parts.sculpted の seat）。スイッチに付けると見えないので、外の側面に数えない
+    a = np.radians(P.TILT_ANGLE)
+    n_seat = np.array([(-1 if s.right_higher() else 1) * np.sin(a), 0.0, -np.cos(a)])
+    seat = ~top & ~stem & (nn @ n_seat > 0.98) & (cp[:, 2] < P.SEAT_CHAMFER + 0.2)
+    side = ~top & ~stem & ~seat & ((nn[:, 0] * cp[:, 0] + nn[:, 1] * cp[:, 1]) > 0) & (np.abs(nn[:, 2]) < 0.9)
+    rest = ~top & ~stem & ~seat & ~side
+    return ({"キートップ": int(top.sum()), "外の側面": int(side.sum()), "板に着く面": int(seat.sum()), "軸": int(stem.sum()),
+             "そのほか": int(rest.sum())}, brim, len(pts))
 
 
 def tilt_slice(pose, name, out):

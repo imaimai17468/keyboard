@@ -111,7 +111,7 @@ def _shell(s, base_w, base_z, wall, top_drop, edge_r, z_scale_h):
     return m if m.volume() > 0 else Manifold(Mesh(vert_properties=verts.astype(np.float32), tri_verts=np.array(tris, dtype=np.uint32)[:, ::-1]))
 
 
-def sculpted(s=None, stem_d=P.STEM_D, stem_gap=P.STEM_GAP):
+def sculpted(s=None, stem_d=P.STEM_D, stem_gap=P.STEM_GAP, seat=P.SEAT_CHAMFER):
     """使う向きの、行ごとに天面の形を変えられるキーキャップ（斜めに刷る版）。天面は s.h の面で、側面との境目を s.edge_r で
     丸める。天板の裏は天面を TOP_T 下げた面。側面の壁は外形から WALL 内に入れる。"""
     s = s or Shape()
@@ -129,4 +129,10 @@ def sculpted(s=None, stem_d=P.STEM_D, stem_gap=P.STEM_GAP):
     m += stem ^ outer
     for a, b in (P.CROSS, P.CROSS[::-1]):
         m -= Manifold.cube([a, b, z_low - stem_gap + 0.1]).translate([-a / 2, -b / 2, stem_gap - 0.1])
+    if seat > 0:
+        # 斜めに刷るとき板に着く辺（右の縁が高い形は 180° 回して置くので -x、ほかは +x）を、傾ける角度 TILT_ANGLE で面取りする
+        side = -1 if s.right_higher() else 1
+        d = (P.BASE / 2 - seat) * np.cos(np.radians(P.TILT_ANGLE))
+        cut = Manifold.cube([200, 200, 200], True).translate([100 + d, 0, 0])
+        m -= cut.rotate([0, P.TILT_ANGLE if side > 0 else 180 - P.TILT_ANGLE, 0])
     return Manifold.compose([p for p in m.decompose() if p.volume() > 1e-3])

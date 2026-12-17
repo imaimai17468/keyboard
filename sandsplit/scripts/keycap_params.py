@@ -44,6 +44,10 @@ PAD_OFFSET = 100.0
 # 軸の下の端は層の上で宙に浮いた所から始まるので、空洞の中の軸にサポートが付く（Bambu Studio の tree(auto)、設定の既定値のまま）。
 # G-code は書き換えない（利用者が決めた。0.08 mm の層のままでよい）。Bambu Studio で開いてスライスし、そのまま刷る
 TILT_ANGLE = 45
+# 斜めに置いたとき板に着く、下の端の辺の面取り（mm、下の端の面で測った幅）。面取りなしでは板に着くのが幅 0.15 mm の線だけで、
+# 刷っている途中でブリムごと板から剥がれた（利用者が刷った L_home）。45° に切って、傾けたとき板と平行な面にする。
+# 側面の壁の厚さ WALL より大きくすると空洞に届き、板に着く面が 2 本に分かれるので、WALL と同じにする
+SEAT_CHAMFER = WALL
 TILT_SUPPORT = {"enable_support": "1", "support_type": "tree(auto)"}
 
 # 行ごとに天面の形を変えるキーキャップ（keycap_parts.Shape、keycap_parts.sculpted）。分割キーボードに合わせて行や列ごとに変える（利用者）。

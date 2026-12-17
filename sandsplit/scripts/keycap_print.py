@@ -2,6 +2,7 @@
 physical_ai の gadgets/keycap/export.py（コミット 7eb65c0）の Pose、support_contacts、tilt_slice、leveling_pad と、
 gadgets/desk_clamp/ の printout.py・clamp.py のうち使うものを写した。"""
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -85,33 +86,8 @@ class Pose:
         return (np.atleast_2d(p) - self.off) @ self.R
 
 
-# 下の縁にサポートを付けるときの設定。木の形の枝が外の側面に触れたので普通の形にし、壁との横のすき間を広げる。
-# 螺旋の外壁は 1 層（0.08 mm）低い所から回り始めるので、サポートの上の面とのすき間を 2 層にして、その上を通らないようにする
-RIM_SUPPORT = {"support_type": "normal(auto)", "support_object_xy_distance": "0.65", "support_top_z_distance": "0.16",
-               # 1 層目でサポートを形から離し、ブリム（幅 5 mm）を張る場所を空ける。0.2 のままだと 1 個だけの板でブリムが付かなかった
-               "support_object_first_layer_gap": "5.5"}
 RIM_EDGE = 0.8                       # 外の側面の下の端のうち、下の縁の続きとみなす高さ（使う向き）
 RIM_Z = 0.2                          # 下の縁（壁の先の下向きの面）とみなす高さ（使う向き）
-
-
-def rim_paint(pose):
-    """斜めの版の 3MF に書く形（pose.m を板の中心に置いたもの）の三角形のうち、下の縁（使う向きで高さ RIM_Z より下の、
-    下向きの面）に当たるものを選ぶ関数。bambu3mf.write の "_paint" に {"paint_supports": rim_paint(pose)} と渡すと、
-    そこにだけサポートを強制する（Bambu Studio のサポートを塗る機能）。斜めに刷ると壁の先が支えのないまま上へ伸び、
-    弧を描いて曲がってキーキャップがぐらついたので、ここを支える（2026-12-17 に利用者が決めた）。"""
-    def f(vv, tt):
-        tt = np.asarray(tt)
-        q = (np.asarray(vv) + [128.0, 128.0, 0.0] - pose.off) @ pose.R      # 使う向きの点
-        n = np.cross(q[tt[:, 1]] - q[tt[:, 0]], q[tt[:, 2]] - q[tt[:, 0]])
-        n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12
-        c = q[tt].mean(axis=1)
-        rim = (n[:, 2] < -0.9) & (c[:, 2] < RIM_Z)
-        # 外の側面とキートップ（外向きの面）には付けない: 中心から外へ向く面と、上を向く面
-        shell = np.hypot(c[:, 0], c[:, 1]) > 6.0                          # 外の殻（軸と空洞の中の壁は含めない）
-        outer = shell & ~rim & ((((n[:, 0] * c[:, 0] + n[:, 1] * c[:, 1]) > 0) & (np.abs(n[:, 2]) < 0.9))
-                                | ((n[:, 2] > 0.3) & (c[:, 2] > 2.0)))
-        return ["4" if r else ("8" if o else "") for r, o in zip(rim, outer)]
-    return f
 
 
 def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
@@ -199,136 +175,9 @@ def tilt_slice(poses, name, out, labels=None):
     return ok_all
 
 
-# ---- 前にきれいに刷れた板に合わせた版（physical_ai のコミット bce2e58 の both() と keycap_dish_tilt.gcode.3mf） ---------------
-# 斜めの部品の形だけを今の形にし、ほかは前と同じにする（利用者が決めた）: 上向きの部品（前と同じ形、data/keycap_dish_ref.stl）を
-# 30 mm 離して並べる、刷り方は SMOOTH ＋ 外壁を先に刷る順、サポートは斜めの部品だけ（部品ごとの設定）、ブリムは Bambu の既定、
-# 外の面の外壁を部品ごとに螺旋に書き換え、上向きの部品のくぼみはノズルの高さを球面に沿わせる。G-code ごと .gcode.3mf に包む
-BOTH_PITCH = 30.0
-HELIX_TURNS = 2
-HELIX_NOZZLE_R = 0.5
-HIT_DEPTH = 0.02
-HELIX_JUMP = 1.0          # 外の面の輪がこれ（mm）より大きく変わった層は螺旋にしない（helix_wall.rewrite の jump）
-SEAM_CORNER = (0.0, 1.0, 1.0)  # 斜めの版で螺旋の始まり（継ぎ目）を寄せる向き。使う向きの (x, y, z)。奥（+y）で天面の側。
-                               # 継ぎ目は、低い層では奥の +x 側の縦の角、高い層では天面の奥の縁に沿う。(-1, 1, 0)（奥の -x 側）に
-                               # すると低い層の始まりが下の縁の先（薄い壁の先）になり、そう刷った 2 個のうち 1 個が途中で崩れた
-# 上向きの部品のくぼみ（physical_ai bce2e58 の params.py と parts.py の値）
-_DISH_TOP, _DISH_EDGE, _DISH_DEPTH, _DISH_HEIGHT = 13.0, 0.3, 1.0, 7.5
-_DISH_D = _DISH_TOP - 2 * _DISH_EDGE
-_DISH_R = (_DISH_D ** 2 / 4 + _DISH_DEPTH ** 2) / (2 * _DISH_DEPTH)
-_DISH_CZ = _DISH_HEIGHT - _DISH_DEPTH + _DISH_R
-DISH_REF = Path(__file__).resolve().parent.parent / "data" / "keycap_dish_ref.stl"
-
-
-def _dish_surface(x, y):
-    """上向きの部品の中心からの位置 (x, y) のくぼみの面の高さ。くぼみの外なら None。"""
-    r2 = x * x + y * y
-    if r2 >= (_DISH_D / 2) ** 2:
-        return None
-    return _DISH_CZ - (_DISH_R ** 2 - r2) ** 0.5
-
-
-def _dish_ref():
-    import trimesh
-    from manifold3d import Manifold, Mesh
-    t = trimesh.load(DISH_REF)
-    return Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
-
-
-def dish_tilt_plate(pose, name, out):
-    """前にきれいに刷れた板と、斜めの部品の形だけを変えた板を書く。Bambu Studio で開いても、スライスし直さずにそのまま刷る
-    （スライスし直すと螺旋の書き換えが消える）。斜めの部品のサポートの検査と、書き換えた G-code でノズルが斜めの部品の
-    刷った所に当たらないことを確かめる。"""
-    from tools.print import bambu3mf, gcode_check, helix_wall, zcontour
-    from tools.print.slice import BAMBU
-
-    xd, xt = 128 - BOTH_PITCH / 2, 128 + BOTH_PITCH / 2
-    on_dish = lambda x, y: abs(x - xd) < 12 and abs(y - 128) < 12    # noqa: E731
-    on_tilt = lambda x, y: abs(x - xt) < 12 and abs(y - 128) < 12    # noqa: E731
-    items = [("keycap_dish", _Tess(_dish_ref()), (xd, 128), {"enable_support": "0"}),
-             (Path(name).name.split(".")[0], _Tess(pose.m), (xt, 128), P.TILT_SUPPORT), leveling_pad()]
-    out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as d:
-        base = bambu3mf.write(Path(d) / "plate.3mf", items, filament=FILAMENT, plate_name="keycap dish + tilt",
-                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall"), print_preset=P.SMOOTH_PRINT_PRESET)
-        subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, "--export-3mf", "sliced.gcode.3mf", str(base)], capture_output=True)
-        src = Path(d) / "sliced.gcode.3mf"
-        g = next(Path(d).glob("*.gcode"), None)
-        if not src.exists() or g is None:
-            print(f"{name}: スライスに失敗した → NG")
-            return False
-        text = g.read_text()
-        g1, rep_d = helix_wall.rewrite(text, HELIX_TURNS, region=on_dish)
-        g2, rep_t = helix_wall.rewrite(g1, HELIX_TURNS, region=on_tilt)
-        new, changed = zcontour.rewrite(g2, lambda x, y: _dish_surface(x - xd, y - 128))
-        helix_wall.repack(src, out / name, new)
-    hits, _, _ = gcode_check.check(new, HELIX_NOZZLE_R)
-    # 0.02 mm（層の 1/4）より浅いものは数えない。今の形では空洞の天井の下で 0.005 mm ほどのものが 6 つ出た（丸めの差）
-    hit_t = [h for h in hits if on_tilt(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
-    cnt, brim, n_sup = support_contacts(text, pose, (xt, 128.0), 12.0)
-    tm = re.search(r"; total estimated time: ([^;\n]+)", text)
-    ok = (len(rep_d) > 0 and len(rep_t) > 0 and not hit_t and cnt["キートップ"] == 0 and cnt["外の側面"] == 0
-          and n_sup > 0 and brim > 0)
-    print(f"{name}: 螺旋にした層 上向き {len(rep_d)}・斜め {len(rep_t)}、くぼみで面に沿わせた線 {changed:.0f} mm、"
-          f"ノズルが斜めの部品の刷った所に当たる動き {len(hit_t)}、斜めの部品のサポート（触れる点 "
-          + "、".join(f"{k} {v}" for k, v in cnt.items()) + f"）、ブリム {'あり' if brim else 'なし'}、"
-          f"刷る時間 {tm.group(1).strip() if tm else '不明'}（書き換える前） → {'OK' if ok else 'NG'}")
-    return ok
-
-
-def tilt_helix_plate(poses, name, out, labels=None, rim_support=False):
-    """斜めの部品だけを x の向きに BOTH_PITCH の間隔で並べ、前にきれいに刷れた板と同じ刷り方（SMOOTH ＋ 外壁を先に刷る順、
-    サポートは部品ごと、ブリムは既定）でスライスし、部品ごとに外の面の外壁を螺旋に書き換えて .gcode.3mf に包む。
-    上向きの部品は置かない（利用者が決めた）。並べるのは、1 層の時間を延ばして冷えてから次の層が載るようにするため。
-    Bambu Studio でスライスし直さずにそのまま刷る。部品ごとにサポートの検査と、ノズルが刷った所に当たらないことを確かめる。"""
-    from tools.print import bambu3mf, gcode_check, helix_wall
-    from tools.print.slice import BAMBU
-
-    n = len(poses)
-    labels = labels or [f"{Path(name).name.split('.')[0]}_{i + 1}" for i in range(n)]
-    xs = [128 + (i - (n - 1) / 2) * BOTH_PITCH for i in range(n)]
-    regions = [(lambda x, y, c=c: abs(x - c) < 12 and abs(y - 128) < 12) for c in xs]
-    def opts(p):
-        o = dict(P.TILT_SUPPORT, **RIM_SUPPORT, _paint={"paint_supports": rim_paint(p)}) if rim_support else dict(P.TILT_SUPPORT)
-        return o
-    items = [(lb, _Tess(p.m), (c, 128), opts(p)) for lb, p, c in zip(labels, poses, xs)] + [leveling_pad()]
-    out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as d:
-        base = bambu3mf.write(Path(d) / "plate.3mf", items, filament=FILAMENT, plate_name="keycap tilt helix",
-                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall"), print_preset=P.SMOOTH_PRINT_PRESET)
-        subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, "--export-3mf", "sliced.gcode.3mf", str(base)], capture_output=True)
-        src = Path(d) / "sliced.gcode.3mf"
-        g = next(Path(d).glob("*.gcode"), None)
-        if not src.exists() or g is None:
-            print(f"{name}: スライスに失敗した → NG")
-            return False
-        text = g.read_text()
-        new, reps, skips = text, [], []
-        for reg, p in zip(regions, poses):
-            d3 = p.R @ np.array(SEAM_CORNER)
-            sk = []
-            new, rep = helix_wall.rewrite(new, HELIX_TURNS, region=reg, start_dir=d3[:2], jump=HELIX_JUMP, skipped=sk)
-            reps.append(len(rep))
-            skips.append(sk)
-        helix_wall.repack(src, out / name, new)
-    hits, _, _ = gcode_check.check(new, HELIX_NOZZLE_R)
-    tm = re.search(r"; total estimated time: ([^;\n]+)", text)
-    ok_all = True
-    for lb, p, c, reg, nrep, sk in zip(labels, poses, xs, regions, reps, skips):
-        hit = [h for h in hits if reg(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
-        cnt, brim, n_sup = support_contacts(text, p, (c, 128.0), 12.0)
-        ok = (nrep > 0 and not hit and cnt["キートップ"] == 0 and cnt["外の側面"] == 0 and n_sup > 0 and brim > 0
-              and (cnt["下の縁"] > 0 or not rim_support))
-        ok_all = ok_all and ok
-        print(f"{name} の {lb}: 螺旋にした層 {nrep}（輪が変わって残した層 {len(sk)}: z {', '.join(f'{z:.2f}' for z in sk)}）、ノズルが刷った所に当たる動き {len(hit)}、サポート（触れる点 "
-              + "、".join(f"{k} {v}" for k, v in cnt.items()) + f"）、ブリム {'あり' if brim else 'なし'}、"
-              f"刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}（書き換える前） → {'OK' if ok else 'NG'}")
-    return ok_all
-
-
 # 立てて（天面を上にして）刷る版（2026-12-17 に利用者が決めた）。斜めに置くと、断面が U の字から箱に閉じる高さで外壁に線が
-# 出て、成功版と同じ並べ方でも今の形では消えなかった。立てると断面はずっと四角の輪なので、外壁の螺旋が素直にかかる
-UPRIGHT_SEAM = (-1.0, 1.0)     # 螺旋の始まり（継ぎ目）を寄せる角（xy）。奥の左の角
-UPRIGHT_TOP_IN = 5.5           # 天面のうち、ノズルを面に沿わせる範囲（中心から x・y とも、mm）。天面 13 mm の半分から縁の丸み 1 mm を引いた所
+# 出て、成功版と同じ並べ方でも今の形では消えなかった。G-code は書き換えない（2026-12-18 に利用者が決めた）
+BOTH_PITCH = 30.0              # 並べる間隔（x の向き、mm）
 
 
 # 立てた版で、G-code を書き換えずに設定だけで積層痕を減らすときに足す設定（--fine）
@@ -341,73 +190,47 @@ UPRIGHT_FINE = {
 }
 
 
-def upright_plate(kws, name, out, labels=None, support=False, contour=False, plain=False, fine=False, pad=True):
+# 継ぎ目をスカーフにする設定（--scarf）。外壁の刷り始めと刷り終わりを、高さを少しずつ変えながら重ねてつなぎ、継ぎ目の縦線を
+# 目立ちにくくする。刷り方の設定だけでは G-code に入らず、材料の設定を上書きする設定が要る（physical_ai で確かめた）。
+# 「形を見てかけるか決める」（seam_slope_conditional）は切る。角が丸いこの形では、角の判定（scarf_angle_threshold）でかからない
+UPRIGHT_SCARF = {"seam_slope_type": "external", "override_filament_scarf_seam_setting": "1", "seam_slope_conditional": "0"}
+
+
+def upright_plate(kws, name, out, labels=None, support=False, fine=False, pad=True, scarf=False):
     """天面を上にして立てたキーキャップを x の向きに BOTH_PITCH の間隔で並べ、なめらかに刷る版と同じ刷り方（SMOOTH ＋ 外壁を先に刷る順）
-    でスライスし、外の面の外壁を螺旋に書き換え、天面の線のノズルの高さを天面の形（keycap_parts.Shape.h）に沿わせて .gcode.3mf に包む。
-    スライスする形は天面を層の厚みの半分だけ上げておく（zcontour の前提）。Bambu Studio でスライスし直さずにそのまま刷る。
-    contour: 天面を面に沿わせる。既定は沿わせない（形はそのまま、天面は普通の層の段。利用者が決めた）。成功版の上向きの部品で、
-    面に沿わせたくぼみの中に段差が出て、今の形でも天面にノズルが刷った所に当たる動きが出るため。
-    plain: G-code を書き換えない版。スライスする前のプロジェクトの 3MF（設定入り）をそのまま out/name に書く。Bambu Studio で
-    開いて普通にスライスして刷る（螺旋も面に沿わせる書き換えもしない）。検査は CLI でスライスした G-code で行う。"""
-    from tools.print import bambu3mf, gcode_check, helix_wall, zcontour
+    の設定を入れた、スライスする前のプロジェクトの 3MF を out/name に書く。Bambu Studio で開いて普通にスライスして刷る。
+    CLI でもスライスして、刷る時間と材料の量（スカーフのときはかかった層の数）を出す。"""
+    from tools.print import bambu3mf
     from tools.print.slice import BAMBU
 
     n = len(kws)
     labels = labels or [f"{Path(name).name.split('.')[0]}_{i + 1}" for i in range(n)]
     xs = [128 + (i - (n - 1) / 2) * BOTH_PITCH for i in range(n)]
-    regions = [(lambda x, y, c=c: abs(x - c) < 12 and abs(y - 128) < 12) for c in xs]
-    half = P.SMOOTH_LAYER / 2 if contour else 0.0
     items = []
     for lb, kw, c in zip(labels, kws, xs):
-        m = C.sculpted(C.Shape(**dict(kw, height=kw["height"] + half)), seat=0.0)
+        m = C.sculpted(C.Shape(**kw), seat=0.0)
         items.append((lb, _Tess(m), (c, 128), {"enable_support": "1" if support else "0", "support_type": "tree(auto)", "support_critical_regions_only": "1"}))
     if pad:                                  # レベリングで測る範囲を広げる 1 層の四角（pad=False は外して比べる版）
         items.append(leveling_pad())
-    shapes = [C.Shape(**kw) for kw in kws]
-
-    def surface(x, y):
-        for c, s in zip(xs, shapes):
-            u, v = x - c, y - 128
-            if abs(u) < UPRIGHT_TOP_IN and abs(v) < UPRIGHT_TOP_IN:
-                return float(s.h(np.array([u]), np.array([v]))[0])
-        return None
 
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
         base = bambu3mf.write(Path(d) / "plate.3mf", items, filament=FILAMENT, plate_name="keycap upright",
-                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall", **(UPRIGHT_FINE if fine else {})),
+                              process=dict(SMOOTH, wall_sequence="outer wall/inner wall", **(UPRIGHT_FINE if fine else {}),
+                                           **(UPRIGHT_SCARF if scarf else {})),
                               print_preset=P.SMOOTH_PRINT_PRESET)
         subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, "--export-3mf", "sliced.gcode.3mf", str(base)], capture_output=True)
-        src = Path(d) / "sliced.gcode.3mf"
         g = next(Path(d).glob("*.gcode"), None)
-        if not src.exists() or g is None:
+        if g is None:
             print(f"{name}: スライスに失敗した → NG")
             return False
         text = g.read_text()
-        new, reps, skips = text, [], []
-        if plain:
-            import shutil
-            shutil.copy(base, out / name)
-            reps, skips, changed = [1] * n, [[] for _ in range(n)], 0.0
-        else:
-            for reg in regions:
-                sk = []
-                new, rep = helix_wall.rewrite(new, HELIX_TURNS, region=reg, start_dir=UPRIGHT_SEAM, jump=HELIX_JUMP, skipped=sk)
-                reps.append(len(rep))
-                skips.append(sk)
-            new, changed = zcontour.rewrite(new, surface) if contour else (new, 0.0)
-            helix_wall.repack(src, out / name, new)
-    hits, _, _ = gcode_check.check(new, HELIX_NOZZLE_R)
+        shutil.copy(base, out / name)
+    if scarf:     # スカーフがかかると、外壁の刷り始めで Z を少しずつ変える線が入る
+        n_scarf = len(re.findall(r"; FEATURE: Outer wall\n(?:[^;\n]*\n){0,6}?G1 [^\n]*Z[\d.]+[^\n]*E", text))
+        print(f"{name}: 外壁の刷り始めで高さを変える所 {n_scarf} 層")
     tm = re.search(r"; total estimated time: ([^;\n]+)", text)
     wt = re.search(r"; total filament weight \[g\] : ([\d.]+)", text)
-    ok_all = True
-    for lb, reg, nrep, sk in zip(labels, regions, reps, skips):
-        hit = [h for h in hits if reg(h[0], h[1]) and h[3] - h[2] > HIT_DEPTH]
-        ok = nrep > 0 and not hit
-        ok_all = ok_all and ok
-        what = "G-code は書き換えない" if plain else \
-            f"螺旋にした層 {nrep}（輪が変わって残した層 {len(sk)}: z {', '.join(f'{z:.2f}' for z in sk)}）"
-        print(f"{name} の {lb}: {what}、ノズルが刷った所に当たる動き {len(hit)} → {'OK' if ok else 'NG'}")
-    print(f"{name}: 天面で面に沿わせた線 {changed:.0f} mm、サポート {'あり' if support else 'なし'}、"
-          f"刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}（書き換える前）、{wt.group(1) if wt else '?'} g")
-    return ok_all
+    print(f"{name}: {', '.join(labels)}、サポート {'あり' if support else 'なし'}、"
+          f"刷る時間（板全体）{tm.group(1).strip() if tm else '不明'}、{wt.group(1) if wt else '?'} g → OK")
+    return True

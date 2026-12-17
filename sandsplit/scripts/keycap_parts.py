@@ -119,18 +119,30 @@ def _shell(s, base_w, base_z, wall, top_drop, edge_r, z_scale_h):
     return m if m.volume() > 0 else Manifold(Mesh(vert_properties=verts.astype(np.float32), tri_verts=np.array(tris, dtype=np.uint32)[:, ::-1]))
 
 
+class _Ceiling:
+    """天板の裏の面を作るための形。天面の高さ s.h から、中心からの距離（x・y の大きい方）に比例して下げる（四角すいの山。
+    keycap_params.CEIL_DROP、CEIL_HALF）。_shell に top_drop = TOP_T と一緒に渡す。"""
+
+    def __init__(self, s):
+        self.s, self.height, self.edge_r = s, s.height, s.edge_r
+
+    def h(self, x, y):
+        g = np.clip(np.maximum(np.abs(np.asarray(x, float)), np.abs(np.asarray(y, float))) / P.CEIL_HALF, 0, 1)
+        return self.s.h(x, y) - P.CEIL_DROP * g
+
+
 def sculpted(s=None, stem_d=P.STEM_D, stem_gap=P.STEM_GAP, seat=P.SEAT_CHAMFER):
     """使う向きの、行ごとに天面の形を変えられるキーキャップ（斜めに刷る版）。天面は s.h の面で、側面との境目を s.edge_r で
     丸める。天板の裏は天面を TOP_T 下げた面。側面の壁は外形から WALL 内に入れる。"""
     s = s or Shape()
     outer = _shell(s, P.BASE, 0.0, 0.0, 0.0, s.edge_r, s.height)
-    m = outer - _shell(s, P.BASE, -0.01, P.WALL, P.TOP_T, 0.0, s.height)
+    m = outer - _shell(_Ceiling(s), P.BASE, -0.01, P.WALL, P.TOP_T, P.INNER_EDGE_R, s.height)
     # 軸と付け根の 45° の広がり。広がりの下の端は、軸のまわりの天板の裏のいちばん低い所から STEM_FLARE 下にする
     r = stem_d / 2
     th = np.linspace(0, 2 * np.pi, 48, endpoint=False)
     ring = np.c_[np.cos(th), np.sin(th)] * (r + P.STEM_FLARE)
-    z_low = float(np.min(s.h(ring[:, 0], ring[:, 1]))) - P.TOP_T
-    z0 = z_low - P.STEM_FLARE
+    z_low = float(np.min(s.h(ring[:, 0], ring[:, 1]))) - P.TOP_T         # 十字の溝を通す高さ（山にする前の天板の裏）
+    z0 = float(np.min(_Ceiling(s).h(ring[:, 0], ring[:, 1]))) - P.TOP_T - P.STEM_FLARE   # 広がりは山にした天板の裏から
     top = float(np.max(s.h(ring[:, 0], ring[:, 1]))) + 1
     stem = Manifold.cylinder(top - stem_gap, r, r, SEG).translate([0, 0, stem_gap])
     stem += Manifold.cylinder(top - z0, r, r + top - z0, SEG).translate([0, 0, z0])

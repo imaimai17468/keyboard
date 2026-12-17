@@ -35,3 +35,23 @@ def test_cross_slot_takes_the_whole_stem(name):  # 十字の溝の奥（天板�
     ring = np.c_[np.cos(th), np.sin(th)] * (KP.STEM_D / 2 + KP.STEM_FLARE)
     z_low = float(np.min(s.h(ring[:, 0], ring[:, 1]))) - KP.TOP_T
     assert z_low >= MX_STEM_ABOVE_CAP_BOTTOM
+
+
+def test_ceiling_clears_switch_when_pressed():  # 押し切ったとき（MX 4.0 mm）、山にした天板の裏がスイッチの上のハウジングに当たらない
+    import numpy as np
+    import keycap_parts as C
+    import keycap_params as KP
+    import parts as PP
+    from keycap_profile import CLASSES
+    xs = np.linspace(-5.4, 5.4, 109)
+    X, Y = (a.ravel() for a in np.meshgrid(xs, xs))
+    zs = np.linspace(PP.MX_SKIRT, PP.MX_TOP_H, 200)
+    hz = np.full_like(X, -1.0)
+    for zz in zs:          # 上のハウジング（parts.mx_switch の寸法）: 下 1 mm は 15.6 角、そこから高さ 6.6 で 11.4 × 10.2 へ細る
+        t = (zz - PP.MX_SKIRT) / (PP.MX_TOP_H - PP.MX_SKIRT)
+        hz = np.where((np.abs(X) <= 7.8 - 2.1 * t) & (np.abs(Y) <= 7.8 - 2.7 * t), zz, hz)
+    outside_stem = np.hypot(X, Y) >= KP.STEM_D / 2 + KP.STEM_FLARE + 0.1
+    for kw in CLASSES.values():
+        ceil = C._Ceiling(C.Shape(**kw)).h(X, Y) - KP.TOP_T
+        clearance = (PP.KEYCAP_Z - 4.0 + ceil) - hz
+        assert clearance[outside_stem].min() >= 0.3

@@ -28,7 +28,7 @@ from keycap_profile import HOME_H  # noqa: E402
 CORNE = {"w": 116.11, "d": 94.30, "plate": 10.7}     # v4 の 3x5 プレート、v3 の MX サンドイッチ型（research.md）
 TOUCAN = {"w_lcd": 142, "w_pad": 161, "d": 93, "cap": 17}
 
-LABELS = {"bottom": "底板", "pcb": "基板", "plate": "プレート", "frame": "モジュールの枠", "switch": "スイッチ", "socket": "ソケット",
+LABELS = {"bottom": "底板", "pcb": "基板", "plate": "プレート", "frame": "モジュールの枠", "switch": "スイッチ", "stem": "スイッチ", "socket": "ソケット",
           "keycap": "キーキャップ", "spacer": "スペーサー", "screw": "ネジ", "module": "モジュール", "xiao": "マイコン", "battery": "電池",
           "foot": "ゴム足"}
 
@@ -90,7 +90,7 @@ def main(template: Path, out: Path):
     colors["keycap"] = A.COLORS["keycap"]
     thick = A.collisions(A.build_half("left", "lcd", lcd_t=5.0))
     data = {"assets": assets, "colors": colors, "categories": cats, "report": report, "thick_lcd": thick,
-            "sizes": size_table(), "keycaps": {"mesh": kc_mesh, "inst": kc_inst, "z": kc_z}, "gap": 40.0, "xmax": xmax, "order": list(LABELS.values()),
+            "sizes": size_table(), "keycaps": {"mesh": kc_mesh, "inst": kc_inst, "z": kc_z}, "gap": 40.0, "xmax": xmax, "order": list(dict.fromkeys(LABELS.values())),
             "unverified": [
                 "液晶（タッチ版）の厚さ: 資料に無い。仮に 4.6 mm（タッチ無し版の液晶と基板）。5.0 mm まで収まる",
                 "液晶の消費電流: タッチ版は資料に無い。タッチ無し版の最大 40 mA で電池を見積もった",

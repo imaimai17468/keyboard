@@ -18,7 +18,7 @@ from stackup import zlevels
 
 Part = tuple  # (name, shape, color, category)
 
-COLORS = {"bottom": "#3a5a40", "pcb": "#141414", "plate": "#1e1e1e", "frame": "#adb5bd", "switch": "#e9c46a", "socket": "#6c757d",
+COLORS = {"bottom": "#3a5a40", "pcb": "#141414", "plate": "#1e1e1e", "frame": "#adb5bd", "switch": "#4a4d50", "stem": "#c62828", "socket": "#6c757d",
           "keycap": "#262626", "spacer": "#ced4da", "screw": "#adb5bd", "module": "#264653", "xiao": "#457b9d", "battery": "#e76f51",
           "foot": "#212529"}
 ALLOWED_PREFIX = [("switch", "socket")]
@@ -107,6 +107,7 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     for k in keys:
         x, y, r = k["x_mm"], k["y_mm"], k["rot_deg"]
         add(f"switch_{k['id']}", _at(P.mx_switch(z["pcb1"], z["plate1"]), x, y, r), "switch")
+        add(f"stem_{k['id']}", _at(P.mx_stem(z["plate1"]), x, y, r), "stem")
         add(f"socket_{k['id']}", _at(P.hotswap_socket(), x, y, r, z=z["pcb0"]), "socket")
         add(f"keycap_{k['id']}", _at(P.keycap(z["plate1"]), x, y, r), "keycap")
 

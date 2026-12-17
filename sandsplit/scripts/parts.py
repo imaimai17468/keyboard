@@ -2,6 +2,7 @@
 
 出典と未確認:
 - MX: Cherry MX2A のデータシート（全高 18.5、上のハウジング 15.6 角）。プレートの上面から基板の上面まで 5.0。
+  上のハウジングの細かい形（まっすぐ立つ高さ、上面の穴、LED の窓）は見た目のための値（未確認）。
   足が基板の下へ 3.3 は一般的な値（未確認）。
 - ホットスワップソケット（Kailh MX 用）: 厚さ 1.8 と外形は一般的な値（未確認、届いたら測る）。
 - 液晶: Waveshare 1.9inch Touch LCD（秋月 131295）。ガラス 28.80 × 52.36、基板 26.60 × 51.00、表示部 23.10 × 43.12。
@@ -37,16 +38,39 @@ MX_LEG = 3.3
 MX_HOLE = 14.0
 
 
+MX_TOP_H = 6.6                       # プレートの上面から上のハウジングの上面まで
+MX_STEM_TOP = 11.6                   # プレートの上面から軸の先まで（押していないとき）
+MX_SKIRT = 1.0                       # 上のハウジングの下の、まっすぐ立つ所の高さ
+MX_OPEN = (7.0, 5.0)                 # 上のハウジングの上面の、軸の土台が見える穴（x, y）
+MX_SLIDER = (6.6, 4.6)               # 軸の土台（スライダーの上の面）
+MX_LED = (5.0, 1.6, 3.8)             # LED の窓（x, y、中心の y）。上面の奥（+y）の側
+
+
 def mx_switch(z_pcb_top: float, z_plate_top: float) -> Shape:
-    """中心が原点（x, y）。基板の上面 z_pcb_top、プレートの上面 z_plate_top。"""
+    """ハウジングと足。中心が原点（x, y）。基板の上面 z_pcb_top、プレートの上面 z_plate_top。軸は mx_stem で別に作る
+    （色を分けるため）。見た目は Cherry MX に寄せた: 上のハウジングは下の 1 mm がまっすぐ立ち、その上が細くなる。上面には
+    軸の土台が見える穴と、奥の側に LED の窓のくぼみがある。外形（15.6 角、高さ 6.6）は前の簡単な形と同じ。"""
     zt = z_plate_top
     bottom = box(-6.95, 6.95, -6.95, 6.95, z_pcb_top, zt)
-    top = frustum(15.6, 15.6, 11.4, 10.2, zt, zt + 6.6, r=0.8)
-    cross = box(-2.0, 2.0, -0.6, 0.6, zt + 6.59, zt + 11.6) + box(-0.65, 0.65, -2.0, 2.0, zt + 6.59, zt + 11.6)
+    skirt = Pos(0, 0, zt + MX_SKIRT / 2) * extrude(RectangleRounded(15.6, 15.6, 0.8), MX_SKIRT / 2, both=True)
+    top = skirt + frustum(15.6, 15.6, 11.4, 10.2, zt + MX_SKIRT - 0.01, zt + MX_TOP_H, r=0.8)
+    top -= box(-MX_OPEN[0] / 2, MX_OPEN[0] / 2, -MX_OPEN[1] / 2, MX_OPEN[1] / 2, zt + MX_TOP_H - 1.0, zt + MX_TOP_H + 0.01)
+    lx, ly, lc = MX_LED
+    top -= box(-lx / 2, lx / 2, lc - ly / 2, lc + ly / 2, zt + MX_TOP_H - 0.6, zt + MX_TOP_H + 0.01)
     zb = z_pcb_top - MX_LEG
     legs = (cyl(0, 0, zb, z_pcb_top, 4.0) + cyl(-3.81, 2.54, zb, z_pcb_top, 1.5) + cyl(2.54, 5.08, zb, z_pcb_top, 1.5)
             + cyl(-5.08, 0, zb + 0.6, z_pcb_top, 1.7) + cyl(5.08, 0, zb + 0.6, z_pcb_top, 1.7))
-    return bottom + top + cross + legs
+    return bottom + top + legs
+
+
+def mx_stem(z_plate_top: float) -> Shape:
+    """軸。上のハウジングの穴の中に見える土台と、十字。中心が原点（x, y）。ハウジングとは重ならない。"""
+    zt = z_plate_top
+    sx, sy = MX_SLIDER
+    slider = box(-sx / 2, sx / 2, -sy / 2, sy / 2, zt + MX_TOP_H - 1.0, zt + MX_TOP_H - 0.2)
+    z0 = zt + MX_TOP_H - 0.21
+    cross = box(-2.0, 2.0, -0.6, 0.6, z0, zt + MX_STEM_TOP) + box(-0.65, 0.65, -2.0, 2.0, z0, zt + MX_STEM_TOP)
+    return slider + cross
 
 
 MX_HOLES = [(0, 0, 4.2), (-3.81, 2.54, 1.6), (2.54, 5.08, 1.6), (-5.08, 0, 1.8), (5.08, 0, 1.8)]

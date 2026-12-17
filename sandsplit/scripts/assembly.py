@@ -18,8 +18,8 @@ from stackup import zlevels
 
 Part = tuple  # (name, shape, color, category)
 
-COLORS = {"bottom": "#3a5a40", "pcb": "#2d6a4f", "plate": "#1b4332", "frame": "#adb5bd", "switch": "#e9c46a", "socket": "#6c757d",
-          "keycap": "#f1faee", "spacer": "#ced4da", "screw": "#adb5bd", "module": "#264653", "xiao": "#457b9d", "battery": "#e76f51",
+COLORS = {"bottom": "#3a5a40", "pcb": "#141414", "plate": "#1e1e1e", "frame": "#adb5bd", "switch": "#e9c46a", "socket": "#6c757d",
+          "keycap": "#262626", "spacer": "#ced4da", "screw": "#adb5bd", "module": "#264653", "xiao": "#457b9d", "battery": "#e76f51",
           "foot": "#212529"}
 ALLOWED_PREFIX = [("switch", "socket")]
 FRAME_RIM = 2.0                      # 枠がプレートの裏に入る幅

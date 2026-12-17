@@ -23,6 +23,7 @@ import parts as P  # noqa: E402
 from layout import generate, load_params  # noqa: E402
 from outline import outline  # noqa: E402
 from stackup import zlevels  # noqa: E402
+from keycap_profile import HOME_H  # noqa: E402
 
 CORNE = {"w": 116.11, "d": 94.30, "plate": 10.7}     # v4 の 3x5 プレート、v3 の MX サンドイッチ型（research.md）
 TOUCAN = {"w_lcd": 142, "w_pad": 161, "d": 93, "cap": 17}
@@ -37,7 +38,7 @@ def size_table() -> list[dict]:
     ol = outline(keys, "left")
     xs, ys = [p[0] for p in ol], [p[1] for p in ol]
     z = zlevels(battery_t=P.BAT_T, lcd_t=P.LCD_T)
-    cap = P.KEYCAP_Z + P.KEYCAP_H
+    cap = P.KEYCAP_Z + HOME_H        # ホームのキーキャップの天面の中心（scripts/keycap_profile.py）
     return [
         {"name": "sandsplit", "w_mm": round(max(xs) - min(xs), 1), "d_mm": round(max(ys) - min(ys), 1),
          "h_plate_mm": round(z["plate1"], 2), "h_cap_mm": round(z["plate1"] + cap, 2)},
@@ -70,12 +71,26 @@ def main(template: Path, out: Path):
                 groups.setdefault(key, []).append(shape)
                 colors[key], cats[key] = color, LABELS[cat]
             for key, shapes in groups.items():
-                assets[key] = stl_b64(shapes)
+                if key != f"{side}:keycap":       # キーキャップは下の keycaps で、形の種類ごとに 1 つ渡して並べる
+                    assets[key] = stl_b64(shapes)
             if side == "left":
                 xmax = max(xmax, max(s.bounding_box().max.X for _n, s, _c, _k in parts))
+    # キーキャップ: 左手の 12 種類の形（右手はページで左右反転する）と、キーごとの位置（scripts/keycap_place.py と同じ置き方）
+    import numpy as np
+    import keycap_parts as KC
+    from keycap_profile import CLASSES, key_class
+    enc = lambda a, t: base64.b64encode(np.ascontiguousarray(a, dtype=t).tobytes()).decode()  # noqa: E731
+    kc_mesh = {}
+    for cls, kw in CLASSES.items():
+        me = KC.sculpted(KC.Shape(**kw)).to_mesh()
+        kc_mesh[cls] = {"v": enc(np.asarray(me.vert_properties)[:, :3], np.float32), "t": enc(np.asarray(me.tri_verts), np.uint32)}
+    kc_inst = {side: [{"cls": key_class(k), "x": k["x_mm"], "y": -k["y_mm"], "rot": -k["rot_deg"]} for k in generate(load_params(), side)]
+               for side in ("left", "right")}
+    kc_z = zlevels(battery_t=P.BAT_T, lcd_t=P.LCD_T)["plate1"] + P.KEYCAP_Z
+    colors["keycap"] = A.COLORS["keycap"]
     thick = A.collisions(A.build_half("left", "lcd", lcd_t=5.0))
     data = {"assets": assets, "colors": colors, "categories": cats, "report": report, "thick_lcd": thick,
-            "sizes": size_table(), "gap": 40.0, "xmax": xmax, "order": list(LABELS.values()),
+            "sizes": size_table(), "keycaps": {"mesh": kc_mesh, "inst": kc_inst, "z": kc_z}, "gap": 40.0, "xmax": xmax, "order": list(LABELS.values()),
             "unverified": [
                 "液晶（タッチ版）の厚さ: 資料に無い。仮に 4.6 mm（タッチ無し版の液晶と基板）。5.0 mm まで収まる",
                 "液晶の消費電流: タッチ版は資料に無い。タッチ無し版の最大 40 mA で電池を見積もった",

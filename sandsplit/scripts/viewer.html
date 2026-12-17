@@ -98,7 +98,7 @@ tr.me td { font-weight: 700; }
       <div style="overflow-x:auto"><table id="sizes">
         <thead><tr><th></th><th>横</th><th>縦</th><th>プレート上面</th><th>キー上面</th></tr></thead><tbody></tbody>
       </table></div>
-      <p class="note" style="margin-top:6px">高さは底板の下面から。ゴム足（2 mm）は含まない。Corne のキーキャップの上面は、同じキーキャップを載せたとして計算した。Toucan は Choc（キーの間隔 約 17 mm）なので、横幅だけを比べる。</p>
+      <p class="note" style="margin-top:6px">高さは底板の下面から。ゴム足（2 mm）は含まない。キー上面はホームのキーキャップの天面の中心で、Corne にも同じキーキャップを載せたとして計算した（上段の小指はさらに 2.5〜3.5 mm 高い）。Toucan は Choc（キーの間隔 約 17 mm）なので、横幅だけを比べる。</p>
     </section>
 
     <section aria-labelledby="h-side">
@@ -217,6 +217,30 @@ try {
     const m = rest.match(/_(lcd|pad)$/);
     meshes.push([me, DATA.categories[key], side, m ? m[1] : null]);
     groups[side].add(me);
+  }
+  // キーキャップ: 形の種類ごとの形を、キーの位置に並べる（右手は左手の形を左右反転）
+  {
+    const dec = (x, T) => { const b = Uint8Array.from(atob(x), c => c.charCodeAt(0)); return new T(b.buffer); };
+    const kg = {};
+    for (const [cls, m] of Object.entries(DATA.keycaps.mesh)) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(dec(m.v, Float32Array), 3));
+      g.setIndex(new THREE.BufferAttribute(dec(m.t, Uint32Array), 1));
+      g.computeVertexNormals();
+      kg[cls] = g;
+    }
+    const km = new THREE.MeshStandardMaterial({ color: new THREE.Color(DATA.colors.keycap), roughness: 0.6, side: THREE.DoubleSide });
+    for (const side of ["left", "right"]) {
+      for (const k of DATA.keycaps.inst[side]) {
+        const me = new THREE.Mesh(kg[k.cls], km);
+        if (side === "right") me.scale.x = -1;
+        const holder = new THREE.Group(); holder.add(me);
+        holder.rotation.z = THREE.MathUtils.degToRad(k.rot);
+        holder.position.set(k.x, k.y, DATA.keycaps.z);
+        meshes.push([me, "キーキャップ", side, null]);
+        groups[side].add(holder);
+      }
+    }
   }
   scene.add(groups.left, groups.right);
   applyVisibility = () => {

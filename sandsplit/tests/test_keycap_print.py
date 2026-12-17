@@ -30,3 +30,36 @@ def test_support_on_a_real_outer_side_is_still_counted():
     q = np.array([[-8.0, y, 3.0] for y in np.linspace(-4, 4, 5)])      # 板に着かない側の側面
     cnt, _brim, _n = support_contacts(_gcode(_on_bed(pose, q)), pose)
     assert cnt["外の側面"] >= 3
+
+
+def test_brim_is_fused_to_the_keycap_on_the_first_layer(tmp_path):
+    # 1 層目で、ブリムのいちばん内側の線と本体の外壁の線が、線の幅より近い（溶けてつながる）。
+    # すき間 0.1 mm では本体がブリムから外れ、面取りした面だけで板に着いて剥がれた（利用者が刷った L_home）
+    import re
+    import subprocess
+
+    from keycap_print import tilt_slice
+    from tools.print.slice import BAMBU
+    from scipy.spatial import cKDTree
+
+    pose = Pose(Shape(height=7.5))
+    assert tilt_slice(pose, "brim.3mf", tmp_path)
+    out = tmp_path / "g"
+    subprocess.run([BAMBU, "--slice", "0", "--outputdir", str(out), str(tmp_path / "brim.3mf")], capture_output=True)
+    text = next(out.glob("*.gcode")).read_text()
+    first = text[text.index("; CHANGE_LAYER"):]
+    first = first[:first.index("; CHANGE_LAYER", 20)]
+    cur, x, y, pts = None, 0.0, 0.0, {"Brim": [], "Outer wall": []}
+    for line in first.split("\n"):
+        if line.startswith("; FEATURE:"):
+            cur = line[10:].strip()
+        c = line.split(";")[0]
+        if c.startswith(("G0", "G1")):
+            v = dict(re.findall(r"([XYE])(-?[\d.]+)", c))
+            nx, ny = float(v.get("X", x)), float(v.get("Y", y))
+            if cur in pts and "E" in v and float(v["E"]) > 0 and abs(nx - 128) < 20:
+                for f in np.linspace(0, 1, 8):
+                    pts[cur].append((x + (nx - x) * f, y + (ny - y) * f))
+            x, y = nx, ny
+    d, _ = cKDTree(pts["Brim"]).query(pts["Outer wall"])
+    assert np.median(d) <= 0.52                    # 1 層目の線の幅 0.5 mm で触れ合う。すき間 0.1 mm と象の足の補正 0.15 mm では約 0.73 mm

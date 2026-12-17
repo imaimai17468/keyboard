@@ -134,7 +134,7 @@ def tilt_slice(pose, name, out):
 
     out.mkdir(parents=True, exist_ok=True)
     path = bambu3mf.write(out / name, [(Path(name).stem, _Tess(pose.m), (128, 128), {}), leveling_pad()], filament=FILAMENT,
-                          plate_name="keycap tilt", process=dict(SMOOTH, **P.TILT_SUPPORT), print_preset=P.SMOOTH_PRINT_PRESET)
+                          plate_name="keycap tilt", process=dict(SMOOTH, **P.TILT_SUPPORT, **P.TILT_BRIM), print_preset=P.SMOOTH_PRINT_PRESET)
     with tempfile.TemporaryDirectory() as d:
         subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, str(path)], capture_output=True)
         g = next(Path(d).glob("*.gcode"), None)

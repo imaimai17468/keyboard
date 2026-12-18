@@ -67,10 +67,10 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     def add(name, shape, cat):
         out.append((name, shape, COLORS[cat], cat))
 
-    # 底板（皿ネジの穴）
+    # 底板（ネジの穴と、下の面のざぐり）
     bottom = _plate2d(ol, z["bottom0"], z["bottom1"])
     for x, y in pillars:
-        bottom -= _at(P.countersink_m2(z["bottom0"], z["bottom1"] - z["bottom0"]), x, y)
+        bottom -= _at(P.counterbore_m2(z["bottom0"], z["bottom1"], top=False), x, y)
     add("bottom", bottom, "bottom")
 
     # 基板（スイッチの穴、スペーサーの穴、液晶の裏のコネクタの穴）
@@ -85,7 +85,7 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     pcb -= _rect(opening, z["pcb0"] - 0.01, z["pcb1"] + 0.01)
     add("pcb", pcb, "pcb")
 
-    # プレート（スイッチの穴、モジュールの穴、XIAO の穴と USB-C の切り欠き、ネジの穴）
+    # プレート（スイッチの穴、モジュールの穴、XIAO の穴と USB-C の切り欠き、ネジの穴と上の面のざぐり）
     plate = _plate2d(ol, z["plate0"], z["plate1"])
     for k in keys:
         plate -= _at(P.box(-P.MX_HOLE / 2, P.MX_HOLE / 2, -P.MX_HOLE / 2, P.MX_HOLE / 2, z["plate0"] - 0.01, z["plate1"] + 0.01),
@@ -98,14 +98,14 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     notch = (xg[0], xg[1] + 30.0, xg[2], xg[3]) if side == "left" else (xg[0] - 30.0, xg[1], xg[2], xg[3])
     plate -= _rect(notch, z["plate0"] - 0.01, z["plate1"] + 0.01)
     for x, y in pillars:
-        plate -= _at(P.cyl(0, 0, z["plate0"] - 0.01, z["plate1"] + 0.01, 2.2), x, y)
+        plate -= _at(P.counterbore_m2(z["plate0"], z["plate1"], top=True), x, y)
     add("plate", plate, "plate")
 
     # スペーサー（底板〜プレート、基板の穴を通る）とネジ
     for i, (x, y) in enumerate(pillars):
         add(f"spacer{i}", _at(P.spacer_m2(z["plate0"] - z["bottom1"]), x, y, z=z["bottom1"]), "spacer")
-        add(f"screw_top{i}", _at(P.screw_m2(3.0), x, y, z=z["plate1"]), "screw")
-        add(f"screw_bottom{i}", _at(P.screw_m2_flat(z["bottom1"] + 2.5), x, y, z=z["bottom0"]), "screw")
+        add(f"screw_top{i}", _at(P.screw_m2_slim(P.SCREW_TOP_L), x, y, z=z["plate1"] - P.CBORE_DEPTH), "screw")
+        add(f"screw_bottom{i}", _at(P.screw_m2_slim(P.SCREW_BOTTOM_L, head_up=False), x, y, z=z["bottom0"] + P.CBORE_DEPTH), "screw")
 
     # キー（スイッチ、ソケット、キーキャップ）
     for k in keys:

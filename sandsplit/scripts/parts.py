@@ -105,12 +105,25 @@ def hotswap_socket() -> Shape:
 
 
 # ---- ネジとスペーサー ----------------------------------------------------------------------------
-def screw_m2(length: float) -> Shape:
-    """M2 なべ頭（頭 φ3.8 × 1.3）。頭の下面が原点で、軸は -z へ。"""
-    head = Cylinder(1.9, 1.3, align=(Align.CENTER, Align.CENTER, Align.MIN))
-    head = fillet(head.edges().group_by(Axis.Z)[-1], 0.5)
-    head -= box(-1.1, 1.1, -0.3, 0.3, 0.7, 1.4) + box(-0.3, 0.3, -1.1, 1.1, 0.7, 1.4)
-    return head + cyl(0, 0, -length, 0, 1.9)
+SLIM_HEAD_D, SLIM_HEAD_H = 4.5, 0.6  # M2 スリムヘッド（遊舎工房、黒）の頭。商品ページに寸法がなく、写真からの仮の値。届いたら測って替える
+CBORE_D = SLIM_HEAD_D + 0.4          # ざぐりの径（刷ったときの縮みと位置のずれの分）
+CBORE_DEPTH = SLIM_HEAD_H + 0.2      # ざぐりの深さ（頭が面から 0.2 沈む）
+SCREW_TOP_L, SCREW_BOTTOM_L = 5.0, 4.0   # プレート 3.0 − ざぐり 0.8 ＋ 2.8、底板 2.0 − 0.8 ＋ 2.8。どちらもスペーサーに 2.8 入る
+
+
+def screw_m2_slim(length: float, head_up: bool = True) -> Shape:
+    """M2 スリムヘッド。頭の座面が原点。head_up なら頭が +z で軸が -z（上から締める）、そうでなければ逆（底板の下から締める）。"""
+    s = 1 if head_up else -1
+    head = cyl(0, 0, min(0, s * SLIM_HEAD_H), max(0, s * SLIM_HEAD_H), SLIM_HEAD_D)
+    return head + cyl(0, 0, min(0, -s * length), max(0, -s * length), 1.9)
+
+
+def counterbore_m2(z0: float, z1: float, top: bool) -> Shape:
+    """板（下面 z0、上面 z1）に開ける通し穴 φ2.2 と、スリムヘッドが沈むざぐり。top なら上の面、そうでなければ下の面にざぐる。"""
+    hole = cyl(0, 0, z0 - 0.01, z1 + 0.01, 2.2)
+    if top:
+        return hole + cyl(0, 0, z1 - CBORE_DEPTH, z1 + 0.01, CBORE_D)
+    return hole + cyl(0, 0, z0 - 0.01, z0 + CBORE_DEPTH, CBORE_D)
 
 
 SPACER_D = 4.0                       # M2 の丸いスペーサー（φ4、両めねじ）。柱の場所は φ4.5 でとる
@@ -175,16 +188,3 @@ BAT_L, BAT_W, BAT_T = 40.0, 30.0, 4.0
 def battery(l: float = BAT_L, w: float = BAT_W, t: float = BAT_T) -> Shape:
     """下面が z = 0、中心が原点。"""
     return extrude(RectangleRounded(l, w, 1.5), t)
-
-
-
-def screw_m2_flat(length: float) -> Shape:
-    """M2 皿ネジ（頭 φ3.8、90°）。頭の上面（座面の反対）が z = 0 で、軸は +z へ（底板の下から締める）。底板より下に出ない。"""
-    cone = loft([Plane.XY * Circle(1.9), Plane.XY.offset(0.95) * Circle(0.95)])
-    return cone + cyl(0, 0, 0.5, length, 1.9)
-
-
-def countersink_m2(z0: float, t: float) -> Shape:
-    """板（下面 z0、厚さ t）に開ける皿ネジの穴。原点が中心。"""
-    cone = loft([Plane.XY.offset(z0 - 0.01) * Circle(2.0), Plane.XY.offset(z0 + 1.0) * Circle(1.1)])
-    return cone + cyl(0, 0, z0 - 0.01, z0 + t + 0.01, 2.2)

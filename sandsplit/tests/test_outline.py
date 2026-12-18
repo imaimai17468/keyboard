@@ -6,6 +6,7 @@ from build123d import Face
 
 from conftest import poly
 from layout import generate, keycap_corners
+from parts import CBORE_D
 from outline import FOOT_D, PILLAR_D, XIAO_USB_OUT, foot_points, module_window, module_window_rect, outline, screw_points, xiao_rect
 
 PARAMS = json.loads((Path(__file__).resolve().parent.parent / "data" / "layout_params.json").read_text())
@@ -100,7 +101,7 @@ def test_usb_port_reaches_past_outline(side):  # USB-C の口が外形より外�
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_feet_inside_and_clear_of_screws(side):  # ゴム足は底板の内側に収まり、皿ネジの頭（φ3.8）に重ならない
+def test_feet_inside_and_clear_of_screws(side):  # ゴム足は底板の内側に収まり、底板のざぐり（parts.CBORE_D）から 0.5 以上離れる
     keys = generate(PARAMS, side)
     o = poly(outline(keys, side))
     feet = foot_points(keys, side)
@@ -110,7 +111,7 @@ def test_feet_inside_and_clear_of_screws(side):  # ゴム足は底板の内側�
         assert inter_area(o, c) == pytest.approx(c.area, rel=1e-3)
         assert boundary_dist(o, c) >= 1.0 - 1e-6
         for sx, sy in screw_points(keys, side):
-            assert ((x - sx) ** 2 + (y - sy) ** 2) ** 0.5 >= FOOT_D / 2 + 1.9 + 0.5
+            assert ((x - sx) ** 2 + (y - sy) ** 2) ** 0.5 >= FOOT_D / 2 + CBORE_D / 2 + 0.5
 
 
 def test_right_feet_are_mirror():

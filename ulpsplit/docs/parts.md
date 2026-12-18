@@ -8,6 +8,8 @@
 | ダイオード | ST (Semtech) 1N4148W、SOD-123、36 個 | LCSC C81598（Basic）。JLCPCB の実装で載せる |
 | キーキャップ | Kailh PG1316S 用 1u 34 個、突起付き 1u 2 個 | holykeebs で 1U 10 個 $4.50、突起付き（homing）2 個 $1.50。2026-11-30 時点で白・透明は在庫あり、黒の 1U は品切れ |
 
+- **キーボードの店を先に見た記録（2026-12-19）**: 遊舎工房（公開の全 565 品）とふもっふのおみせ（全 539 品）の一覧に、PG1316S のスイッチもキーキャップも無かった。そのため、スイッチは beekeeb、キーキャップは holykeebs のままにする
+
 [beekeeb のスイッチ](https://shop.beekeeb.com/products/pg1316s-25gf) · [holykeebs のキーキャップ](https://holykeebs.com/products/kailh-pg1316s-keycaps) · [modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
 
 Elecrow とユニクラフトには購入代行および部品支給で概算を依頼済み。実装に必要な予備数と加熱条件、費用は回答待ち。

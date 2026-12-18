@@ -149,4 +149,20 @@
 | 光るもの（RGB、OLED）は電池では使わない | splitkb の nice!nano と Halcyon の案内 | OLED より nice!view を勧める | [nice!nano FAQ](https://docs.splitkb.com/product-guides/nice-nano/frequently-asked-questions)、[Halcyon](https://docs.splitkb.com/product-guides/halcyon-series/using/using-wireless) |
 
 - カラー液晶をキーボード本体に載せて電池で長く動かしている例は、見つからなかった
-- nice!view の液晶は秋月にも遊舎工房にも無いかは未確認
+
+## 電気をほとんど使わない表示器の候補
+
+| 項目 | nice!view | Waveshare 1.54 インチ電子ペーパー（白黒） |
+|---|---|---|
+| 方式 | メモリ液晶（Sharp LS011B7DH03） | 電子ペーパー |
+| 画素 | 160×68（1.08 インチ） | 200×200（表示部 27.6×27.6 mm） |
+| 大きさ | 36×14×2.9 mm | 基板 48×33 mm、画面だけ 37.32×31.8×1.05 mm |
+| 電気 | 10 µA 未満（typ） | 書き換え中 26.4 mW、待機 0.01 µA 未満 |
+| 書き換え | 30 Hz | 全体 2 秒、部分 0.3 秒 |
+| ピン | 3 線の SPI（MOSI、SCK、CS）と電源 | DIN、CLK、CS、DC、RST、BUSY と電源 |
+| ZMK | 公式に対応 | 電子ペーパーは「試験的」（Corne-ish Zen 用に追加） |
+| 秋月・遊舎工房・ふもっふ | どこにも無い（2026-12-18、遊舎工房 565 品とふもっふ 539 品の一覧、秋月の検索） | どこにも無い |
+| 出典 | [nice!view](https://nicekeyboards.com/docs/nice-view/) | [Waveshare Wiki](https://www.waveshare.com/wiki/1.54inch_e-Paper_Module_Manual)、[ZMK displays](https://zmk.dev/docs/features/displays) |
+
+- どちらも光らない（反射型）ので、暗い所では見えない。タッチは無い
+- 秋月の表示器で電気の少ないものは、2.7 インチのメモリ液晶（LS027B4DH01、62.8×42.82 mm、5 V）だけで、単体は販売終了。評価キット（106875）は在庫あり

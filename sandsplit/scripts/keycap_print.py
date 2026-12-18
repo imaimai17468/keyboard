@@ -90,6 +90,28 @@ RIM_EDGE = 0.8                       # 外の側面の下の端のうち、下�
 RIM_Z = 0.2                          # 下の縁（壁の先の下向きの面）とみなす高さ（使う向き）
 
 
+def seam_corner_paint(pose):
+    """斜めの版の 3MF に書く形の三角形のうち、継ぎ目を置く所（使う向きで奥（+y）の面と +x の側面の縦の角、
+    その上は天面の奥の縁）を選ぶ関数。bambu3mf.write の "_paint" に {"paint_seam": seam_corner_paint(pose)} と渡すと、
+    継ぎ目をそこに強制する（Bambu Studio の継ぎ目を塗る機能）。傾けて刷ると、継ぎ目（back）が奥の面を斜めに横切って
+    線になった（2026-12-18 に利用者が刷った L_home_tilt-fine-nopad-scarf.3mf）。+x の縦の角は板に近い側（低い層）、
+    天面の奥の縁は高い層にあたり、つながって 1 本になる。"""
+    def f(vv, tt):
+        tt = np.asarray(tt)
+        q = (np.asarray(vv) + [128.0, 128.0, 0.0] - pose.off) @ pose.R      # 使う向きの点
+        n = np.cross(q[tt[:, 1]] - q[tt[:, 0]], q[tt[:, 2]] - q[tt[:, 0]])
+        n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12
+        c = q[tt].mean(axis=1)
+        shell = np.hypot(c[:, 0], c[:, 1]) > 6.0                            # 外の殻（軸と空洞の中の壁は含めない）
+        sx = -1.0 if pose.shape.right_higher() else 1.0                     # 180° 回した形では、板に近い縦の角が -x になる
+        # 縦の角の丸み: 外向きの x と y の両方を向き、上はあまり向かない（側面は法線が (0, 0.95, 0.32) のように片方だけを向く）
+        corner = shell & (sx * n[:, 0] > 0.3) & (n[:, 1] > 0.3) & (n[:, 2] < 0.5)
+        # 天面の奥の縁の丸み: 奥と上の両方を向く（側面は上を 0.32 ほど、天面は奥をほとんど向かない）
+        top_back = shell & (n[:, 1] > 0.3) & (n[:, 2] > 0.5) & (np.abs(n[:, 0]) < 0.5)
+        return ["4" if k else "" for k in corner | top_back]
+    return f
+
+
 def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
     """スライスした G-code のサポートの線の点（板の上の位置）を使う向きの形の座標に戻し、形に触れる点を、
     使う向きの形の面（キートップ、外の側面、軸、そのほかの空洞の中）に分けて数える。ブリムの線の数も返す。
@@ -139,10 +161,12 @@ def support_contacts(text, pose, center=(128.0, 128.0), half=15.0):
              "軸": int(stem.sum()), "そのほか": int(rest.sum())}, brim, len(pts))
 
 
-def tilt_slice(poses, name, out, labels=None):
+def tilt_slice(poses, name, out, labels=None, process=None, pad=True, seam_corner=False):
     """斜めの版の 3MF を out/<name> に書き、Bambu Studio の CLI でスライスして確かめる。poses は 1 つの Pose か、そのリスト
     （1 枚の板に y の向きに MULTI_PITCH の間隔で並べる）。labels は並べた部品の名前（Bambu Studio の画面に出る）。キーキャップごとに、サポートが形に触れる点を数え、
-    キートップか外の側面に触れたら NG（跡が見える所）。サポートとブリムがあること、刷る時間と材料の重さも出す。"""
+    キートップか外の側面に触れたら NG（跡が見える所）。サポートとブリムがあること、刷る時間と材料の重さも出す。
+    process: 刷り方の設定に足す上書き（立てた版の fine やスカーフ）。pad=False でレベリングの四角を置かない。
+    seam_corner: 継ぎ目を奥の縦の角と天面の奥の縁に塗る（seam_corner_paint）。"""
     from tools.print import bambu3mf
     from tools.print.slice import BAMBU
 
@@ -150,10 +174,11 @@ def tilt_slice(poses, name, out, labels=None):
     n, stem = len(poses), Path(name).stem
     centers = [(128.0, 128.0 + (i - (n - 1) / 2) * P.MULTI_PITCH) for i in range(n)]
     labels = labels or ([stem] if n == 1 else [f"{stem}_{i + 1}" for i in range(n)])
-    items = [(lb, _Tess(p.m), c, {}) for lb, p, c in zip(labels, poses, centers)]
+    items = [(lb, _Tess(p.m), c, {"_paint": {"paint_seam": seam_corner_paint(p)}} if seam_corner else {})
+             for lb, p, c in zip(labels, poses, centers)]
     out.mkdir(parents=True, exist_ok=True)
-    path = bambu3mf.write(out / name, items + [leveling_pad()], filament=FILAMENT,
-                          plate_name="keycap tilt", process=dict(SMOOTH, **P.TILT_SUPPORT, **P.TILT_BRIM), print_preset=P.SMOOTH_PRINT_PRESET)
+    path = bambu3mf.write(out / name, items + ([leveling_pad()] if pad else []), filament=FILAMENT, plate_name="keycap tilt",
+                          process=dict(SMOOTH, **P.TILT_SUPPORT, **P.TILT_BRIM, **(process or {})), print_preset=P.SMOOTH_PRINT_PRESET)
     with tempfile.TemporaryDirectory() as d:
         subprocess.run([BAMBU, "--slice", "0", "--outputdir", d, str(path)], capture_output=True)
         g = next(Path(d).glob("*.gcode"), None)

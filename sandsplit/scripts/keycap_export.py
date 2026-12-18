@@ -4,6 +4,7 @@
   ../.venv/bin/python scripts/keycap_export.py            # build/keycaps/shapes/ に左手 12、右手 12 の 3MF と keycaps.json
   ../.venv/bin/python scripts/keycap_export.py --range    # 形の範囲の端（keycap_params.SCULPT_CHECK）も確かめる
   ../.venv/bin/python scripts/keycap_export.py --plate left top home bottom   # 形を 1 枚の板に並べた build/keycaps/plates/L_top-home-bottom.3mf
+  ../.venv/bin/python scripts/keycap_export.py --plate left home --fine --no-pad --scarf [--seam-corner]   # 立てた版と同じ設定で傾けた L_home_tilt-fine-nopad-scarf.3mf
   ../.venv/bin/python scripts/keycap_export.py --upright left home [--support] [--fine] [--no-pad] [--scarf]   # 天面を上にして立てた版
                                                                        # build/keycaps/plates/L_home_upright-sup-plain-fine.3mf（Bambu Studio でスライスして刷る）
 
@@ -60,10 +61,19 @@ def main(check_range=False):
 
 
 def plate(side: str, classes: list[str]) -> bool:
-    """形を 1 枚の板に並べた 3MF（1 層の時間が並べた数だけ延び、刷った所が冷えてから次の層が載る）。"""
+    """形を 1 枚の板に並べた 3MF（1 層の時間が並べた数だけ延び、刷った所が冷えてから次の層が載る）。
+    --fine / --scarf / --no-pad は立てた版と同じ設定を足す（外壁を先に刷る順も入れる）。名前は L_home_tilt-fine-nopad-scarf.3mf のようになる。"""
+    from keycap_print import UPRIGHT_FINE, UPRIGHT_SCARF
+    fine, scarf, pad = "--fine" in sys.argv, "--scarf" in sys.argv, "--no-pad" not in sys.argv
+    corner = "--seam-corner" in sys.argv     # 継ぎ目を奥の縦の角と天面の奥の縁に塗る（keycap_print.seam_corner_paint）
+    classes = [c for c in classes if not c.startswith("--")]
     kws = [CLASSES[c] if side == "left" else mirror(CLASSES[c]) for c in classes]
-    return tilt_slice([Pose(C.Shape(**kw)) for kw in kws], f"{side[0].upper()}_{'-'.join(classes)}.3mf", PLATES,
-                      labels=[f"{side[0].upper()}_{c}" for c in classes])
+    extra = dict(wall_sequence="outer wall/inner wall", **(UPRIGHT_FINE if fine else {}), **(UPRIGHT_SCARF if scarf else {})) \
+        if (fine or scarf) else {}
+    opt = f"{'-fine' if fine else ''}{'' if pad else '-nopad'}{'-scarf' if scarf else ''}{'-corner' if corner else ''}"
+    name = f"{side[0].upper()}_{'-'.join(classes)}{'_tilt' + opt if opt else ''}.3mf"
+    return tilt_slice([Pose(C.Shape(**kw)) for kw in kws], name, PLATES,
+                      labels=[f"{side[0].upper()}_{c}" for c in classes], process=extra, pad=pad, seam_corner=corner)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ OUT=ulpsplit/build/plate
 mkdir -p "$OUT"
 for SIDE in left right; do
   PCB=ulpsplit/pcb/plate_$SIDE.kicad_pcb
-  scripts/kicad_python.sh ulpsplit/scripts/gen_plate.py "$SIDE" ulpsplit/build/case/plate_layout.json "$PCB" > "$OUT/gen-$SIDE.log" 2>&1 \
+  tools/pcb/kicad_python.sh ulpsplit/scripts/gen_plate.py "$SIDE" ulpsplit/build/case/plate_layout.json "$PCB" > "$OUT/gen-$SIDE.log" 2>&1 \
     || { cat "$OUT/gen-$SIDE.log"; exit 1; }
   grep -v stdpbase "$OUT/gen-$SIDE.log" || true
   "$K" pcb drc --severity-error --exit-code-violations -o "$OUT/drc-$SIDE.txt" "$PCB"

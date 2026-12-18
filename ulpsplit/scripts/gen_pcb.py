@@ -3,11 +3,12 @@
 
 部品の位置とネットは ulpsplit/scripts/netlist.py が決める。ここは KiCad に置くだけ。
 KiCad 同梱の Python で実行する:
-  scripts/kicad_python.sh ulpsplit/scripts/gen_pcb.py left ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/pcb/left.kicad_pcb
+  tools/pcb/kicad_python.sh ulpsplit/scripts/gen_pcb.py left ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/pcb/left.kicad_pcb
 
 回転: layout の rot_deg は y が下向きで時計回りが正。KiCad の向きは反時計回りが正なので、符号を反転して渡す。XIAO の rot_deg は KiCad の向き。
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ sys.path.insert(0, str(HERE))
 # macjis の scripts/gen_pcb.py の部品を置く道具（Builder など）を、名前がぶつからないようパスで読む
 import importlib.util  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("macjis_gen_pcb", ROOT / "scripts/gen_pcb.py")
+_spec = importlib.util.spec_from_file_location("macjis_gen_pcb", ROOT / "macjis/scripts/gen_pcb.py")
 _macjis = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_macjis)
 Builder, load, mm = _macjis.Builder, _macjis.load, _macjis.mm
@@ -29,7 +30,7 @@ from netlist import ANTENNA_KEEPOUT_MM, XIAO_L, XIAO_USB_MM, XIAO_W, board_items
 from parts import load_parts  # noqa: E402
 
 ULP_LIB = ROOT / "ulpsplit/pcb/lib/ulp.pretty"
-MACJIS_LIB = ROOT / "pcb/lib/keyboard.pretty"
+MACJIS_LIB = ROOT / "macjis/pcb/lib/keyboard.pretty"
 STOCK_LIB = Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
 XIAO_ANTENNA_MM = 7.0  # XIAO の中心から USB と反対側へ、この距離より先がアンテナ部（macjis と同じ）
 EDGE_KEEPOUT_MM = 0.6
@@ -83,6 +84,13 @@ def main() -> None:
     for d in it["diodes"]:
         b.place(load(STOCK_LIB / "Diode_SMD.pretty", "D_SOD-123"), d["ref"], d["x_mm"], d["y_mm"], -d["rot_deg"],
                 pads=pads[d["ref"]])
+        # 親指のダイオードは斜めに置くので、部品番号も一緒に傾くと文字の囲みが広がり、
+        # 自分のシルクとパッドに重なる（silk_overlap.py）。文字は水平にし、傾いた本体の上の線が
+        # 上がる分（半幅 2.5 mm × sin）だけ、ふつうの 2 mm より上に置く
+        ref = b.board.FindFootprintByReference(d["ref"]).Reference()
+        ref.SetTextAngleDegrees(0)
+        lift = 2.0 + 2.5 * math.sin(math.radians(abs(d["rot_deg"])))
+        ref.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(d["x_mm"]), pcbnew.FromMM(d["y_mm"] - lift)))
 
     x = it["xiao"]
     b.place(load(MACJIS_LIB, "XIAO-nRF52840-Plus-SMD"), "U1", x["x_mm"], x["y_mm"], x["rot_deg"], pads=pads["U1"])

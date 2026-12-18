@@ -10,10 +10,10 @@ for SIDE in left right; do
   PCB=ulpsplit/pcb/$SIDE.kicad_pcb
   echo "== $SIDE"
   # パイプにすると set -e が生成の失敗を見逃すので、ログに書いて終了コードを見る
-  scripts/kicad_python.sh ulpsplit/scripts/gen_pcb.py $SIDE ulpsplit/data/parts.json ulpsplit/data/layout_params.json "$PCB" \
+  tools/pcb/kicad_python.sh ulpsplit/scripts/gen_pcb.py $SIDE ulpsplit/data/parts.json ulpsplit/data/layout_params.json "$PCB" \
     > "$OUT/gen-$SIDE.log" 2>&1 || { cat "$OUT/gen-$SIDE.log"; echo "gen_pcb failed ($SIDE)"; exit 1; }
   grep -v -e stdpbase -e "^未確認" "$OUT/gen-$SIDE.log" || true
-  scripts/kicad_python.sh scripts/route.py "$PCB" 300 > "$OUT/route-$SIDE.log" 2>&1 || { tail -20 "$OUT/route-$SIDE.log"; exit 1; }
+  tools/pcb/kicad_python.sh macjis/scripts/route.py "$PCB" 300 > "$OUT/route-$SIDE.log" 2>&1 || { tail -20 "$OUT/route-$SIDE.log"; exit 1; }
   grep -E '^routed' "$OUT/route-$SIDE.log" || true
   $K pcb drc --format json --severity-error -o "$OUT/drc-$SIDE.json" "$PCB" >/dev/null
   python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); v=len(d.get('violations',[])); u=len(d.get('unconnected_items',[])); print(f'drc: {v} errors, {u} unconnected'); sys.exit(1 if v or u else 0)" "$OUT/drc-$SIDE.json"
@@ -25,8 +25,8 @@ for SIDE in left right; do
   # 自分で使うステンシルにはスイッチの所だけ。ファイル名をそろえるため同じ名前のコピーから出す
   T="$OUT/paste-$SIDE"
   rm -rf "$T" && mkdir -p "$T/d" "$T/sw"
-  scripts/kicad_python.sh ulpsplit/scripts/paste_only.py "$PCB" "$T/d/$SIDE.kicad_pcb" D 2>/dev/null
-  scripts/kicad_python.sh ulpsplit/scripts/paste_only.py "$PCB" "$T/sw/$SIDE.kicad_pcb" SW 2>/dev/null
+  tools/pcb/kicad_python.sh ulpsplit/scripts/paste_only.py "$PCB" "$T/d/$SIDE.kicad_pcb" D 2>/dev/null
+  tools/pcb/kicad_python.sh ulpsplit/scripts/paste_only.py "$PCB" "$T/sw/$SIDE.kicad_pcb" SW 2>/dev/null
   $K pcb export gerbers --layers F.Paste --no-x2 -o "$G" "$T/d/$SIDE.kicad_pcb" >/dev/null
   S="$OUT/stencil-$SIDE"
   rm -rf "$S" && mkdir -p "$S"

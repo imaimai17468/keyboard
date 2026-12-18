@@ -13,18 +13,16 @@ from build123d import Location, Plane, Polyline, Pos, Rot, Shape, extrude, make_
 
 import parts as P
 from layout import generate, keycap_corners, load_params
-from outline import FIT, PILLAR_D, foot_points, module_window_rect, outline, screw_points, xiao_rect
+from outline import FIT, foot_points, module_window_rect, outline, screw_points, xiao_rect
 from stackup import zlevels
 
 Part = tuple  # (name, shape, color, category)
 
-COLORS = {"bottom": "#cfe3ea", "pcb": "#f4f4f2", "plate": "#cfe3ea", "frame": "#cfe3ea", "switch": "#dfeef3", "stem": "#f2f2f2", "socket": "#6c757d",
+COLORS = {"bottom": "#cfe3ea", "pcb": "#f4f4f2", "plate": "#cfe3ea", "switch": "#dfeef3", "stem": "#f2f2f2", "socket": "#6c757d",
           "keycap": "#cfe3ea", "spacer": "#ced4da", "screw": "#adb5bd", "module": "#264653", "xiao": "#457b9d", "battery": "#e76f51",
           "foot": "#212529"}
-CLEAR = {"bottom", "plate", "frame", "keycap", "switch"}   # 透明の物（3D 表示で半透明にする）。スイッチは TTC Frozen Silent V2 の透明のハウジング
+CLEAR = {"bottom", "plate", "keycap", "switch"}   # 透明の物（3D 表示で半透明にする）。スイッチは TTC Frozen Silent V2 の透明のハウジング
 ALLOWED_PREFIX = [("switch", "socket")]
-FRAME_RIM = 2.0                      # 枠がプレートの穴より外へ広がる幅（プレートが上から押さえる）
-FRAME_LEDGE = 2.0                    # 枠がトラックパッドの裏の縁を受ける幅
 LIP_W = 1.5                          # プレートの押さえの縁がモジュールにかぶさる幅
 OPENING = (10.0, 6.0)                # 液晶の裏のコネクタを逃がす基板の穴（幅、奥行き）
 PCB_PILLAR_HOLE = 4.6                # スペーサーが基板を通る穴
@@ -75,7 +73,7 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
         bottom -= _at(P.counterbore_m2(z["bottom0"], z["bottom1"], top=False), x, y)
     add("bottom", bottom, "bottom")
 
-    # 基板（スイッチの穴、スペーサーの穴、液晶の裏のコネクタの穴）
+    # 基板（スイッチの穴、スペーサーの穴、モジュールの裏の部品の穴。どちらのモジュールでも同じ基板にするので両方開ける）
     pcb = _plate2d(ol, z["pcb0"], z["pcb1"])
     for k in keys:
         for hx, hy, d in P.MX_HOLES:
@@ -85,11 +83,13 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     conn_y = wc[1] - (P.LCD_PCB_H / 2 - 3.0 - P.LCD_CONN[1] / 2)   # 3D の +y が 2D の奥（-y）なので、コネクタは 2D で中心より奥
     opening = (wc[0] - OPENING[0] / 2, wc[0] + OPENING[0] / 2, conn_y - OPENING[1] / 2, conn_y + OPENING[1] / 2)
     pcb -= _rect(opening, z["pcb0"] - 0.01, z["pcb1"] + 0.01)
+    for x0, x1, y0, y1 in P.TPS43_BACK_PARTS:            # トラックパッドの裏の部品（位置は仮の値。届いたら測って直す）
+        pcb -= _at(P.box(x0 - FIT, x1 + FIT, y0 - FIT, y1 + FIT, z["pcb0"] - 0.01, z["pcb1"] + 0.01), *wc)
     add("pcb", pcb, "pcb")
 
-    # モジュール（基板の上の枠で下から受け、プレートの押さえの縁で上から押さえる。テープは使わない）
+    # モジュール（基板の上面に直接載せ、プレートの押さえの縁で上から押さえる。テープも枠も使わない）
     if module == "lcd":
-        mw, mh, m0, m1 = P.LCD_W, P.LCD_H, z["lcd0"], z["lcd1"]      # 液晶は基板の上面に直接載る
+        mw, mh, m0, m1 = P.LCD_W, P.LCD_H, z["lcd0"], z["lcd1"]
         add("lcd", _at(P.lcd_module(lcd_t), *wc, z=m0), "module")
         add("lcd_connector", _at(P.lcd_back_connector(), *wc, z=m0), "module")
     else:
@@ -97,16 +97,6 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
         add("trackpad", _at(P.trackpad_tps43(), *wc, z=m0), "module")
     pocket = (wc[0] - mw / 2 - FIT, wc[0] + mw / 2 + FIT, wc[1] - mh / 2 - FIT, wc[1] + mh / 2 + FIT)
     lip = (wc[0] - mw / 2 + LIP_W, wc[0] + mw / 2 - LIP_W, wc[1] - mh / 2 + LIP_W, wc[1] + mh / 2 - LIP_W)
-
-    # 枠（基板の上面〜プレートの下面。プレートの穴より FRAME_RIM 広く、プレートと基板に挟まれて留まる）
-    frame = _rect(_grow(win, FRAME_RIM), z["pcb1"], z["plate0"])
-    frame -= _rect(pocket, max(m0, z["pcb1"]) - 0.01, z["plate0"] + 0.01)
-    if module == "pad":                                # 真ん中は抜き、縁 FRAME_LEDGE でトラックパッドを受ける
-        ledge = (wc[0] - mw / 2 + FRAME_LEDGE, wc[0] + mw / 2 - FRAME_LEDGE, wc[1] - mh / 2 + FRAME_LEDGE, wc[1] + mh / 2 - FRAME_LEDGE)
-        frame -= _rect(ledge, z["pcb1"] - 0.01, z["plate0"] + 0.01)
-    for x, y in pillars:
-        frame -= _at(P.cyl(0, 0, z["pcb1"] - 0.01, z["plate0"] + 0.01, PILLAR_D + 2 * FIT), x, y)
-    add("frame", frame, "frame")
 
     # プレート（スイッチの穴、モジュールの押さえの縁、XIAO の穴と USB-C の切り欠き、ネジの穴と上の面のざぐり）。モジュールの側ごとに形が違う
     plate = _plate2d(ol, z["plate0"], z["plate1"])

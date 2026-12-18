@@ -4,7 +4,7 @@
   ../.venv/bin/python scripts/export_viewer.py                      → 大きさの比較の表を出す
   ../.venv/bin/python scripts/export_viewer.py scripts/viewer.html docs/artifact/index.html   → ページも作る
 
-部品は片手ごと・種類ごとに 1 つの STL にまとめる。モジュール、枠、プレート（押さえの縁の形が違う）は、液晶とトラックパッドの両方を入れ、ページで切り替える。
+部品は片手ごと・種類ごとに 1 つの STL にまとめる。モジュールとプレート（押さえの縁の形が違う）は、液晶とトラックパッドの両方を入れ、ページで切り替える。
 Corne と Toucan の値は docs/research.md。
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ from keycap_profile import HOME_H  # noqa: E402
 CORNE = {"w": 116.11, "d": 94.30, "plate": 10.7}     # v4 の 3x5 プレート、v3 の MX サンドイッチ型（research.md）
 TOUCAN = {"w_lcd": 142, "w_pad": 161, "d": 93, "cap": 17}
 
-LABELS = {"bottom": "底板", "pcb": "基板", "plate": "プレート", "frame": "モジュールの枠", "switch": "スイッチ", "stem": "スイッチ", "socket": "ソケット",
+LABELS = {"bottom": "底板", "pcb": "基板", "plate": "プレート", "switch": "スイッチ", "stem": "スイッチ", "socket": "ソケット",
           "keycap": "キーキャップ", "spacer": "スペーサー", "screw": "ネジ", "module": "モジュール", "xiao": "マイコン", "battery": "電池",
           "foot": "ゴム足"}
 
@@ -66,8 +66,8 @@ def main(template: Path, out: Path):
             print(side, module, report[f"{side}:{module}"] or "ぶつかりなし", flush=True)
             groups: dict[str, list] = {}
             for name, shape, color, cat in parts:
-                key = f"{side}:{cat}_{module}" if cat in ("plate", "frame", "module") else f"{side}:{cat}"
-                if module == "pad" and cat not in ("plate", "frame", "module"):
+                key = f"{side}:{cat}_{module}" if cat in ("plate", "module") else f"{side}:{cat}"
+                if module == "pad" and cat not in ("plate", "module"):
                     continue
                 groups.setdefault(key, []).append(shape)
                 colors[key], cats[key] = color, LABELS[cat]

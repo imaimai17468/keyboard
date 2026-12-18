@@ -143,12 +143,15 @@ def rubber_foot() -> Shape:
 # ---- モジュール ------------------------------------------------------------------------------------
 TPS43_W, TPS43_H, TPS43_T = 40.3, 43.3, 2.23   # Mylar のカバー付き（-S）
 TPS43_BACK = 0.6                     # 裏の部品の高さ（仮の値）
+TPS43_BACK_PARTS = [(-6, 6, -6, 6), (-11, -4, 8, 12)]   # 裏の部品の外形（x0, x1, y0, y1、3D の向き、仮の値）
 
 
 def trackpad_tps43() -> Shape:
     """縦向き。基板の裏の面が z = 0、中心が原点。厚さ TPS43_T（基板、テープ、Mylar）の下に、裏の部品が 0.6 出る（位置と高さは仮の値）。"""
     body = extrude(RectangleRounded(TPS43_W, TPS43_H, 1.0), TPS43_T)
-    return body + box(-6, 6, -6, 6, -TPS43_BACK, 0) + box(-11, -4, 8, 12, -TPS43_BACK, 0)
+    for x0, x1, y0, y1 in TPS43_BACK_PARTS:
+        body += box(x0, x1, y0, y1, -TPS43_BACK, 0)
+    return body
 
 
 LCD_W, LCD_H = 28.8, 52.36

@@ -47,8 +47,8 @@ def test_lcd_level_follows_thickness():
     assert a["lcd0"] == pytest.approx(a["pcb1"])                 # 液晶は基板の上面に直接載る
     assert a["plate1"] - a["lcd1"] == pytest.approx(0.4)          # 押さえの縁の厚さ
     assert b["plate1"] - b["lcd1"] == pytest.approx(0.0)
-    assert a["plate1"] - a["pad1"] == pytest.approx(1.0)
-    assert a["pad1"] - a["pad0"] == pytest.approx(2.23)
+    assert a["pad0"] == pytest.approx(a["pcb1"])                 # トラックパッドも基板の上面に直接載る
+    assert a["plate1"] - a["pad1"] == pytest.approx(2.77)
 
 
 def test_lcd_too_thick_is_rejected():

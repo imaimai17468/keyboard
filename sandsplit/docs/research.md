@@ -138,3 +138,15 @@
 | 見積もりの前提 | 押している時間 2%、電池の効率 0.85 |
 
 出典: [power.js](https://github.com/zmkfirmware/zmk/blob/main/docs/src/data/power.js)、[power-estimate.js](https://github.com/zmkfirmware/zmk/blob/main/docs/src/components/power-estimate.js)。XIAO の値は無い（Seeed Wiki は待機 5 µA 未満とだけ書く）。
+
+## 液晶のある他のキーボードの電源
+
+| やり方 | 例 | 値 | 出典 |
+|---|---|---|---|
+| 電気をほとんど使わない液晶（メモリ液晶）を使う | nice!view（Sharp LS011B7DH03、1.08 インチ、白黒 160×68） | 10 µA 未満（typ） | [splitkb FAQ](https://docs.splitkb.com/product-guides/nice-view/frequently-asked-questions) |
+| 液晶を USB につないだ受信機（ドングル）に載せ、キーボード本体には載せない | Prospector（カラー液晶のドングル。左右の半分は peripheral になる） | 液晶の電気は USB から | [carrefinho/prospector](https://relatedrepos.com/gh/carrefinho/prospector)、[ZMK ドングル](https://zmk.dev/docs/hardware-integration/dongle) |
+| 触らない間は画面を消す | ZMK の既定 | 30 秒で idle になり画面を消す（CONFIG_ZMK_IDLE_TIMEOUT） | [ZMK low power states](https://zmk.dev/docs/features/low-power-states) |
+| 光るもの（RGB、OLED）は電池では使わない | splitkb の nice!nano と Halcyon の案内 | OLED より nice!view を勧める | [nice!nano FAQ](https://docs.splitkb.com/product-guides/nice-nano/frequently-asked-questions)、[Halcyon](https://docs.splitkb.com/product-guides/halcyon-series/using/using-wireless) |
+
+- カラー液晶をキーボード本体に載せて電池で長く動かしている例は、見つからなかった
+- nice!view の液晶は秋月にも遊舎工房にも無いかは未確認

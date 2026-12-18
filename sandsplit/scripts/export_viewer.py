@@ -29,7 +29,7 @@ CORNE = {"w": 116.11, "d": 94.30, "plate": 10.7}     # v4 の 3x5 プレート�
 TOUCAN = {"w_lcd": 142, "w_pad": 161, "d": 93, "cap": 17}
 
 LABELS = {"bottom": "底板", "pcb": "基板", "plate": "プレート", "switch": "スイッチ", "stem": "スイッチ", "socket": "ソケット",
-          "keycap": "キーキャップ", "spacer": "スペーサー", "screw": "ネジ", "module": "モジュール", "xiao": "マイコン", "battery": "電池",
+          "keycap": "キーキャップ", "spacer": "スペーサー", "screw": "ネジ", "module": "モジュール", "xiao": "マイコン", "battery": "電池", "holder": "電池ボックス", "boost": "昇圧モジュール",
           "foot": "ゴム足"}
 
 
@@ -37,10 +37,10 @@ def size_table() -> list[dict]:
     keys = generate(load_params(), "left")
     ol = outline(keys, "left")
     xs, ys = [p[0] for p in ol], [p[1] for p in ol]
-    z = zlevels(battery_t=P.BAT_T, lcd_t=P.LCD_T)
+    z = zlevels(lcd_t=P.LCD_T)
     cap = P.KEYCAP_Z + HOME_H        # ホームのキーキャップの天面の中心（scripts/keycap_profile.py）
     return [
-        {"name": "sandsplit", "w_mm": round(max(xs) - min(xs), 1), "d_mm": round(max(ys) - min(ys), 1),
+        {"name": "sandsplit", "w_mm": round(max(xs) - min(xs), 1), "d_mm": round(max(ys) - min(ys) + P.CRADLE_W, 1),   # 奥の電池の溝を含む
          "h_plate_mm": round(z["plate1"], 2), "h_cap_mm": round(z["plate1"] + cap, 2)},
         {"name": "Corne 3x5 MX", "w_mm": CORNE["w"], "d_mm": CORNE["d"], "h_plate_mm": CORNE["plate"], "h_cap_mm": round(CORNE["plate"] + cap, 2)},
         {"name": "Toucan 液晶側", "w_mm": TOUCAN["w_lcd"], "d_mm": None, "h_plate_mm": None, "h_cap_mm": TOUCAN["cap"]},
@@ -89,7 +89,7 @@ def main(template: Path, out: Path):
         kc_mesh[cls] = {"v": enc(np.asarray(me.vert_properties)[:, :3], np.float32), "t": enc(np.asarray(me.tri_verts), np.uint32)}
     kc_inst = {side: [{"cls": key_class(k), "x": k["x_mm"], "y": -k["y_mm"], "rot": -k["rot_deg"]} for k in generate(load_params(), side)]
                for side in ("left", "right")}
-    kc_z = zlevels(battery_t=P.BAT_T, lcd_t=P.LCD_T)["plate1"] + P.KEYCAP_Z
+    kc_z = zlevels(lcd_t=P.LCD_T)["plate1"] + P.KEYCAP_Z
     colors["keycap"] = A.COLORS["keycap"]
     thick = A.collisions(A.build_half("left", "lcd", lcd_t=5.0))
     data = {"assets": assets, "colors": colors, "categories": cats, "report": report, "thick_lcd": thick, "clear": sorted(clear), "keycap_clear": "keycap" in A.CLEAR,

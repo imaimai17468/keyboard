@@ -19,7 +19,7 @@ def test_touching_is_not_a_collision():
 
 def test_half_has_every_part():
     names = [p[0] for p in build_half("left", "lcd")]
-    for n in ("bottom", "pcb", "plate", "lcd", "xiao", "battery"):
+    for n in ("bottom", "pcb", "plate", "lcd", "xiao", "battery", "battery_holder", "boost"):
         assert n in names
     assert sum(n.startswith("keycap") for n in names) == 18
     assert sum(n.startswith("spacer") for n in names) >= 6

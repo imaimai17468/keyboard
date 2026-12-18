@@ -19,10 +19,12 @@ from stackup import zlevels
 Part = tuple  # (name, shape, color, category)
 
 COLORS = {"bottom": "#cfe3ea", "pcb": "#f4f4f2", "plate": "#cfe3ea", "switch": "#dfeef3", "stem": "#f2f2f2", "socket": "#6c757d",
-          "keycap": "#cfe3ea", "spacer": "#ced4da", "screw": "#adb5bd", "module": "#264653", "xiao": "#457b9d", "battery": "#e76f51",
+          "keycap": "#cfe3ea", "spacer": "#ced4da", "screw": "#adb5bd", "module": "#264653", "xiao": "#457b9d", "battery": "#e76f51", "holder": "#343a40", "boost": "#2a9d8f",
           "foot": "#212529"}
 CLEAR = {"bottom", "plate", "keycap", "switch"}   # 透明の物（3D 表示で半透明にする）。スイッチは TTC Frozen Silent V2 の透明のハウジング
 ALLOWED_PREFIX = [("switch", "socket")]
+CRADLE_INSET = 2.0                   # 電池の溝の閉じた端を、外形の内側の端からこれだけ内へ
+CRADLE_BRIDGE = 6.0                  # 溝と外形の段の間を埋める底板の奥行き（外形の中へ入る分を含む）
 LIP_W = 1.5                          # プレートの押さえの縁がモジュールにかぶさる幅
 OPENING = (10.0, 6.0)                # 液晶の裏のコネクタを逃がす基板の穴（幅、奥行き）
 PCB_PILLAR_HOLE = 4.6                # スペーサーが基板を通る穴
@@ -51,11 +53,11 @@ def _grow(r, d):
     return (r[0] - d, r[1] + d, r[2] - d, r[3] + d)
 
 
-def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L, P.BAT_W, P.BAT_T)) -> list[Part]:
+def build_half(side: str, module: str, lcd_t: float = P.LCD_T) -> list[Part]:
     if module not in ("lcd", "pad"):
         raise ValueError(module)
     keys = generate(load_params(), side)
-    z = zlevels(battery_t=battery[2], lcd_t=lcd_t)
+    z = zlevels(lcd_t=lcd_t)
     ol = outline(keys, side)
     win = module_window_rect(keys, side)
     xr = xiao_rect(keys, side)
@@ -67,8 +69,23 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     def add(name, shape, cat):
         out.append((name, shape, COLORS[cat], cat))
 
-    # 底板（ネジの穴と、下の面のざぐり）
-    bottom = _plate2d(ol, z["bottom0"], z["bottom1"])
+    # 電池の溝（奥の縁の外。閉じた端＝昇圧モジュールの側を内側の端に置く）。底板と一体で刷る
+    xs = [p[0] for p in ol]
+    back_y = min(p[1] for p in ol)                     # 外形のいちばん奥（2D の y は手前向き）
+    ty = back_y - P.CRADLE_W / 2
+    if side == "left":
+        tx_closed, tdir = max(xs) - CRADLE_INSET, -1
+    else:
+        tx_closed, tdir = min(xs) + CRADLE_INSET, 1
+    trot = 180 if tdir < 0 else 0
+    tx_open = tx_closed + tdir * P.CRADLE_L
+    bridge = (min(tx_closed, tx_open), max(tx_closed, tx_open), back_y - 0.01, back_y + CRADLE_BRIDGE)
+
+    # 底板（ネジの穴と、下の面のざぐり、電池の溝と、溝と外形の間を埋める板）
+    bottom = _plate2d(ol, z["bottom0"], z["bottom1"]) + _rect(bridge, z["bottom0"], z["bottom1"])
+    bottom += _at(P.battery_cradle(), tx_closed, ty, trot, z=z["bottom0"])
+    wx = tx_closed + tdir * (P.CRADLE_WALL + P.BOOST_BAY / 2)     # 昇圧モジュールの線を基板の下へ通す穴（前の壁）
+    bottom -= Pos(wx, -(back_y - P.CRADLE_WALL / 2), z["bottom1"] + 1.2) * (Rot(90, 0, 0) * P.cyl(0, 0, -P.CRADLE_WALL, P.CRADLE_WALL, 2.0))
     for x, y in pillars:
         bottom -= _at(P.counterbore_m2(z["bottom0"], z["bottom1"], top=False), x, y)
     add("bottom", bottom, "bottom")
@@ -131,11 +148,11 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
         add(f"keycap_{k['id']}", _at(P.keycap(z["plate1"]), x, y, r), "keycap")
 
 
-    # XIAO（基板の表、USB-C を外形の外へ向ける）と電池（基板の裏、モジュールの下）
+    # XIAO（基板の表、USB-C を外形の外へ向ける）と、溝の中の電池、電池ボックス、昇圧モジュール
     add("xiao", _at(P.xiao(), *_center(xr), 0 if side == "left" else 180, z=z["pcb1"]), "xiao")
-    bl, bw, bt = battery
-    bat_y = win[3] - 2.0 - bw / 2                      # 液晶の裏のコネクタ（奥の側）を避けて手前に置く
-    add("battery", _at(P.battery(bl, bw, bt), wc[0], bat_y, z=z["bottom1"]), "battery")
+    add("battery", _at(P.aaa_cells(), tx_closed, ty, trot, z=z["bottom0"]), "battery")
+    add("battery_holder", _at(P.aaa_holders(), tx_closed, ty, trot, z=z["bottom0"]), "holder")
+    add("boost", _at(P.boost_module(), tx_closed, ty, trot, z=z["bottom0"]), "boost")
 
     # ゴム足（底板より下に出るのはこれだけ）
     for i, (fx, fy) in enumerate(foot_points(keys, side)):

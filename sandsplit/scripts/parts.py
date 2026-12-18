@@ -10,7 +10,7 @@
 - トラックパッド: Azoteq TPS43-201A-S（40.30 × 43.30）。0.2 の Mylar のカバーをメーカーが貼った型で、厚さ 2.03 ＋ 0.2 = 2.23。
   裏の部品の位置と大きさは仮の値。
 - マイコン: Seeed XIAO nRF52840 Plus（21 × 17.8）。部品と USB-C の高さは一般的な値（未確認）。
-- 電池: 単 4 を 2 本、直列。φ10.5 × 44.5 は JIS の寸法（メーカーで少し違う）。秋月の電池ボックス（単 4 × 1 本）を 2 個並べ、
+- 電池: 片手に単 3 を 1 本。φ14.5 × 50.5 は JIS の寸法（メーカーで少し違う）。秋月の電池ボックス（単 3 × 1 本）に入れ、
   秋月の 3.3V 出力昇圧モジュール（XCL102）で 3.3 V にする。
 """
 from __future__ import annotations
@@ -188,22 +188,23 @@ def xiao() -> Shape:
     return pcb + can + usb
 
 
-AAA_D, AAA_L = 10.5, 44.5              # 単 4
-# 電池ボックス 単 4 × 1 本 ピン（秋月 102670、BH-411-4P24）。寸法図: 50.0 × 12.0（幅）× 13.0（高さ）、上が開いていて上から入れる。
-# 中の寸法（電池の入る所）は寸法図に無いので、外形と電池から決めた仮の値
-BH411_L, BH411_W, BH411_H = 50.0, 12.0, 13.0
-BH411_FLOOR = 1.0
+CELL_D, CELL_L = 14.5, 50.5             # 単 3（JIS の寸法）
+N_CELLS = 1                            # 片手に 1 本（2026-12-18 に利用者が単 3 を 1 本ずつと決めた）
+# 電池ボックス 単 3 × 1 本 ピン（秋月 100308、BH-311-1P24）。商品ページの外形 57 × 17（幅）× 14（高さ）、上が開いていて上から入れる。
+# 中の寸法（電池の入る所）は分からないので、外形と電池から決めた仮の値。電池は上に少し出る
+HOLDER_L, HOLDER_W, HOLDER_H = 57.0, 17.0, 14.0
+HOLDER_FLOOR = 1.0
 # 3.3V 出力昇圧 DCDC コンバーター（秋月 113066、AE-XCL102D333CR-G）。基板 10 × 7.5。部品の高さは仮の値
 BOOST_L, BOOST_W, BOOST_H = 10.0, 7.5, 2.2
 CRADLE_FIT = 0.3                       # 電池ボックスと溝の隙間（片側）
 CRADLE_WALL, CRADLE_FLOOR = 1.2, 1.6   # 横の壁、底（線の溝 1.0 を掘る）
 GROOVE_W, GROOVE_D = 2.0, 1.0          # 底の上面の線の溝
 BOOST_BAY = BOOST_L + 1.0              # 閉じた端の、昇圧モジュールを置く所の長さ
-SLOT_W = BH411_W + 2 * CRADLE_FIT
-SLOT_L = BOOST_BAY + 2 * (BH411_L + CRADLE_FIT)
+SLOT_W = HOLDER_W + 2 * CRADLE_FIT
+SLOT_L = BOOST_BAY + N_CELLS * (HOLDER_L + CRADLE_FIT)
 CRADLE_W = SLOT_W + 2 * CRADLE_WALL
 CRADLE_L = SLOT_L + 2 * CRADLE_WALL
-CRADLE_H = CRADLE_FLOOR + BH411_H      # 電池ボックスの上面にそろえる
+CRADLE_H = CRADLE_FLOOR + HOLDER_H      # 電池ボックスの上面にそろえる
 
 
 def _xcyl(x0, x1, y, z, d):
@@ -212,7 +213,7 @@ def _xcyl(x0, x1, y, z, d):
 
 
 def battery_cradle() -> Shape:
-    """電池ボックス 2 個と昇圧モジュールを入れる溝（上が開いている）。閉じた端（昇圧モジュールの側）が x = 0、
+    """電池ボックスと昇圧モジュールを入れる溝（上が開いている）。閉じた端（昇圧モジュールの側）が x = 0、
     下面が z = 0、y の中心が 0。底の上面に線を通す溝を掘る。"""
     out = box(0, CRADLE_L, -CRADLE_W / 2, CRADLE_W / 2, 0, CRADLE_H)
     out -= box(CRADLE_WALL, CRADLE_WALL + SLOT_L, -SLOT_W / 2, SLOT_W / 2, CRADLE_FLOOR, CRADLE_H + 0.01)
@@ -221,28 +222,28 @@ def battery_cradle() -> Shape:
 
 
 def _holder_x0(i: int) -> float:
-    return CRADLE_WALL + BOOST_BAY + CRADLE_FIT + i * (BH411_L + CRADLE_FIT)
+    return CRADLE_WALL + BOOST_BAY + CRADLE_FIT + i * (HOLDER_L + CRADLE_FIT)
 
 
-def aaa_holders() -> Shape:
-    """溝の中の電池ボックス 2 個（上が開いた箱として近似）。"""
+def battery_holders() -> Shape:
+    """溝の中の電池ボックス（上が開いた箱として近似）。"""
     out = None
-    for i in range(2):
+    for i in range(N_CELLS):
         x0 = _holder_x0(i)
-        h = box(x0, x0 + BH411_L, -BH411_W / 2, BH411_W / 2, CRADLE_FLOOR, CRADLE_FLOOR + BH411_H)
-        h -= box(x0 + (BH411_L - AAA_L - 0.3) / 2, x0 + (BH411_L + AAA_L + 0.3) / 2, -(AAA_D + 0.3) / 2, (AAA_D + 0.3) / 2,
-                 CRADLE_FLOOR + BH411_FLOOR, CRADLE_FLOOR + BH411_H + 0.01)
+        h = box(x0, x0 + HOLDER_L, -HOLDER_W / 2, HOLDER_W / 2, CRADLE_FLOOR, CRADLE_FLOOR + HOLDER_H)
+        h -= box(x0 + (HOLDER_L - CELL_L - 0.3) / 2, x0 + (HOLDER_L + CELL_L + 0.3) / 2, -(CELL_D + 0.3) / 2, (CELL_D + 0.3) / 2,
+                 CRADLE_FLOOR + HOLDER_FLOOR, CRADLE_FLOOR + HOLDER_H + 0.01)
         out = h if out is None else out + h
     return out
 
 
-def aaa_cells() -> Shape:
-    """電池ボックスの中の 2 本。"""
-    zc = CRADLE_FLOOR + BH411_FLOOR + AAA_D / 2
+def battery_cells() -> Shape:
+    """電池ボックスの中の電池。"""
+    zc = CRADLE_FLOOR + HOLDER_FLOOR + CELL_D / 2
     out = None
-    for i in range(2):
-        x0 = _holder_x0(i) + (BH411_L - AAA_L) / 2
-        c = _xcyl(x0, x0 + AAA_L, 0, zc, AAA_D)
+    for i in range(N_CELLS):
+        x0 = _holder_x0(i) + (HOLDER_L - CELL_L) / 2
+        c = _xcyl(x0, x0 + CELL_L, 0, zc, CELL_D)
         out = c if out is None else out + c
     return out
 

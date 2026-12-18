@@ -148,10 +148,10 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T) -> list[Part]:
         add(f"keycap_{k['id']}", _at(P.keycap(z["plate1"]), x, y, r), "keycap")
 
 
-    # XIAO（基板の表、USB-C を外形の外へ向ける）と、溝の中の電池、電池ボックス、昇圧モジュール
+    # XIAO（基板の表、USB-C を外形の外へ向ける）と、溝の中の電池、電池ボックス、昇圧モジュール（片手に単 3 を 1 本）
     add("xiao", _at(P.xiao(), *_center(xr), 0 if side == "left" else 180, z=z["pcb1"]), "xiao")
-    add("battery", _at(P.aaa_cells(), tx_closed, ty, trot, z=z["bottom0"]), "battery")
-    add("battery_holder", _at(P.aaa_holders(), tx_closed, ty, trot, z=z["bottom0"]), "holder")
+    add("battery", _at(P.battery_cells(), tx_closed, ty, trot, z=z["bottom0"]), "battery")
+    add("battery_holder", _at(P.battery_holders(), tx_closed, ty, trot, z=z["bottom0"]), "holder")
     add("boost", _at(P.boost_module(), tx_closed, ty, trot, z=z["bottom0"]), "boost")
 
     # ゴム足（底板より下に出るのはこれだけ）

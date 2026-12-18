@@ -105,11 +105,12 @@
 | 取り付け穴 | 資料には見つからない（位置は別の STEP ファイルにあるとされ、未確認） | — |
 | ほかの例 | MNT Reform は TPS65 のガラス付きの型をアルミのケースにはめ、ガラスの 3 辺をゴムで受ける | [MNT Reform Capacitive Trackpad](https://shop.mntre.com/products/mnt-reform-capacitive-trackpad-module) |
 
-## 単 4 の電池まわりの部品（秋月）
+## 乾電池まわりの部品（秋月）
 
 | 部品 | 値 | 出典 |
 |---|---|---|
-| 電池ボックス 単 4 × 1 本 ピン | BH-411-4P24。50.0 × 12.0 × 13.0 mm、上から入れる。ピン φ0.8 × 24、間隔 44.8。50 円、在庫あり（2026-12-18） | [秋月 102670](https://akizukidenshi.com/catalog/g/g102670/)、[寸法図](https://akizukidenshi.com/goodsaffix/BH-411-4P24.pdf) |
+| 電池ボックス 単 3 × 1 本 ピン（使う） | BH-311-1P24。57 × 17 × 14 mm（商品ページ）、上から入れる。50 円、在庫あり（2026-12-18） | [秋月 100308](https://akizukidenshi.com/catalog/g/g100308/) |
+| 電池ボックス 単 4 × 1 本 ピン（前の案） | BH-411-4P24。50.0 × 12.0 × 13.0 mm、上から入れる。ピン φ0.8 × 24、間隔 44.8。50 円、在庫あり（2026-12-18） | [秋月 102670](https://akizukidenshi.com/catalog/g/g102670/)、[寸法図](https://akizukidenshi.com/goodsaffix/BH-411-4P24.pdf) |
 | 3.3V 出力昇圧 DCDC コンバーター | AE-XCL102D333CR-G（Torex XCL102）。入力 0.9〜3.3 V、出力 3.2〜3.4 V、最大 0.31 A（入力 3.0 V）、0.13 A（入力 1.5 V）。基板 10 × 7.5 mm。300 円、在庫あり | [秋月 113066](https://akizukidenshi.com/catalog/g/g113066/)、[説明書](https://akizukidenshi.com/goodsaffix/AE-XCL102D333CR-G_20260209.pdf) |
 | ほかの昇圧モジュール | HT7733A の DIP 品（105720、入力 0.7〜3.3 V、0.2 A、520 円）。HT7733A の SOT-23 単体は販売終了。XC9306（昇降圧）は入力 2.5 V からで、乾電池 2 本の終わりまで使えない | [秋月 105720](https://akizukidenshi.com/catalog/g/g105720/)、[AE-XC9306-3V3](https://akizukidenshi.com/goodsaffix/AE-XC9306-3V3.pdf) |
 | ショットキーダイオード | SS2040FL（40 V 2 A、20 個入り） | [秋月 102073](https://akizukidenshi.com/catalog/g/g102073/) |

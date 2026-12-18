@@ -23,7 +23,9 @@ COLORS = {"bottom": "#cfe3ea", "pcb": "#f4f4f2", "plate": "#cfe3ea", "frame": "#
           "foot": "#212529"}
 CLEAR = {"bottom", "plate", "frame", "keycap", "switch"}   # 透明の物（3D 表示で半透明にする）。スイッチは TTC Frozen Silent V2 の透明のハウジング
 ALLOWED_PREFIX = [("switch", "socket")]
-FRAME_RIM = 2.0                      # 枠がプレートの裏に入る幅
+FRAME_RIM = 2.0                      # 枠がプレートの穴より外へ広がる幅（プレートが上から押さえる）
+FRAME_LEDGE = 2.0                    # 枠がトラックパッドの裏の縁を受ける幅
+LIP_W = 1.5                          # プレートの押さえの縁がモジュールにかぶさる幅
 OPENING = (10.0, 6.0)                # 液晶の裏のコネクタを逃がす基板の穴（幅、奥行き）
 PCB_PILLAR_HOLE = 4.6                # スペーサーが基板を通る穴
 
@@ -85,7 +87,28 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
     pcb -= _rect(opening, z["pcb0"] - 0.01, z["pcb1"] + 0.01)
     add("pcb", pcb, "pcb")
 
-    # プレート（スイッチの穴、モジュールの穴、XIAO の穴と USB-C の切り欠き、ネジの穴と上の面のざぐり）
+    # モジュール（基板の上の枠で下から受け、プレートの押さえの縁で上から押さえる。テープは使わない）
+    if module == "lcd":
+        mw, mh, m0, m1 = P.LCD_W, P.LCD_H, z["lcd0"], z["lcd1"]      # 液晶は基板の上面に直接載る
+        add("lcd", _at(P.lcd_module(lcd_t), *wc, z=m0), "module")
+        add("lcd_connector", _at(P.lcd_back_connector(), *wc, z=m0), "module")
+    else:
+        mw, mh, m0, m1 = P.TPS43_W, P.TPS43_H, z["pad0"], z["pad1"]
+        add("trackpad", _at(P.trackpad_tps43(), *wc, z=m0), "module")
+    pocket = (wc[0] - mw / 2 - FIT, wc[0] + mw / 2 + FIT, wc[1] - mh / 2 - FIT, wc[1] + mh / 2 + FIT)
+    lip = (wc[0] - mw / 2 + LIP_W, wc[0] + mw / 2 - LIP_W, wc[1] - mh / 2 + LIP_W, wc[1] + mh / 2 - LIP_W)
+
+    # 枠（基板の上面〜プレートの下面。プレートの穴より FRAME_RIM 広く、プレートと基板に挟まれて留まる）
+    frame = _rect(_grow(win, FRAME_RIM), z["pcb1"], z["plate0"])
+    frame -= _rect(pocket, max(m0, z["pcb1"]) - 0.01, z["plate0"] + 0.01)
+    if module == "pad":                                # 真ん中は抜き、縁 FRAME_LEDGE でトラックパッドを受ける
+        ledge = (wc[0] - mw / 2 + FRAME_LEDGE, wc[0] + mw / 2 - FRAME_LEDGE, wc[1] - mh / 2 + FRAME_LEDGE, wc[1] + mh / 2 - FRAME_LEDGE)
+        frame -= _rect(ledge, z["pcb1"] - 0.01, z["plate0"] + 0.01)
+    for x, y in pillars:
+        frame -= _at(P.cyl(0, 0, z["pcb1"] - 0.01, z["plate0"] + 0.01, PILLAR_D + 2 * FIT), x, y)
+    add("frame", frame, "frame")
+
+    # プレート（スイッチの穴、モジュールの押さえの縁、XIAO の穴と USB-C の切り欠き、ネジの穴と上の面のざぐり）。モジュールの側ごとに形が違う
     plate = _plate2d(ol, z["plate0"], z["plate1"])
     for k in keys:
         plate -= _at(P.box(-P.MX_HOLE / 2, P.MX_HOLE / 2, -P.MX_HOLE / 2, P.MX_HOLE / 2, z["plate0"] - 0.01, z["plate1"] + 0.01),
@@ -93,7 +116,9 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
         if z["plate1"] - z["plate0"] > P.MX_CLIP_T + 1e-6:     # 厚いプレート: 下を掘り、爪が掛かる縁を MX_CLIP_T にする
             h = P.MX_POCKET / 2
             plate -= _at(P.box(-h, h, -h, h, z["plate0"] - 0.01, z["plate1"] - P.MX_CLIP_T), k["x_mm"], k["y_mm"], k["rot_deg"])
-    plate -= _rect(win, z["plate0"] - 0.01, z["plate1"] + 0.01)
+    # モジュールの所: 下からモジュールの外形 ＋ FIT をモジュールの上面まで掘り、上は外形より LIP_W 内側を抜く（押さえの縁）
+    plate -= _rect(pocket, z["plate0"] - 0.01, m1)
+    plate -= _rect(lip, m1 - 0.01, z["plate1"] + 0.01)
     xg = _grow(xr, FIT)
     notch = (xg[0], xg[1] + 30.0, xg[2], xg[3]) if side == "left" else (xg[0] - 30.0, xg[1], xg[2], xg[3])
     plate -= _rect(notch, z["plate0"] - 0.01, z["plate1"] + 0.01)
@@ -115,23 +140,6 @@ def build_half(side: str, module: str, lcd_t: float = P.LCD_T, battery=(P.BAT_L,
         add(f"socket_{k['id']}", _at(P.hotswap_socket(), x, y, r, z=z["pcb0"]), "socket")
         add(f"keycap_{k['id']}", _at(P.keycap(z["plate1"]), x, y, r), "keycap")
 
-    # モジュールと枠
-    if module == "lcd":
-        mw, mh, m0 = P.LCD_W, P.LCD_H, z["lcd0"]
-        add("lcd", _at(P.lcd_module(lcd_t), *wc, z=m0), "module")
-        add("lcd_connector", _at(P.lcd_back_connector(), *wc, z=m0), "module")
-    else:
-        mw, mh, m0 = P.TPS43_W, P.TPS43_H, z["pad0"]
-        add("trackpad", _at(P.trackpad_tps43(), *wc, z=m0), "module")
-    pocket = (wc[0] - mw / 2 - FIT, wc[0] + mw / 2 + FIT, wc[1] - mh / 2 - FIT, wc[1] + mh / 2 + FIT)
-    frame = _rect(_grow(win, FRAME_RIM), z["pcb1"], z["plate0"]) + _rect(_grow(win, -FIT), z["plate0"], z["plate1"])
-    frame -= _rect(pocket, m0, z["plate1"] + 0.01)
-    inner = (wc[0] - min(mw, P.LCD_PCB_W) / 2 + 2.0, wc[0] + min(mw, P.LCD_PCB_W) / 2 - 2.0,
-             wc[1] - mh / 2 + 2.0, wc[1] + mh / 2 - 2.0)
-    frame -= _rect(inner, z["pcb1"] - 0.01, z["plate1"] + 0.01)      # 枠の床の中央を抜く（モジュールの裏の部品とコネクタ）
-    for x, y in pillars:
-        frame -= _at(P.cyl(0, 0, z["pcb1"] - 0.01, z["plate1"] + 0.01, PILLAR_D + 2 * FIT), x, y)
-    add("frame", frame, "frame")
 
     # XIAO（基板の表、USB-C を外形の外へ向ける）と電池（基板の裏、モジュールの下）
     add("xiao", _at(P.xiao(), *_center(xr), 0 if side == "left" else 180, z=z["pcb1"]), "xiao")

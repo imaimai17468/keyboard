@@ -94,6 +94,17 @@
 - 設計書の条件（液晶の側を central、トラックパッドの側を peripheral）は ZMK の機能としては満たせる。第 2 期で、使う ZMK の版（v0.3 か main）とドライバの組み合わせを決め、ビルドして確かめる
 - **AYM1607 のドライバの README は、TPS43/TPS65 を生産終了（EOL）と書いている**。いま買えても、作り直すときに手に入らない可能性がある
 
+## トラックパッドの付け方（TPS43）
+
+| 項目 | 値 | 出典 |
+|---|---|---|
+| カバーの貼り方 | 触る面全体の大きさの 3M の両面テープ（裏紙付き）が付いてくる。カバーは空気が入らないようにテープで貼る | [ProxSense I2C trackpad datasheet](https://www.mouser.lt/datasheet/3/931/1/proxsense_i2c_trackpad_datasheet.pdf) |
+| カバーの厚さ | 最大 3 mm、1 mm で最も良く動く（v1.06）。古い版は 0.2〜1.2 mm | 同上 |
+| カバー付きの型 | -S は 0.2 mm の Mylar をメーカーが両面テープで貼った型（TPS65 の資料）。厚さは 2.03 ＋ 0.2 | [TPS65-201A-S](https://datasheet.chipsmall.com/TPS65-201A-S/102179.pdf) |
+| TPS43-201A-S の在庫 | DigiKey で Active、在庫あり（2026-12-18） | [DigiKey](https://www.digikey.ca/en/products/detail/azoteq-pty-ltd/TPS43-201A-S/7164940) |
+| 取り付け穴 | 資料には見つからない（位置は別の STEP ファイルにあるとされ、未確認） | — |
+| ほかの例 | MNT Reform は TPS65 のガラス付きの型をアルミのケースにはめ、ガラスの 3 辺をゴムで受ける | [MNT Reform Capacitive Trackpad](https://shop.mntre.com/products/mnt-reform-capacitive-trackpad-module) |
+
 ## 電池
 
 | 項目 | 値 | 出典 |

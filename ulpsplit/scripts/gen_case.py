@@ -338,18 +338,18 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
 
 # 底どうしを重ねて持ち歩くための磁石（2026-12-19）。底板の丸い窓に入れて基板の裏に貼る。左右の位置は鏡写しなので、
 # 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。底板の裏から出るのは
-# STACK_MAGNET_T − 窓の深さで、ゴム足より低くする（机に当たらない）
-STACK_MAGNET_N = 3
+# 磁石の厚さ − 窓の深さで、ゴム足より低くする（机に当たらない）。磁石は横につなぐ用と同じ品（parts.json の magnet）
+STACK_MAGNET_N = 6  # φ3 × 1.5 mm は 1 組の力が小さいので数で補う（1 組約 90 gf、計算値）
 STACK_MAGNET_CLEAR = 0.2  # 窓と磁石のすき間（片側）
 STACK_MAGNET_FOOT_GAP = 2.0  # ゴム足の窓との間に残す底板の幅
 
 
 def stack_magnet_window_d(parts: dict) -> float:
-    return parts["stack_magnet"]["d"] + 2 * STACK_MAGNET_CLEAR
+    return parts["magnet"]["d"] + 2 * STACK_MAGNET_CLEAR
 
 
 def stack_magnet_proud(parts: dict) -> float:
-    return parts["stack_magnet"]["t"] - parts["case"]["floor_t"] - parts["pcb"]["underside_clear"]
+    return parts["magnet"]["t"] - parts["case"]["floor_t"] - parts["pcb"]["underside_clear"]
 
 
 def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:

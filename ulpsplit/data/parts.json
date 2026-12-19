@@ -161,13 +161,13 @@
  "magnet": {
   "d": {
    "value": 3.0,
-   "source": "未確認",
-   "checked": "2026-11-29"
+   "source": "OMO Magnetics N50 φ3 × 1.5 mm 50 個入り https://www.amazon.co.jp/dp/B0722Y7V3Z（横につなぐ用と重ねる用を 1 種類にそろえた）",
+   "checked": "2026-12-19"
   },
   "t": {
-   "value": 2.0,
-   "source": "未確認",
-   "checked": "2026-11-29"
+   "value": 1.5,
+   "source": "OMO Magnetics N50 φ3 × 1.5 mm 50 個入り https://www.amazon.co.jp/dp/B0722Y7V3Z（横につなぐ用と重ねる用を 1 種類にそろえた）",
+   "checked": "2026-12-19"
   }
  },
  "case": {
@@ -190,18 +190,6 @@
    "value": 0.4,
    "source": "AGENTS.md（樹脂の外形は片側 0.4 mm 以上）",
    "checked": "2026-11-29"
-  }
- },
- "stack_magnet": {
-  "d": {
-   "value": 6.0,
-   "source": "未確認",
-   "checked": "2026-12-19"
-  },
-  "t": {
-   "value": 1.5,
-   "source": "未確認",
-   "checked": "2026-12-19"
   }
  }
 }

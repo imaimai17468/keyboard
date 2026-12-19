@@ -127,7 +127,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     screen = Pos(0, 0, ip["t"] + 0.01) * Box(max(ip["w"], ip["h"]) - 16, min(ip["w"], ip["h"]) - 16, 0.02)
     save(screen, "screen", (0.05, 0.06, 0.08))
     save(Pos(0, 0, RUBBER_T / 2 - foot_proud(parts)) * Cylinder(FOOT_D / 2, RUBBER_T), "plate_foot", (0.30, 0.31, 0.33))
-    sm = parts["stack_magnet"]
+    sm = parts["magnet"]
     save(Pos(0, 0, sm["t"] / 2 - stack_magnet_proud(parts)) * Cylinder(sm["d"] / 2, sm["t"]), "plate_magnet", (0.62, 0.64, 0.68))
     # M2 × 4 スリムヘッド小ねじ（頭の寸法は仮）。頭の座面が Z = 0、頭は下へ、軸は上へ伸びる
     screw = Pos(0, 0, -SCREW_HEAD_H / 2) * Cylinder(SCREW_HEAD_D / 2, SCREW_HEAD_H) \

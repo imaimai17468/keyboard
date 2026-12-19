@@ -103,17 +103,17 @@
  "battery": {
   "w": {
    "value": 20.0,
-   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。保護基板を含むかは未確認。届いたら測る）",
+   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。セイコー IC の保護基板付き（過充電・過放電・過電流・短絡）、最大電流 0.2 A、JST 1.25 mm 2 ピン、1 個入り。2026-12-19 に商品説明で確認。届いたら測る）",
    "checked": "2026-11-29"
   },
   "l": {
    "value": 36.0,
-   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。保護基板を含むかは未確認。届いたら測る）",
+   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。セイコー IC の保護基板付き（過充電・過放電・過電流・短絡）、最大電流 0.2 A、JST 1.25 mm 2 ピン、1 個入り。2026-12-19 に商品説明で確認。届いたら測る）",
    "checked": "2026-11-29"
   },
   "t": {
    "value": 3.0,
-   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。保護基板を含むかは未確認。届いたら測る）",
+   "source": "HXJN 302035 200mAh（Amazon https://www.amazon.co.jp/dp/B0CKRC99K6 の記載 36×20×3 mm。セイコー IC の保護基板付き（過充電・過放電・過電流・短絡）、最大電流 0.2 A、JST 1.25 mm 2 ピン、1 個入り。2026-12-19 に商品説明で確認。届いたら測る）",
    "checked": "2026-11-29"
   }
  },

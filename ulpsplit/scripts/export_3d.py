@@ -144,7 +144,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         shp = contour(items, parts, side)
         shell = make_case(side, parts, items)
         save(shell, f"case_{side}", (0.10, 0.10, 0.11))
-        save(make_plate(side, parts, items), f"plate_{side}", BLACK_SOLDER_MASK)
+        save(make_plate(side, parts, items), f"plate_{side}", (0.10, 0.10, 0.11))  # カバーと同じ PETG
         save(Pos(0, 0, pcb_top - pcb_t) * extrude(shp["pcb"], pcb_t), f"pcb_{side}", BLACK_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]

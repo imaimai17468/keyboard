@@ -3,9 +3,12 @@
 
 - 上面カバー（PETG、自分の Bambu Lab P2S で FDM 印刷。2026-11-30 に JLC3DP の樹脂から変更）: 壁と上面が一体。上面にはキーごとの開口と XIAO の窓を設け、
   キーの間と電池の上を覆う。壁の内側の縁の出っ張り（LIP）で基板の縁を上から押さえる
-- 底板（FR-4 0.8 mm、JLCPCB で銅の無い基板として作る）: 外形は上面カバーの外周と同じ（iPad 側の広い縁の下まで）。
-  ネジ穴と鉄片の窓以外は閉じ、基板と電池の裏を覆う
-- 基板は底板の上の絶縁フォーム（0.5 mm）に載り、上面カバーの縁の出っ張りと、手前のネジの柱で押さえられる
+- 底板（PETG 0.8 mm、自分の P2S で FDM 印刷。2026-12-19 に JLCPCB の FR-4 から変更）: 外形は上面カバーの外周と同じ
+  （iPad 側の広い縁の下まで）。ネジ穴とゴム足・重ねる磁石の窓以外は閉じ、基板と電池の裏を覆う。上面に高さ 0.5 mm の
+  柱（FLOOR_POST）を一体で刷り、基板をその上に載せる（2026-12-19 にクッション材をやめた。0.5 mm のシートが
+  遊舎工房・ふもっふに無く、使う人が底板側の柱を選んだ）。柱の間の 0.5 mm のすき間に、基板の裏のはんだの盛り上がりを逃がす
+- 基板は、底板の柱と上面カバーの縁の出っ張りではさむ。縁は LIP_PRESS だけ低く作り、ネジを締めると縁がたわんで
+  基板を柱に押し付ける（硬い柱は FDM の高さのずれを吸わないため）
 - ネジ（M2 タッピング）は底板の下から上面カバーへ。奥の厚い壁に 2 本、手前は部品を避けた所に 1〜2 本（contour.screw_positions）。
   手前のネジは基板の穴も通る
 - 電池は基板の切り欠きから底板の上に直接置く。上面は電池の上にふくらみの分（BAT_SWELL）を空ける
@@ -41,6 +44,7 @@ BAT_SWELL = 0.3  # 電池のふくらみに空ける分
 DECK_T = 1.0  # 上面の厚さ
 LIP_W = 0.8  # 縁の出っ張りが基板の縁にかかる幅
 LIP_H = 0.5
+LIP_PRESS = 0.1  # 縁を基板の上面より低くする量。試し片で合わせる
 USB_HOLE = (13.6, 7.6)  # 幅（x）× 高さ（z）。AGENTS.md の 13 × 7 mm 以上に、XIAO の半田付けの位置のずれを足す
 USB_H = 3.2
 USB_RELIEF_MM = 1.6  # 壁の内面から奥へ削り込み、プラグの樹脂部を通す
@@ -56,7 +60,7 @@ INSERT_TOP_SKIN = 0.5  # 穴の上に残す上面の厚さ
 TIP_RELIEF_D = 2.2  # インサートの上の段より奥の、ネジの先の逃げ。段（幅 0.5）でインサートが止まる
 INSERT_CHAMFER = 0.3  # 穴の入口の面取り（インサートを入れやすく）
 SCREW_L = 4.0
-PLATE_HOLE_D = 2.2
+PLATE_HOLE_D = 2.2  # 底板のネジ穴の仕上がり。FDM なので CAD では FDM_HOLE_COMP を足して切る
 # 遊舎工房のスリムヘッド小ねじ M2 × 4 黒（2026-12-19 に使う人が選んだ。遊舎工房に皿ねじが無いため）。
 # 底板は素通しの穴で、頭は底板の裏に当たって下に出る。頭の寸法は店のページに無く未確認なので、
 # 一般的なスリムヘッドの値を仮に置き、届いたら測って直す。頭がゴム足（FOOT_PROUD）より低ければ、机と画面に触れない
@@ -120,7 +124,7 @@ def _shell_left(side: str, parts: dict, li: dict):
     ring = cavity - offset(shp["cavity"], -(c + LIP_W), kind=Kind.ARC)
     # 押し切るとキャップの裾が基板の高さまで下がる。天面と同じ開口で押さえ縁を逃がす。
     lip_outline = ring - shp["opening"]
-    lip = Pos(0, 0, z["pcb_top"]) * extrude(lip_outline, LIP_H)
+    lip = Pos(0, 0, z["pcb_top"] - LIP_PRESS) * extrude(lip_outline, LIP_H + LIP_PRESS)
     bx0, by0, bx1, by1 = li["battery"]
     lip = lip - Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0) * Box(bx1 - bx0 + 1.0, by1 - by0 + 1.0, 20)
     for p in li["bat_pads"]:
@@ -243,12 +247,29 @@ def make_coupon(parts: dict, items: dict):
     return case & box
 
 
-# ゴム足: 底板の丸い窓に市販のゴム足を入れ、基板の裏（クッション材にも穴を開ける）に貼る。
+def make_plate_coupon(parts: dict, items: dict):
+    """カバーの試し片と同じ範囲の、柱付きの底板の角。重ねてネジを締め、基板の切れ端（または基板）をはさんで、
+    縁が基板を柱に押し付けるか（LIP_PRESS）を確かめる。"""
+    from contour import contour, screw_positions
+
+    z = zlevels(parts)
+    li = _left_items("left", items, parts)
+    xiao = li["xiao"]
+    screws = screw_positions(li, parts, contour(li, parts, "left"))
+    sx, sy = min((p for p in screws if p[1] < 10), key=lambda p: abs(p[0] - xiao["x_mm"]))
+    x0 = min(xiao["x_mm"] - 26.0, sx) - COUPON_MARGIN
+    x1 = max(xiao["x_mm"] + 12.0, sx) + COUPON_MARGIN
+    y0, y1 = -20.0, 30.0
+    box = Pos((x0 + x1) / 2, (y0 + y1) / 2, z["deck_top"] / 2) * Box(x1 - x0, y1 - y0, z["deck_top"] + 2)
+    return make_plate("left", parts, items) & box
+
+
+# ゴム足: 底板の丸い窓に市販のゴム足を入れ、基板の裏に貼る。
 # 底板の裏から FOOT_PROUD だけ出て、自重で少しつぶれて滑り止めになる。出し入れする部品は無い。
 # 鉄片は底板の裏とそろうので、iPad では画面とのすき間が FOOT_PROUD しか空かない
 FOOT_D = 10.0  # 遊舎工房のキーボードフィート 丸型 φ10 × 2 mm（ポリウレタン、シール付き）を基板の裏に貼る
 RUBBER_T = 2.0
-FOOT_WINDOW_D = 10.4  # 底板とクッション材の窓。ゴム ＋ 片側 0.2（JLCPCB の外形 ±0.1、ゴムの径の誤差）
+FOOT_WINDOW_D = 10.4  # 底板の窓。ゴム ＋ 片側 0.2（印刷の誤差、ゴムの径の誤差）
 FOOT_PCB_EDGE = 0.5  # 窓の縁から基板の外周まで（ゴムを基板の裏で受けるため）
 FOOT_PAD_GAP = 0.8  # 窓の縁から基板の裏のパッド・穴まで
 FOOT_LONG_EDGE = 90.0  # これより長い辺は、中ほどにも足を置く
@@ -259,7 +280,7 @@ def foot_proud(parts: dict) -> float:
     return RUBBER_T - parts["case"]["floor_t"] - parts["pcb"]["underside_clear"]
 
 
-def _free_centers(li: dict, parts: dict, r: float):
+def _free_centers(li: dict, parts: dict, r: float, edge_gap: float = FOOT_PCB_EDGE):
     """左手側の座標で、半径 r の窓の中心を置ける所（0.25 mm の格子）。基板の裏で受けられ、基板の裏に抜ける穴と
     パッド（スイッチの位置決め穴、XIAO、電池の線）から FOOT_PAD_GAP 以上離れた所。"""
     import numpy as np
@@ -274,7 +295,7 @@ def _free_centers(li: dict, parts: dict, r: float):
     ok = np.zeros(len(px), bool)
     for f in shp["pcb"].faces():
         pts = polygon_points(f, 0.5)
-        ok |= _pts_in_poly(px, py, pts) & (_dist_to_poly(px, py, pts) >= r + FOOT_PCB_EDGE + 0.05)
+        ok |= _pts_in_poly(px, py, pts) & (_dist_to_poly(px, py, pts) >= r + edge_gap + 0.05)
     # 位置決め穴は左右非対称で、右の基板でも基板表から同じ向きのフットプリントを使う。
     # 左の座標系に両側の穴を重ね、どちらの穴にも掛からない位置に鏡写しで置く。
     obstacles = [hole for s in li["switches"] for mirrored in (False, True)
@@ -376,6 +397,78 @@ def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[fl
     return _to_side(side, parts, mags)
 
 
+# 底板の柱（2026-12-19）: 基板と底板の間の 0.5 mm（pcb.underside_clear）を、底板と一体で刷った柱で受ける。
+# 縁の柱はカバーの縁の出っ張りがある所の真下に並べて、基板の縁を縁と柱ではさむ（キーの開口などで縁を切った所には置かない）。内側の柱は、柱・ゴム足・磁石から遠い所を埋める。
+# どれも基板の裏のパッドと穴（_free_centers）、電池、ゴム足と磁石の窓、ネジを避ける。左手側で決めて右は鏡写し
+FLOOR_POST_D = 3.0
+FLOOR_POST_EDGE_PITCH = 14.0  # 縁の柱の間隔（これより近くに置かない）
+FLOOR_POST_INNER_GAP = 16.0  # 内側で、これより広く空いている所に柱を足す
+FLOOR_POST_WINDOW_GAP = 1.0  # ゴム足・磁石の窓の縁から
+FLOOR_POST_SCREW_GAP = 3.0  # ネジの中心から柱の縁まで
+
+
+def _under_lip(li: dict, shp: dict, pts):
+    """縁の柱の候補のうち、真上にカバーの縁の出っ張りがあるもの。柱の中で基板の外周から 0.3 mm の点
+    （縁の出っ張りの帯の中）が、キーの開口・XIAO の窓・電池と電池の線のパッドのまわり（縁を切った所）に入らないか見る。"""
+    import numpy as np
+
+    from contour import _pts_in_poly, polygon_points
+
+    edge_pts = np.vstack([polygon_points(f, 0.3) for f in shp["pcb"].faces()])
+    near = edge_pts[np.argmin(np.hypot(pts[:, None, 0] - edge_pts[None, :, 0], pts[:, None, 1] - edge_pts[None, :, 1]), axis=1)]
+    v = pts - near
+    q = near + v / np.linalg.norm(v, axis=1)[:, None] * 0.3
+    ok = np.ones(len(pts), bool)
+    for f in shp["opening"].faces():
+        ok &= ~_pts_in_poly(q[:, 0], q[:, 1], polygon_points(f, 0.3))
+    bx0, by0, bx1, by1 = li["battery"]
+    ok &= ~((q[:, 0] > bx0 - 0.5) & (q[:, 0] < bx1 + 0.5) & (q[:, 1] > by0 - 0.5) & (q[:, 1] < by1 + 0.5))
+    for pad in li["bat_pads"]:
+        ok &= ~((abs(q[:, 0] - pad["x_mm"]) < 2.0) & (abs(q[:, 1] - pad["y_mm"]) < 2.0))
+    return ok
+
+
+def floor_post_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
+    """底板の柱の中心（side の座標）。縁の柱が先、内側の柱が後。"""
+    import numpy as np
+
+    from contour import _dist_to_poly, polygon_points
+
+    li = _left_items(side, items, parts)
+    r = FLOOR_POST_D / 2
+    # 縁の出っ張りが基板に掛かるのは外周から約 0.5 mm なので、縁の柱は基板の外周いっぱいまで寄せる
+    free, shp = _free_centers(li, parts, r, edge_gap=0.0)
+    bx0, by0, bx1, by1 = li["battery"]
+    free = free[~((free[:, 0] > bx0 - r - 1) & (free[:, 0] < bx1 + r + 1) & (free[:, 1] > by0 - r - 1) & (free[:, 1] < by1 + r + 1))]
+
+    def away(pts, centers, dist):
+        c = np.asarray(centers, float)
+        d = np.min(np.hypot(pts[:, None, 0] - c[None, :, 0], pts[:, None, 1] - c[None, :, 1]), axis=1)
+        return pts[d >= dist]
+
+    feet = np.array(_to_side("left", parts, foot_positions("left", parts, li)))
+    mags = np.array(_to_side("left", parts, stack_magnet_positions("left", parts, li)))
+    free = away(free, feet, FOOT_WINDOW_D / 2 + r + FLOOR_POST_WINDOW_GAP)
+    free = away(free, mags, stack_magnet_window_d(parts) / 2 + r + FLOOR_POST_WINDOW_GAP)
+    free = away(free, _screws_left(li, parts, shp), r + FLOOR_POST_SCREW_GAP)
+    edge_d = np.min(np.stack([_dist_to_poly(free[:, 0], free[:, 1], polygon_points(f, 0.5)) for f in shp["pcb"].faces()]), axis=0)
+    edge = free[edge_d <= edge_d.min() + 0.3]
+    edge = edge[_under_lip(li, shp, edge)]
+    posts = [edge[np.argmin(edge[:, 0] + edge[:, 1] * 1e-3)]]
+    while True:
+        d = np.min(np.stack([np.hypot(*(edge - p).T) for p in posts]), axis=0)
+        if d.max() < FLOOR_POST_EDGE_PITCH:
+            break
+        posts.append(edge[np.argmax(d)])
+    while True:
+        c = np.vstack([np.array(posts), feet, mags])
+        d = np.min(np.hypot(free[:, None, 0] - c[None, :, 0], free[:, None, 1] - c[None, :, 1]), axis=1)
+        if d.max() < FLOOR_POST_INNER_GAP:
+            break
+        posts.append(free[np.argmax(d)])
+    return _to_side(side, parts, posts)
+
+
 def _screws_left(li: dict, parts: dict, shp: dict):
     from contour import screw_positions
 
@@ -424,7 +517,7 @@ def plate_face(side: str, parts: dict, items: dict):
     shp = contour(items, parts, side)
     face = cover_outline(side, parts, items) - stack_magnet_windows(side, parts, items) - foot_windows(side, parts, items)
     for sx, sy in screw_positions(items, parts, shp):
-        face = face - Pos(sx, sy) * Circle(PLATE_HOLE_D / 2)
+        face = face - Pos(sx, sy) * Circle((PLATE_HOLE_D + FDM_HOLE_COMP) / 2)
     return face
 
 
@@ -434,6 +527,9 @@ def make_plate(side: str, parts: dict, items: dict):
     p = extrude(plate_face(side, parts, items), z["plate_t"])
     if p.bounding_box().min.Z < -1e-6:  # 鏡写しで面の向きが逆になったとき
         p = Pos(0, 0, z["plate_t"]) * p
+    h = z["pcb_z0"] - z["plate_t"]
+    for x, y in floor_post_positions(side, parts, items):
+        p = p + Pos(x, y, z["plate_t"] + h / 2 - 0.005) * Cylinder(FLOOR_POST_D / 2, h + 0.01)
     return p
 
 
@@ -455,7 +551,6 @@ def _wire_points(wire):
 
 
 def main() -> None:
-    from contour import contour, screw_positions
     from layout import generate
     from matrix import assign
     from netlist import board_items
@@ -465,18 +560,8 @@ def main() -> None:
     left = assign(generate(json.loads(Path(sys.argv[2]).read_text()), parts, "left"))
     out = Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
-    plate_layout = {}
     for side in ("left", "right"):
         items = board_items(side, left, parts)
-        face = plate_face(side, parts, items).faces()[0]
-        plate_layout[side] = {
-            "thickness": zlevels(parts)["plate_t"],
-            "outline": _wire_points(face.outer_wire()),
-            "windows": [_wire_points(w.outer_wire()) for w in (stack_magnet_windows(side, parts, items).faces()
-                                                                + foot_windows(side, parts, items).faces())],
-
-            "screws": screw_positions(items, parts, contour(items, parts, side)),
-        }
         for name, shape in ((f"case_{side}", make_case(side, parts, items)), (f"plate_{side}", make_plate(side, parts, items))):
             assert len(shape.solids()) == 1, f"{name}: {len(shape.solids())} solids"
             ph = physical(shape)
@@ -489,7 +574,9 @@ def main() -> None:
     export_stl(physical(coupon), str(out / "case_left_coupon.stl"))
     bb = coupon.bounding_box()
     print(f"case_left_coupon: {bb.size.X:.2f} × {bb.size.Y:.2f} × {bb.size.Z:.2f} mm, {coupon.volume / 1000:.1f} cm³")
-    (out / "plate_layout.json").write_text(json.dumps(plate_layout))
+    pc = make_plate_coupon(parts, board_items("left", left, parts))
+    export_stl(physical(pc), str(out / "plate_left_coupon.stl"))
+    print(f"plate_left_coupon: {len(pc.solids())} solids, {len(floor_post_positions('left', parts, board_items('left', left, parts)))} posts on the left plate")
 
 
 if __name__ == "__main__":

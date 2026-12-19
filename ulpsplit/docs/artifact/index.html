@@ -193,8 +193,8 @@ a { color: var(--pcb); }
         <path class="sf-l" d="M324 100 H352 V140 H700"/><text class="sf-t" x="706" y="144">M2 インサート φ3 × 3（エポキシで接着）</text>
         <path class="sf-l" d="M304 72 H340 V96 H700" /><text class="sf-t" x="706" y="100">穴の奥の段（インサートがここで止まる）</text>
         <path class="sf-l" d="M664 176 H700"/><text class="sf-t" x="706" y="180">基板 0.8 mm（柱のまわりを切り欠く）</text>
-        <path class="sf-l" d="M480 202 H500 V214 H700"/><text class="sf-t" x="706" y="218">クッション材 0.5 mm</text>
-        <path class="sf-l" d="M480 228 H500 V236 H700"/><text class="sf-t" x="706" y="240">底板 FR-4 0.8 mm（φ2.2 の穴）</text>
+        <path class="sf-l" d="M480 202 H500 V214 H700"/><text class="sf-t" x="706" y="218">基板の下 0.5 mm（底板の柱で受ける）</text>
+        <path class="sf-l" d="M480 228 H500 V236 H700"/><text class="sf-t" x="706" y="240">底板 PETG 0.8 mm（φ2.2 の穴）</text>
         <path class="sf-l" d="M664 260 H700"/><text class="sf-t" x="706" y="264">ゴム足 φ10 × 2（0.7 mm 出る）</text>
         <text class="sf-t" x="706" y="296">机</text>
         <text class="sf-s" x="20" y="64">カバーの外面</text>
@@ -215,7 +215,7 @@ a { color: var(--pcb); }
       <div class="part"><dt>マイコン</dt><dd class="v">XIAO nRF52840 Plus × 2</dd><dd class="s">ZMK の無線分割。窓から見える</dd></div>
       <div class="part"><dt>電池</dt><dd class="v">LiPo 200 mAh × 2</dd><dd class="s">HXJN 302035（20 × 36 × 3 mm）。電源スイッチなし</dd></div>
       <div class="part"><dt>カバー</dt><dd class="v">PETG（自分で印刷）</dd><dd class="s">Bambu Lab P2S。天面 1.0 mm。キーごとに穴</dd></div>
-      <div class="part"><dt>底板</dt><dd class="v">FR-4 0.8 mm</dd><dd class="s">平らで固い。下に出るのはゴム足とネジの頭</dd></div>
+      <div class="part"><dt>底板</dt><dd class="v">PETG 0.8 mm（自分で印刷）</dd><dd class="s">上に高さ 0.5 mm の柱 22 本を一体で刷り、基板を受ける。下に出るのはゴム足とネジの頭</dd></div>
       <div class="part"><dt>ネジ</dt><dd class="v">M2 × 4 スリムヘッド × 4</dd><dd class="s">外側の壁の柱へ。遊舎工房の頭の低いネジ</dd></div>
       <div class="part"><dt>ゴム足</dt><dd class="v">φ10 × 6 か所</dd><dd class="s">遊舎工房の市販品を底板の窓に入れ、0.7 mm 出る</dd></div>
       <div class="part"><dt>磁石</dt><dd class="v">φ3 × 1.5 mm（N50）× 16</dd><dd class="s">横につなぐ用が片側 2 個、底どうしを重ねる用が片側 6 個</dd></div>
@@ -245,7 +245,7 @@ a { color: var(--pcb); }
       <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
       <tr><td>上面カバー（PETG）<span class="sub">自分の Bambu Lab P2S で印刷。先に角の試し片 <span class="path">build/case/case_left_coupon.stl</span> を刷って測る</span></td><td class="num">各 1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
       <tr><td>PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
-      <tr><td>底板<span class="sub">JLCPCB</span></td><td class="num">各 5</td><td><span class="chip warn">基板と一緒に</span></td></tr>
+      <tr><td>底板（PETG）<span class="sub">自分の P2S で印刷。柱付きの角の試し片 <span class="path">build/case/plate_left_coupon.stl</span> をカバーの試し片と重ね、基板をはさんで確かめる</span></td><td class="num">各 1</td><td><span class="chip warn">試し片から</span></td></tr>
       <tr><td>XIAO nRF52840 Plus<span class="sub">遊舎工房 ¥2,200</span></td><td class="num">2〜3</td><td><span class="chip ok">今すぐ買える</span></td></tr>
       <tr><td>電池 HXJN 302035<span class="sub">Amazon ¥1,880</span></td><td class="num">2〜3</td><td><span class="chip ok">今すぐ買える</span></td></tr>
       <tr><td>ネオジム磁石 N50 φ3 × 1.5 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0722Y7V3Z" target="_blank" rel="noopener">Amazon</a> OMO Magnetics 50 個入り ¥410。横につなぐ用 4 ＋ 重ねる用 12</span></td><td class="num">16</td><td><span class="chip ok">今すぐ買える</span></td></tr>
@@ -256,7 +256,6 @@ a { color: var(--pcb); }
       <tr><td>クリームはんだ zmart XG-50（Sn63/Pb37、183 ℃）<span class="sub"><a href="https://www.amazon.co.jp/dp/B074P1CCGG" target="_blank" rel="noopener">Amazon</a> ¥2,030。冷蔵庫で保管</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
       <tr><td>耐熱シリコンマット KaiYi 455 × 300 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CZL8PX2D" target="_blank" rel="noopener">Amazon</a> ¥1,399。磁石付きで小物が散らない</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
       <tr><td>フラックス HAKKO FS120<span class="sub"><a href="https://www.amazon.co.jp/dp/B003ZS7FU2" target="_blank" rel="noopener">Amazon</a> ¥336。手直し用（手元にあれば不要）</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
-      <tr><td>クッション材 ミラマット 0.5 mm<span class="sub">梱包用の発泡ポリエチレンシート。<a href="https://item.rakuten.co.jp/kiripack/mira-wh-1s/" target="_blank" rel="noopener">楽天</a> 500 × 500 mm のカットシートなど。ゴム足と重ねる磁石の所に穴を開ける</span></td><td class="num">1 枚</td><td><span class="chip warn">少ない数で買える店を選ぶ</span></td></tr>
     </table></div>
   </section>
 
@@ -265,6 +264,7 @@ a { color: var(--pcb); }
     <div class="table"><table>
       <tr><th>はまる所</th><th>すき間</th><th>判定</th></tr>
       <tr><td>基板 ↔ カバーの壁</td><td class="num">0.6 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>基板 ↔ カバーの縁・底板の柱</td><td class="num">縁が 0.1 食い込む</td><td><span class="chip warn">試し片で確認</span></td></tr>
       <tr><td>キーキャップ ↔ カバーの穴</td><td class="num">0.5 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>キーキャップ ↔ 隣・壁</td><td class="num">2.0 / 3.0</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>XIAO ↔ カバーの窓</td><td class="num">0.8</td><td><span class="chip ok">足りる</span></td></tr>

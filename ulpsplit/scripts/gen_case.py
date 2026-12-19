@@ -57,12 +57,11 @@ TIP_RELIEF_D = 2.2  # インサートの上の段より奥の、ネジの先の�
 INSERT_CHAMFER = 0.3  # 穴の入口の面取り（インサートを入れやすく）
 SCREW_L = 4.0
 PLATE_HOLE_D = 2.2
-# ネジの頭を底板の中に沈める（底板より下に何も出さない）。M2 低頭皿ねじ（0 番、頭 φ3.0 × 高さ 0.6 mm、
-# MISUMI）。JLCPCB の 90° 皿穴は、残りの厚さを 0.2 mm より多く残す決まり
-SCREW_HEAD_D = 3.0
+# 遊舎工房のスリムヘッド小ねじ M2 × 4 黒（2026-12-19 に使う人が選んだ。遊舎工房に皿ねじが無いため）。
+# 底板は素通しの穴で、頭は底板の裏に当たって下に出る。頭の寸法は店のページに無く未確認なので、
+# 一般的なスリムヘッドの値を仮に置き、届いたら測って直す。頭がゴム足（FOOT_PROUD）より低ければ、机と画面に触れない
+SCREW_HEAD_D = 3.8
 SCREW_HEAD_H = 0.6
-CSK_D = 3.3  # 皿穴の入口の径。頭 ＋ 片側 0.15
-CSK_DEPTH = (CSK_D - PLATE_HOLE_D) / 2  # 90° なので 0.55 mm。残り 0.25 mm
 
 # Apple iPad mini 6 寸法図 PDF p.5。縦向きの左下からの X・Y と、鉄片用ポケットの長さ。
 # https://developer.apple.com/download/files/accessories/dimensional-drawings/ipad-mini-6th-generation.pdf
@@ -244,12 +243,12 @@ def make_coupon(parts: dict, items: dict):
     return case & box
 
 
-# ゴム足: 底板の丸い窓にシリコンゴムの円盤をはめ、上は基板の裏（クッション材にも穴を開ける）で受ける。
+# ゴム足: 底板の丸い窓に市販のゴム足を入れ、基板の裏（クッション材にも穴を開ける）に貼る。
 # 底板の裏から FOOT_PROUD だけ出て、自重で少しつぶれて滑り止めになる。出し入れする部品は無い。
 # 鉄片は底板の裏とそろうので、iPad では画面とのすき間が FOOT_PROUD しか空かない
-FOOT_D = 8.0  # ゴム（シリコンゴムシート 1.5 mm を φ8 のポンチで抜く）
-RUBBER_T = 1.5
-FOOT_WINDOW_D = 8.4  # 底板とクッション材の窓。ゴム ＋ 片側 0.2（JLCPCB の外形 ±0.1、ポンチ ±0.1）
+FOOT_D = 10.0  # 遊舎工房のキーボードフィート 丸型 φ10 × 2 mm（ポリウレタン、シール付き）を基板の裏に貼る
+RUBBER_T = 2.0
+FOOT_WINDOW_D = 10.4  # 底板とクッション材の窓。ゴム ＋ 片側 0.2（JLCPCB の外形 ±0.1、ゴムの径の誤差）
 FOOT_PCB_EDGE = 0.5  # 窓の縁から基板の外周まで（ゴムを基板の裏で受けるため）
 FOOT_PAD_GAP = 0.8  # 窓の縁から基板の裏のパッド・穴まで
 FOOT_LONG_EDGE = 90.0  # これより長い辺は、中ほどにも足を置く
@@ -370,14 +369,10 @@ def plate_face(side: str, parts: dict, items: dict):
 
 def make_plate(side: str, parts: dict, items: dict):
     z = zlevels(parts)
-    from contour import contour, screw_positions
 
     p = extrude(plate_face(side, parts, items), z["plate_t"])
     if p.bounding_box().min.Z < -1e-6:  # 鏡写しで面の向きが逆になったとき
         p = Pos(0, 0, z["plate_t"]) * p
-    for sx, sy in screw_positions(items, parts, contour(items, parts, side)):
-        p = p - Pos(sx, sy, CSK_DEPTH / 2) * Cone(CSK_D / 2, PLATE_HOLE_D / 2, CSK_DEPTH)
-        p = p - Pos(sx, sy, -0.5) * Cylinder(CSK_D / 2, 1.0)
     return p
 
 

@@ -65,10 +65,10 @@ def _place(x: float, y: float, z: float, rot_deg: float = 0.0) -> list[list[floa
 
 
 def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
-    from build123d import Box, Cone, Cylinder, Kind, Pos, RectangleRounded, export_stl, extrude, offset
+    from build123d import Box, Cylinder, Kind, Pos, RectangleRounded, export_stl, extrude, offset
 
     from contour import contour, screw_positions
-    from gen_case import CSK_D, SCREW_HEAD_D, foot_positions, ipad_windows, make_case, make_plate
+    from gen_case import SCREW_HEAD_D, SCREW_HEAD_H, SCREW_L, foot_positions, ipad_windows, make_case, make_plate
     from netlist import XIAO_L, XIAO_W, board_items
 
     out.mkdir(parents=True, exist_ok=True)
@@ -111,9 +111,9 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     screen = Pos(0, 0, ip["t"] + 0.01) * Box(max(ip["w"], ip["h"]) - 16, min(ip["w"], ip["h"]) - 16, 0.02)
     save(screen, "screen", (0.05, 0.06, 0.08))
     save(Pos(0, 0, RUBBER_T / 2 - foot_proud(parts)) * Cylinder(FOOT_D / 2, RUBBER_T), "plate_foot", (0.30, 0.31, 0.33))
-    # M2 低頭皿ねじ（頭 φ3.0、90°、全長 4 mm）。頭の面が Z = 0、上へ伸びる
-    head_h = (SCREW_HEAD_D - 2.0) / 2
-    screw = Pos(0, 0, head_h / 2) * Cone(SCREW_HEAD_D / 2, 1.0, head_h) + Pos(0, 0, 2.0) * Cylinder(1.0, 4.0 - 0.02)
+    # M2 × 4 スリムヘッド小ねじ（頭の寸法は仮）。頭の座面が Z = 0、頭は下へ、軸は上へ伸びる
+    screw = Pos(0, 0, -SCREW_HEAD_H / 2) * Cylinder(SCREW_HEAD_D / 2, SCREW_HEAD_H) \
+        + Pos(0, 0, SCREW_L / 2) * Cylinder(1.0, SCREW_L)
     save(screw, "screw", (0.78, 0.78, 0.80))
     from gen_case import INSERT_D, INSERT_L, INSERT_Z0
     save(Pos(0, 0, INSERT_L / 2) * (Cylinder(INSERT_D / 2, INSERT_L) - Cylinder(0.8, INSERT_L + 0.1)), "screw_insert", (0.80, 0.62, 0.25))
@@ -136,9 +136,9 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"iron_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]
-        # 頭は皿穴に沈む: 頭の円すいと皿穴の円すいが当たる高さ（裏の面から (CSK_D − 頭の径) / 2 引っ込む）
+        # 頭の座面は底板の裏の面
         for sx, sy in screw_positions(items, parts, shp):
-            inst.append({"asset": "screw", "m": _place(sx, sy, (CSK_D - SCREW_HEAD_D) / 2)})
+            inst.append({"asset": "screw", "m": _place(sx, sy, 0)})
             inst.append({"asset": "screw_insert", "m": _place(sx, sy, INSERT_Z0)})
         for fx, fy in foot_positions(side, parts, items):
             inst.append({"asset": "plate_foot", "m": _place(fx, fy, 0)})

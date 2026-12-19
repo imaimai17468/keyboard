@@ -10,6 +10,8 @@
 
 - **キーボードの店を先に見た記録（2026-12-19）**: 遊舎工房（公開の全 565 品）とふもっふのおみせ（全 539 品）の一覧に、PG1316S のスイッチもキーキャップも無かった。そのため、スイッチは beekeeb、キーキャップは holykeebs のままにする
 
+- **ゴム足とネジ（2026-12-19）**: 遊舎工房で買う。ゴム足は[キーボードフィート 丸型 φ10 × 2 mm](https://shop.yushakobo.jp/products/a0800ur-01-6)（6 個入り ¥132、在庫あり）を 2 袋（片側 5 個で 10 個使う）。ネジは[スリムヘッド小ねじ M2 黒 4 mm](https://shop.yushakobo.jp/products/a0800b2)（10 個入り ¥275、在庫あり）を 1 袋。遊舎工房に皿ねじは無い。スリムヘッドの頭の寸法はページに無く、届いたら測る
+
 [beekeeb のスイッチ](https://shop.beekeeb.com/products/pg1316s-25gf) · [holykeebs のキーキャップ](https://holykeebs.com/products/kailh-pg1316s-keycaps) · [modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
 
 Elecrow とユニクラフトには購入代行および部品支給で概算を依頼済み。実装に必要な予備数と加熱条件、費用は回答待ち。

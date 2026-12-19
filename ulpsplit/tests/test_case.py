@@ -133,10 +133,7 @@ def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
     hole_area = len(screws) * math.pi * (PLATE_HOLE_D / 2) ** 2
     from gen_case import foot_windows
     window_area = ipad_windows(side, PARTS, it).area + foot_windows(side, PARTS, it).area
-    from gen_case import CSK_D, CSK_DEPTH
-    r0, r1, h = CSK_D / 2, PLATE_HOLE_D / 2, CSK_DEPTH
-    csk = math.pi * h / 3 * (r0 * r0 + r0 * r1 + r1 * r1) - math.pi * r1 * r1 * h
-    assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"] - len(screws) * csk, abs=1e-2)
+    assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"], abs=1e-2)
     bx0, by0, bx1, by1 = it["battery"]
     under = Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0.4) * Box(bx1 - bx0 - 1, by1 - by0 - 1, 0.6)
     assert (p & under).volume == pytest.approx(under.volume, rel=1e-3)  # 電池の下は塞ぐ
@@ -154,13 +151,13 @@ def test_plate_follows_the_cover_outline(shells, plates, side):
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
     """ゴム足は底板の丸い窓に入り、基板の裏の空いている所で受ける。底板の裏から少しだけ出る。
-    鉄片の窓・ネジの皿穴・電池の下には掛からず、足が囲む範囲に底板の重心が入る。"""
+    鉄片の窓・ネジの頭・電池の下には掛からず、足が囲む範囲に底板の重心が入る。"""
     import numpy as np
 
     from gen_case import FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, RUBBER_T, _hull_points, foot_proud
     from netlist import switch_locator_holes
 
-    assert 0.1 <= foot_proud(PARTS) <= 0.3
+    assert 0.6 <= foot_proud(PARTS) <= 0.8
     it = board_items(side, LEFT, PARTS)
     feet = foot_positions(side, PARTS, it)
     assert len(feet) >= 5
@@ -189,18 +186,16 @@ def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_screw_heads_sink_into_the_plate(plates, side):
-    """底板より下には何も出さない。皿ねじの頭（φ3.0、90°）を裏の面から 0.05 mm 引っ込めても底板に当たらない。
-    JLCPCB の皿穴の決まり（残りの厚さ 0.2 mm より多く）も守る。"""
-    from build123d import Cone
-    from gen_case import CSK_DEPTH, SCREW_HEAD_D
+def test_screw_heads_rest_on_the_plate_below_the_feet(plates, side):
+    """スリムヘッドの頭は底板の裏に当たる（座面が窓や縁に掛からない）。頭はゴム足より低く、机と画面に触れない。"""
+    from gen_case import SCREW_HEAD_D, SCREW_HEAD_H, foot_proud, plate_face
 
-    assert Z["plate_t"] - CSK_DEPTH > 0.2
+    assert SCREW_HEAD_H < foot_proud(PARTS) - 0.05
     it = board_items(side, LEFT, PARTS)
+    face = plate_face(side, PARTS, it)
     for sx, sy in screw_positions(it, PARTS, _shp(side)):
-        cone_h = (SCREW_HEAD_D - 2.0) / 2  # 90° の頭の円すい部（首の径 2.0 まで）
-        head = Pos(sx, sy, 0.05 + cone_h / 2) * Cone(SCREW_HEAD_D / 2, 1.0, cone_h)
-        assert (plates[side] & head).volume < 1e-6
+        seat = Pos(sx, sy) * Circle(SCREW_HEAD_D / 2) - Pos(sx, sy) * Circle(PLATE_HOLE_D / 2)
+        assert (seat - face).area < 1e-3
     assert plates[side].bounding_box().min.Z == pytest.approx(0.0)
 
 
@@ -222,15 +217,15 @@ def test_shell_has_insert_holes(shells, side):
         from gen_case import TIP_RELIEF_D
         step = Pos(sx + (INSERT_HOLE_D + TIP_RELIEF_D) / 4, sy, INSERT_Z0 + INSERT_L + 0.1) * Box(0.3, 0.3, 0.1)
         assert (shells[side] & step).volume == pytest.approx(step.volume)
-        tip_room = Pos(sx, sy, 0.15 + SCREW_L - 0.1) * Cylinder(1.0, 0.2)
+        tip_room = Pos(sx, sy, SCREW_L - 0.1) * Cylinder(1.0, 0.2)
         assert (shells[side] & tip_room).volume < 1e-6  # ネジの先は逃げの中
         # 入口の面取り
         mouth = Pos(sx + INSERT_HOLE_D / 2 + 0.1, sy, Z["plate_t"] + 0.05) * Box(0.1, 0.1, 0.05)
         assert (shells[side] & mouth).volume < 1e-9
         skin = Pos(sx, sy, Z["deck_top"] - INSERT_TOP_SKIN / 2) * Box(1.0, 1.0, INSERT_TOP_SKIN - 0.02)
         assert (shells[side] & skin).volume == pytest.approx(skin.volume)  # 上面に穴が抜けない
-        # M2 × 4 の皿ねじ: 頭の面は皿穴で 0.15 上がり、先は穴の中に収まり、インサートに 2 mm 以上かかる
-        tip = 0.15 + SCREW_L
+        # M2 × 4 のスリムヘッド: 座面は底板の裏。先は穴の中に収まり、インサートに 2 mm 以上かかる
+        tip = SCREW_L
         assert tip < Z["deck_top"] - INSERT_TOP_SKIN
         assert tip - INSERT_Z0 >= 2.0
 

@@ -88,10 +88,10 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     k = parts["keycap"]
     cap = Pos(0, 0, k["top_above_switch"] - k["height"]) * extrude(
         RectangleRounded(k["w"], k["d"], 1.5), k["height"])
-    bump_h = k["homing_bump_h"]
-    bump = Pos(0, 0, k["top_above_switch"] + bump_h / 2) * Box(4.0, 1.0, bump_h)
-    save(cap, "keycap", (0.13, 0.13, 0.14))
-    save(cap + bump, "keycap_homing", (0.13, 0.13, 0.14))
+    # 自分で刷る透明 PETG のキャップ（gen_keycap_fdm.py）。F・J は天面の溝
+    groove = Pos(0, 0, k["top_above_switch"] - 0.15) * Box(4.0, 1.0, 0.3)
+    save(cap, "keycap", (0.80, 0.85, 0.88))
+    save(cap - groove, "keycap_homing", (0.80, 0.85, 0.88))
     # 表示用の近似。薄い台座と、天板を支える上部が見分けられる形にする。
     sw_w, sw_d = parts["ulp"]["body_w"], parts["ulp"]["body_d"]
     base_t, wing_t = 0.35, 0.85

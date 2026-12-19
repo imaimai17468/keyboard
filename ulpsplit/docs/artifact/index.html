@@ -210,7 +210,7 @@ a { color: var(--pcb); }
     <h2>構成</h2>
     <dl class="parts">
       <div class="part"><dt>スイッチ</dt><dd class="v">Kailh PG1316S 25gf</dd><dd class="s">ノートパソコン用の薄型。自分でリフローする</dd></div>
-      <div class="part"><dt>キーキャップ</dt><dd class="v">Kailh の PG1316S 用 1u</dd><dd class="s">16 × 16 mm。F・J 用の突起付きもある</dd></div>
+      <div class="part"><dt>キーキャップ</dt><dd class="v">透明 PETG を自分で印刷</dd><dd class="s">16 × 16 × 2.25 mm（純正と同じ外形）。F・J は天面に溝</dd></div>
       <div class="part"><dt>マイコン</dt><dd class="v">XIAO nRF52840 Plus × 2</dd><dd class="s">ZMK の無線分割。窓から見える</dd></div>
       <div class="part"><dt>電池</dt><dd class="v">LiPo 200 mAh × 2</dd><dd class="s">HXJN 302035（20 × 36 × 3 mm）。電源スイッチなし</dd></div>
       <div class="part"><dt>カバー</dt><dd class="v">PETG（自分で印刷）</dd><dd class="s">Bambu Lab P2S。天面 1.0 mm。キーごとに穴</dd></div>
@@ -240,7 +240,8 @@ a { color: var(--pcb); }
       <tr><th>もの</th><th>数</th><th>状態</th></tr>
       <tr><td>基板（左右、ダイオードだけ実装）とステンシル<span class="sub">JLCPCB。ダイオード 1N4148W（Basic）は載せてもらい、スイッチは自分でリフローする。データ: <span class="path">build/pcb/ulpsplit-pg1316s-rfq.zip</span>（基板・ステンシル・BOM・座標）</span></td><td class="num">各 5</td><td><span class="chip ok">データあり</span></td></tr>
       <tr><td>PG1316S 25gf（CPG1316S01D02-01）<span class="sub"><a href="https://shop.beekeeb.com/products/pg1316s-25gf" target="_blank" rel="noopener">beekeeb</a> 5 個 $3.30 × 8 = $26.40（2026-12-19）。基板の部品と同じ型番。LCSC には無い</span></td><td class="num">40</td><td><span class="chip ok">在庫あり・開いてある</span></td></tr>
-      <tr><td>キーキャップ（Kailh の PG1316 用）<span class="sub"><a href="https://holykeebs.com/products/kailh-pg1316s-keycaps" target="_blank" rel="noopener">holykeebs</a> 1U 10 個 $4.50 × 4、F・J 用の突起付き 2 個 $1.50。白と透明は在庫あり、黒の 1U は品切れ</span></td><td class="num">34 + 2</td><td><span class="chip ok">在庫あり・開いてある</span></td></tr>
+      <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。先に内側の寸法を 0.05 mm ずつ変えた試し片 7 個 <span class="path">build/keycaps_fdm/coupon.stl</span> を刷り、スイッチにはめて決める</span></td><td class="num">40</td><td><span class="chip warn">スイッチ待ち</span></td></tr>
+      <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip bad">品が未定</span></td></tr>
       <tr><td>上面カバー（PETG）<span class="sub">自分の Bambu Lab P2S で印刷。先に角の試し片 <span class="path">build/case/case_left_coupon.stl</span> を刷って測る</span></td><td class="num">各 1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
       <tr><td>PETG フィラメント</td><td class="num">1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
       <tr><td>底板<span class="sub">JLCPCB</span></td><td class="num">各 5</td><td><span class="chip warn">基板と一緒に</span></td></tr>
@@ -272,7 +273,7 @@ a { color: var(--pcb); }
       <tr><td>左右の合わせ目</td><td class="num">0.4 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>ネジの頭 ↔ 机</td><td class="num">ゴム足より約 0.1 低い</td><td><span class="chip warn">頭の高さを測る</span></td></tr>
       <tr><td>ゴム足 ↔ 底板の窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
-      <tr><td>キーキャップ ↔ スイッチ</td><td class="num">市販品</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>キーキャップ ↔ スイッチ</td><td class="num">試し片 7 種</td><td><span class="chip warn">スイッチが届いたら選ぶ</span></td></tr>
       <tr><td>電池 ↔ 切り欠き・カバー</td><td class="num">0.5 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
     </table></div>
   </section>
@@ -432,7 +433,7 @@ async function build() {
     for (const p of h.parts) {
       const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(m4(p.m));
       const node = cadNode(p.asset, await asset(p.asset));
-      // キーキャップは CHERRY の形をそのまま使った実物なので、全体の反転を打ち消す
+      // キーキャップの近似モデルは鏡写しにしない（全体の反転を打ち消す）
       if (p.asset.startsWith("keycap")) { const u = new THREE.Group(); u.scale.set(1, -1, 1); u.add(node); holder.add(u); } else holder.add(node);
       g.add(holder); layers[KIND(p.asset)].push(holder);
     }

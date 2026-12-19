@@ -10,7 +10,7 @@
 
 - **キーボードの店を先に見た記録（2026-12-19）**: 遊舎工房（公開の全 565 品）とふもっふのおみせ（全 539 品）の一覧に、PG1316S のスイッチもキーキャップも無かった。そのため、スイッチは beekeeb、キーキャップは holykeebs のままにする
 
-- **ゴム足とネジ（2026-12-19）**: 遊舎工房で買う。ゴム足は[キーボードフィート 丸型 φ10 × 2 mm](https://shop.yushakobo.jp/products/a0800ur-01-6)（6 個入り ¥132、在庫あり）を 2 袋（片側 5 個で 10 個使う）。ネジは[スリムヘッド小ねじ M2 黒 4 mm](https://shop.yushakobo.jp/products/a0800b2)（10 個入り ¥275、在庫あり）を 1 袋。遊舎工房に皿ねじは無い。スリムヘッドの頭の寸法はページに無く、届いたら測る
+- **ゴム足とネジ（2026-12-19）**: 遊舎工房で買う。ゴム足は[キーボードフィート 丸型 φ10 × 2 mm](https://shop.yushakobo.jp/products/a0800ur-01-6)（6 個入り ¥132、在庫あり）を 2 袋（片側 6 個で 12 個使う。予備は無い）。ネジは[スリムヘッド小ねじ M2 黒 4 mm](https://shop.yushakobo.jp/products/a0800b2)（10 個入り ¥275、在庫あり）を 1 袋。遊舎工房に皿ねじは無い。スリムヘッドの頭の寸法はページに無く、届いたら測る
 
 [beekeeb のスイッチ](https://shop.beekeeb.com/products/pg1316s-25gf) · [holykeebs のキーキャップ](https://holykeebs.com/products/kailh-pg1316s-keycaps) · [modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
 
@@ -42,7 +42,7 @@ Elecrow とユニクラフトには購入代行および部品支給で概算を
 | ダイオード | 1N4148W（SOD-123） | JLCPCB PCBA | $0.0123 | JLCPCB 4,096,639 / LCSC 2,596,850 | **Basic**（LCSC C81598） | https://jlcpcb.com/partdetail/C81598 |
 | マイコン | Seeed **XIAO nRF52840 Plus** × 2（2026-11-29 に変更。Plus でない方は秋月電子 117341、¥1,780、在庫 438） | 遊舎工房 | ¥2,200 | 114 | AGENTS.md の例外（了承済み）。電池パッドの位置に実績がある macjis のフットプリントを使うため | https://shop.yushakobo.jp/products/10946 |
 | 電池 | 未定（厚さ 3 mm 前後の LiPo × 2） | 未定 | — | — | 秋月電子に無い（上の 2） | — |
-| 磁石 | 未定（薄いネオジム磁石） | 未定 | — | — | 半田付けしない | — |
+| 磁石 | 未定。横につなぐ用（仮 φ3 × 2 mm、片側 2 個）と、底どうしを重ねる用（仮 φ6 × 1.5 mm、片側 3 個） | 未定 | — | — | 半田付けしない | — |
 | キーキャップ | 自作（JLC3DP 黒樹脂） | JLC3DP | — | — | — | CHERRY の Schnittstelle MX-ULP と ulp_cap.stp を元に作る |
 
 ## ULP の資料の食い違い

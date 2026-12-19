@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from gen_case import foot_proud
-from export_3d import carry_matrix, carry_y_offset, ipad_outline, typing_matrix
+from export_3d import carry_matrix, carry_y_offset, ipad_outline, stack_matrix, typing_matrix
 from outline import inner_area
 from parts import load_parts
 
@@ -75,3 +75,18 @@ def test_joined_case_fits_within_ipad_rounded_outline(outlines):
         matrix = carry_matrix(side, PARTS, y_offset)
         applied = Pos(matrix[0][3], matrix[1][3]) * Rot(0, 0, 90 if side == "left" else -90) * face
         assert (applied - ipad_inner).area < 1e-5
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_stack_is_a_rotation_not_a_mirror(side):
+    m = np.array(stack_matrix(side, PARTS))
+    assert np.linalg.det(m[:3, :3]) == pytest.approx(1.0)
+
+
+def test_stack_puts_bottoms_together_with_the_feet_gap():
+    """左はキーが上、右はキーが下。底板の下面どうしの間はゴム足 2 つ分。"""
+    lz = _apply(stack_matrix("left", PARTS), (0, 0, 0))[2]
+    rz = _apply(stack_matrix("right", PARTS), (0, 0, 0))[2]
+    assert lz - rz == pytest.approx(2 * foot_proud(PARTS))
+    assert _apply(stack_matrix("left", PARTS), (0, 0, 5))[2] > lz
+    assert _apply(stack_matrix("right", PARTS), (0, 0, 5))[2] < rz

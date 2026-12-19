@@ -4,8 +4,9 @@
 座標は配列・基板の座標（mm、Z が上、ulpsplit/scripts/netlist.py と同じ x・y）。STL のまま書き出し、表示する側で
 y を反転して実物の向きにする（gen_case.physical と同じ）。glTF は OCC の書き出しで底面が表示されなかったので使わない。
 - 打つとき: 左右を離して、キーを上に向けて並べる
-- 持ち歩くとき: 左右を 90° 回して奥の辺（合わせ目）を iPad の中心線に合わせ、底（パッド）を画面に当てる。
-  キーは外を向く。どちらも回転と平行移動だけで、鏡写しにはしない
+- 横につなぐ: 左右を 90° 回して奥の辺（合わせ目）を合わせ、iPad の画面の上に置く。キーは外を向く
+- 重ねる: 右を裏返して左の下に置き、底どうしを合わせる（底の磁石で付く）。左右は鏡写しの形なので外形が重なる
+  どれも回転と平行移動だけで、鏡写しにはしない
 
 usage: .venv/bin/python ulpsplit/scripts/export_3d.py ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/build/viewer
 """
@@ -18,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_case import FOOT_D, RUBBER_T, foot_proud, zlevels  # noqa: E402
+from gen_case import FOOT_D, RUBBER_T, foot_proud, stack_magnet_proud, zlevels  # noqa: E402
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 50.0  # 「打つとき」の左右のケース内側どうしの距離
@@ -38,6 +39,21 @@ def carry_matrix(side: str, parts: dict, y_offset: float = 0.0) -> list[list[flo
         return [[0, -1, 0, jy], [1, 0, 0, y_offset - iw / 2], [0, 0, 1, zs], [0, 0, 0, 1]]
     # (x, y, z) → (y − jy, −(x − iw/2), z + zs)
     return [[0, 1, 0, -jy], [-1, 0, 0, y_offset + iw / 2], [0, 0, 1, zs], [0, 0, 0, 1]]
+
+
+def stack_matrix(side: str, parts: dict) -> list[list[float]]:
+    """底どうしを合わせて重ねる。左はキーが上、右は Y 軸まわりに 180° 回してキーが下。
+    右の (x, y, z) → (W − x, y, −z) で左の外形と重なる（W は鏡写しの軸の 2 倍、foot_positions と同じ）。
+    ゴム足どうしが当たるので、底板どうしの間は 2 × ゴム足の出。下の右のキーの天面が Z ≈ 0 に来るよう持ち上げる。"""
+    iw, _ = inner_area(parts, "rotated")
+    fp = foot_proud(parts)
+    dz = STACK_LIFT_MM
+    if side == "left":
+        return [[1, 0, 0, -iw / 2], [0, 1, 0, 0], [0, 0, 1, dz + 2 * fp], [0, 0, 0, 1]]
+    return [[-1, 0, 0, iw / 2], [0, 1, 0, 0], [0, 0, -1, dz], [0, 0, 0, 1]]
+
+
+STACK_LIFT_MM = 7.0
 
 
 def carry_y_offset(parts: dict, left_outline) -> float:
@@ -65,10 +81,10 @@ def _place(x: float, y: float, z: float, rot_deg: float = 0.0) -> list[list[floa
 
 
 def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
-    from build123d import Box, Cylinder, Kind, Pos, RectangleRounded, export_stl, extrude, offset
+    from build123d import Box, Cylinder, Pos, RectangleRounded, export_stl, extrude
 
     from contour import contour, screw_positions
-    from gen_case import SCREW_HEAD_D, SCREW_HEAD_H, SCREW_L, foot_positions, ipad_windows, make_case, make_plate
+    from gen_case import SCREW_HEAD_D, SCREW_HEAD_H, SCREW_L, foot_positions, make_case, make_plate, stack_magnet_positions
     from netlist import XIAO_L, XIAO_W, board_items
 
     out.mkdir(parents=True, exist_ok=True)
@@ -111,6 +127,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     screen = Pos(0, 0, ip["t"] + 0.01) * Box(max(ip["w"], ip["h"]) - 16, min(ip["w"], ip["h"]) - 16, 0.02)
     save(screen, "screen", (0.05, 0.06, 0.08))
     save(Pos(0, 0, RUBBER_T / 2 - foot_proud(parts)) * Cylinder(FOOT_D / 2, RUBBER_T), "plate_foot", (0.30, 0.31, 0.33))
+    sm = parts["stack_magnet"]
+    save(Pos(0, 0, sm["t"] / 2 - stack_magnet_proud(parts)) * Cylinder(sm["d"] / 2, sm["t"]), "plate_magnet", (0.62, 0.64, 0.68))
     # M2 × 4 スリムヘッド小ねじ（頭の寸法は仮）。頭の座面が Z = 0、頭は下へ、軸は上へ伸びる
     screw = Pos(0, 0, -SCREW_HEAD_H / 2) * Cylinder(SCREW_HEAD_D / 2, SCREW_HEAD_H) \
         + Pos(0, 0, SCREW_L / 2) * Cylinder(1.0, SCREW_L)
@@ -127,14 +145,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         shell = make_case(side, parts, items)
         save(shell, f"case_{side}", (0.10, 0.10, 0.11))
         save(make_plate(side, parts, items), f"plate_{side}", BLACK_SOLDER_MASK)
-        # iPad に付ける鉄片: 底板の窓（片側 0.2 mm 小さく）に入れ、下面を底板の下面にそろえる
-        iron = extrude(offset(ipad_windows(side, parts, items), -0.2, kind=Kind.ARC), z["plate_t"])
-        if iron.bounding_box().min.Z < -1e-6:
-            iron = Pos(0, 0, z["plate_t"]) * iron
-        save(iron, f"iron_{side}", (0.55, 0.56, 0.58))
         save(Pos(0, 0, pcb_top - pcb_t) * extrude(shp["pcb"], pcb_t), f"pcb_{side}", BLACK_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
-                {"asset": f"iron_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]
         # 頭の座面は底板の裏の面
         for sx, sy in screw_positions(items, parts, shp):
@@ -142,6 +154,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
             inst.append({"asset": "screw_insert", "m": _place(sx, sy, INSERT_Z0)})
         for fx, fy in foot_positions(side, parts, items):
             inst.append({"asset": "plate_foot", "m": _place(fx, fy, 0)})
+        for mx, my in stack_magnet_positions(side, parts, items):
+            inst.append({"asset": "plate_magnet", "m": _place(mx, my, 0)})
         for i, (key, s) in enumerate(zip(left_keys, items["switches"])):
             homing = key["kind"] == "main" and key["row"] == 1 and key["col"] == 3
             inst.append({"asset": "switch", "m": _place(s["x_mm"], s["y_mm"], pcb_top, s["rot_deg"])})
@@ -152,6 +166,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         bx0, by0, bx1, by1 = items["battery"]
         inst.append({"asset": "battery", "m": _place((bx0 + bx1) / 2, (by0 + by1) / 2, z["plate_t"])})
         scene["halves"][side] = {"typing": typing_matrix(side, shell), "carry": carry_matrix(side, parts, y_offset),
+                                 "stack": stack_matrix(side, parts),
                                  "parts": inst}
     (out / "scene.json").write_text(json.dumps(scene))
     return scene

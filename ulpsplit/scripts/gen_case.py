@@ -259,16 +259,50 @@ def foot_proud(parts: dict) -> float:
     return RUBBER_T - parts["case"]["floor_t"] - parts["pcb"]["underside_clear"]
 
 
-def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
-    """ゴム足の中心（side の座標）。基板の裏の空いている所（スイッチのパッド・穴、XIAO、電池の線から離れた所）のうち、
-    外形の角と長い辺の中ほどにいちばん近い所。左手側で決めて、右は鏡写し。"""
+def _free_centers(li: dict, parts: dict, r: float):
+    """左手側の座標で、半径 r の窓の中心を置ける所（0.25 mm の格子）。基板の裏で受けられ、基板の裏に抜ける穴と
+    パッド（スイッチの位置決め穴、XIAO、電池の線）から FOOT_PAD_GAP 以上離れた所。"""
     import numpy as np
 
     from contour import _dist_to_poly, _pts_in_poly, contour, polygon_points
     from netlist import XIAO_COPPER_HALF_Y, XIAO_L, rect_poly, switch_locator_holes
 
-    li = _left_items(side, items, parts)
     shp = contour(li, parts, "left")
+    bb = shp["pcb"].bounding_box()
+    gx, gy = np.meshgrid(np.arange(bb.min.X, bb.max.X, 0.25), np.arange(bb.min.Y, bb.max.Y, 0.25))
+    px, py = gx.ravel(), gy.ravel()
+    ok = np.zeros(len(px), bool)
+    for f in shp["pcb"].faces():
+        pts = polygon_points(f, 0.5)
+        ok |= _pts_in_poly(px, py, pts) & (_dist_to_poly(px, py, pts) >= r + FOOT_PCB_EDGE + 0.05)
+    # 位置決め穴は左右非対称で、右の基板でも基板表から同じ向きのフットプリントを使う。
+    # 左の座標系に両側の穴を重ね、どちらの穴にも掛からない位置に鏡写しで置く。
+    obstacles = [hole for s in li["switches"] for mirrored in (False, True)
+                 for hole in switch_locator_holes(s, mirrored)]
+    x = li["xiao"]
+    obstacles.append(rect_poly(x["x_mm"], x["y_mm"], XIAO_L, 2 * XIAO_COPPER_HALF_Y, x["rot_deg"]))
+    for p in li["bat_pads"]:
+        obstacles.append(rect_poly(p["x_mm"], p["y_mm"], 3.0, 3.0, 0.0))
+    for o in obstacles:
+        ok &= ~_pts_in_poly(px, py, o) & (_dist_to_poly(px, py, o) >= r + FOOT_PAD_GAP + 0.05)
+    return np.stack([px[ok], py[ok]], axis=1), shp
+
+
+def _to_side(side: str, parts: dict, pts) -> list[tuple[float, float]]:
+    out = [(round(float(a), 3), round(float(b), 3)) for a, b in pts]
+    if side == "right":
+        iw = inner_area(parts, "rotated")[0]
+        out = [(round(iw - a, 3), b) for a, b in out]
+    return out
+
+
+def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
+    """ゴム足の中心（side の座標）。基板の裏の空いている所のうち、外形の角と長い辺の中ほどにいちばん近い所。
+    左手側で決めて、右は鏡写し（底どうしを重ねると、左右のゴム足が向かい合う）。"""
+    import numpy as np
+
+    li = _left_items(side, items, parts)
+    free, shp = _free_centers(li, parts, FOOT_WINDOW_D / 2)
     outline = _cover_outer(parts, shp)
     poly = np.array([(p.X, p.Y) for p in outline.outer_wire().positions([i / 400 for i in range(400)])])
     hull = np.array(_hull_points(poly))
@@ -279,27 +313,6 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
     if np.linalg.norm(keep[0] - keep[-1]) <= 4:
         keep.pop()
     hull = np.array(keep)
-
-    # ゴムを置ける所（窓の中心）
-    r = FOOT_WINDOW_D / 2
-    bb = shp["pcb"].bounding_box()
-    gx, gy = np.meshgrid(np.arange(bb.min.X, bb.max.X, 0.25), np.arange(bb.min.Y, bb.max.Y, 0.25))
-    px, py = gx.ravel(), gy.ravel()
-    ok = np.zeros(len(px), bool)
-    for f in shp["pcb"].faces():
-        pts = polygon_points(f, 0.5)
-        ok |= _pts_in_poly(px, py, pts) & (_dist_to_poly(px, py, pts) >= r + FOOT_PCB_EDGE + 0.05)
-    # 位置決め穴は左右非対称で、右の基板でも基板表から同じ向きのフットプリントを使う。
-    # 左の座標系に両側の穴を重ね、どちらの穴にも掛からない位置に鏡写しで足を置く。
-    obstacles = [hole for s in li["switches"] for mirrored in (False, True)
-                 for hole in switch_locator_holes(s, mirrored)]
-    x = li["xiao"]
-    obstacles.append(rect_poly(x["x_mm"], x["y_mm"], XIAO_L, 2 * XIAO_COPPER_HALF_Y, x["rot_deg"]))
-    for p in li["bat_pads"]:
-        obstacles.append(rect_poly(p["x_mm"], p["y_mm"], 3.0, 3.0, 0.0))
-    for o in obstacles:
-        ok &= ~_pts_in_poly(px, py, o) & (_dist_to_poly(px, py, o) >= r + FOOT_PAD_GAP + 0.05)
-    free = np.stack([px[ok], py[ok]], axis=1)
 
     def cross(a, b):
         return a[0] * b[1] - a[1] * b[0]
@@ -320,11 +333,59 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
         q = free[np.argmin(np.hypot(*(free - t).T))]
         if all(np.linalg.norm(q - m) > FOOT_WINDOW_D + 4 for m in feet):
             feet.append(q)
-    out = [(round(float(a), 3), round(float(b), 3)) for a, b in feet]
-    if side == "right":
-        iw = inner_area(parts, "rotated")[0]
-        out = [(round(iw - a, 3), b) for a, b in out]
-    return out
+    return _to_side(side, parts, feet)
+
+
+# 底どうしを重ねて持ち歩くための磁石（2026-12-19）。底板の丸い窓に入れて基板の裏に貼る。左右の位置は鏡写しなので、
+# 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。底板の裏から出るのは
+# STACK_MAGNET_T − 窓の深さで、ゴム足より低くする（机に当たらない）
+STACK_MAGNET_N = 3
+STACK_MAGNET_CLEAR = 0.2  # 窓と磁石のすき間（片側）
+STACK_MAGNET_FOOT_GAP = 2.0  # ゴム足の窓との間に残す底板の幅
+
+
+def stack_magnet_window_d(parts: dict) -> float:
+    return parts["stack_magnet"]["d"] + 2 * STACK_MAGNET_CLEAR
+
+
+def stack_magnet_proud(parts: dict) -> float:
+    return parts["stack_magnet"]["t"] - parts["case"]["floor_t"] - parts["pcb"]["underside_clear"]
+
+
+def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
+    """重ねる磁石の中心（side の座標）。置ける所のうち、電池の下を避け、ゴム足の窓から離して、
+    底板の重心のまわりに散らす（最初は重心に一番近い所、次からは既に置いた磁石から一番遠い所）。"""
+    import numpy as np
+
+    li = _left_items(side, items, parts)
+    r = stack_magnet_window_d(parts) / 2
+    free, shp = _free_centers(li, parts, r)
+    bx0, by0, bx1, by1 = li["battery"]
+    free = free[~((free[:, 0] > bx0 - r - 1) & (free[:, 0] < bx1 + r + 1) & (free[:, 1] > by0 - r - 1) & (free[:, 1] < by1 + r + 1))]
+    left_feet = np.array(_to_side("left", parts, foot_positions("left", parts, li)))
+    d_feet = np.min(np.hypot(free[:, None, 0] - left_feet[None, :, 0], free[:, None, 1] - left_feet[None, :, 1]), axis=1)
+    free = free[d_feet >= FOOT_WINDOW_D / 2 + r + STACK_MAGNET_FOOT_GAP]
+    sx, sy = zip(*[(a, b) for a, b in _screws_left(li, parts, shp)])
+    d_screw = np.min(np.hypot(free[:, None, 0] - np.array(sx)[None], free[:, None, 1] - np.array(sy)[None]), axis=1)
+    free = free[d_screw >= r + 4.0]
+    c = shp["pcb"].center()
+    mags = [free[np.argmin(np.hypot(free[:, 0] - c.X, free[:, 1] - c.Y))]]
+    while len(mags) < STACK_MAGNET_N:
+        d = np.min(np.stack([np.hypot(*(free - m).T) for m in mags]), axis=0)
+        mags.append(free[np.argmax(d)])
+    return _to_side(side, parts, mags)
+
+
+def _screws_left(li: dict, parts: dict, shp: dict):
+    from contour import screw_positions
+
+    return screw_positions(li, parts, shp)
+
+
+def stack_magnet_windows(side: str, parts: dict, items: dict):
+    """底板の重ねる磁石の窓（side の座標）。"""
+    d = stack_magnet_window_d(parts)
+    return _union_faces([Pos(x, y) * Circle(d / 2) for x, y in stack_magnet_positions(side, parts, items)])
 
 
 def foot_windows(side: str, parts: dict, items: dict):
@@ -357,11 +418,11 @@ def _hull_points(pts):
 
 
 def plate_face(side: str, parts: dict, items: dict):
-    """上面カバーの外周と同じ外形の底板。開口はネジ穴、鉄片の窓、ゴム足の窓だけ。"""
+    """上面カバーの外周と同じ外形の底板。開口はネジ穴、重ねる磁石の窓、ゴム足の窓だけ。"""
     from contour import contour, screw_positions
 
     shp = contour(items, parts, side)
-    face = cover_outline(side, parts, items) - ipad_windows(side, parts, items) - foot_windows(side, parts, items)
+    face = cover_outline(side, parts, items) - stack_magnet_windows(side, parts, items) - foot_windows(side, parts, items)
     for sx, sy in screw_positions(items, parts, shp):
         face = face - Pos(sx, sy) * Circle(PLATE_HOLE_D / 2)
     return face
@@ -411,7 +472,7 @@ def main() -> None:
         plate_layout[side] = {
             "thickness": zlevels(parts)["plate_t"],
             "outline": _wire_points(face.outer_wire()),
-            "windows": [_wire_points(w.outer_wire()) for w in (ipad_windows(side, parts, items).faces()
+            "windows": [_wire_points(w.outer_wire()) for w in (stack_magnet_windows(side, parts, items).faces()
                                                                 + foot_windows(side, parts, items).faces())],
 
             "screws": screw_positions(items, parts, contour(items, parts, side)),

@@ -19,7 +19,8 @@
 <h1>ulpsplit 3D 組み立て図</h1>
 <nav aria-label="視点">
   <button data-mode="typing" aria-pressed="true">打つとき</button>
-  <button data-mode="carry" aria-pressed="false">持ち歩くとき</button>
+  <button data-mode="carry" aria-pressed="false">横につなぐ</button>
+  <button data-mode="stack" aria-pressed="false">重ねる</button>
   <button data-mode="bottom" aria-pressed="false">裏から</button>
 </nav>
 <div id="stage"><p id="status" role="status">3D モデルを読み込んでいます</p></div>
@@ -104,7 +105,7 @@ try {
   function show(mode) {
     const carry = mode === "carry";
     for (const [side, half] of Object.entries(halves)) {
-      half.matrix.set(...model.halves[side][carry ? "carry" : "typing"].flat());
+      half.matrix.set(...model.halves[side][carry ? "carry" : mode === "stack" ? "stack" : "typing"].flat());
       half.matrixWorldNeedsUpdate = true;
     }
     ipad.visible = carry;

@@ -191,5 +191,17 @@
    "source": "AGENTS.md（樹脂の外形は片側 0.4 mm 以上）",
    "checked": "2026-11-29"
   }
+ },
+ "stack_magnet": {
+  "d": {
+   "value": 6.0,
+   "source": "未確認",
+   "checked": "2026-12-19"
+  },
+  "t": {
+   "value": 1.5,
+   "source": "未確認",
+   "checked": "2026-12-19"
+  }
  }
 }

@@ -6,8 +6,8 @@ import pytest
 from build123d import Box, Circle, Cylinder, Kind, Pos, Rot, extrude, offset
 
 from contour import contour, screw_positions
-from gen_case import IPAD_WINDOW_W, PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, cover_outline, foot_positions, ipad_windows, joint_layout, \
-    make_case, make_plate, zlevels
+from gen_case import PLATE_HOLE_D, TONGUE, USB_H, USB_HOLE, cover_outline, foot_positions, joint_layout, \
+    make_case, make_plate, stack_magnet_positions, stack_magnet_windows, zlevels
 from layout import generate, keycap_corners
 from matrix import assign
 from netlist import XIAO_L, board_items, poly_gap, rect_poly
@@ -132,7 +132,7 @@ def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
     outer_area = cover_outline(side, PARTS, it).area
     hole_area = len(screws) * math.pi * (PLATE_HOLE_D / 2) ** 2
     from gen_case import foot_windows
-    window_area = ipad_windows(side, PARTS, it).area + foot_windows(side, PARTS, it).area
+    window_area = stack_magnet_windows(side, PARTS, it).area + foot_windows(side, PARTS, it).area
     assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"], abs=1e-2)
     bx0, by0, bx1, by1 = it["battery"]
     under = Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0.4) * Box(bx1 - bx0 - 1, by1 - by0 - 1, 0.6)
@@ -151,7 +151,7 @@ def test_plate_follows_the_cover_outline(shells, plates, side):
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
     """ゴム足は底板の丸い窓に入り、基板の裏の空いている所で受ける。底板の裏から少しだけ出る。
-    鉄片の窓・ネジの頭・電池の下には掛からず、足が囲む範囲に底板の重心が入る。"""
+    重ねる磁石の窓・ネジの頭・電池の下には掛からず、足が囲む範囲に底板の重心が入る。"""
     import numpy as np
 
     from gen_case import FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, RUBBER_T, _hull_points, foot_proud
@@ -162,7 +162,7 @@ def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
     feet = foot_positions(side, PARTS, it)
     assert len(feet) >= 5
     pcb = _shp(side)["pcb"]
-    win = ipad_windows(side, PARTS, it)
+    win = stack_magnet_windows(side, PARTS, it)
     bx0, by0, bx1, by1 = it["battery"]
     for fx, fy in feet:
         hole = Pos(fx, fy) * Circle(FOOT_WINDOW_D / 2)
@@ -256,29 +256,56 @@ def test_physical_case_is_right_handed(shells):
     assert bb.min.Y < -80
 
 
-@pytest.mark.parametrize("side, ipad_x, ipad_y", [("left", 56.09, 130.52), ("right", 133.45, 130.80)])
-def test_ipad_pockets_align_with_magnets_and_clear_the_plate(shells, plates, side, ipad_x, ipad_y):
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_joined_halves_fit_on_the_ipad(shells, plates, side):
+    """横につないだとき、iPad の画面の輪郭（1 mm 内側）に収まる。"""
     from export_3d import carry_matrix, carry_y_offset, ipad_outline
 
     assert (shells[side] & plates[side]).volume < 1e-6
-    bb = shells[side].bounding_box()
-    edge = bb.max.X - 0.7 if side == "left" else bb.min.X + 0.7
-    side_strip = Pos(edge, 34, Z["deck_top"] - 0.2) * Box(0.6, 48, 0.2)
-    assert (shells[side] & side_strip).volume == pytest.approx(side_strip.volume)
-
-    ipad = PARTS["ipad"]
     m = carry_matrix(side, PARTS, carry_y_offset(PARTS, _shp("left")["outer"]))
     carried = Pos(m[0][3], m[1][3]) * Rot(0, 0, 90 if side == "left" else -90) * shells[side]
     boundary = extrude(offset(ipad_outline(PARTS), -1.0, kind=Kind.ARC), 10)
     assert (carried - boundary).volume < 1e-6
 
-    x = ipad_x - ipad["h"] / 2
-    y = ipad_y - ipad["w"] / 2
-    # 鉄片は底板の窓に入れ、カバーの下面に貼る。下面は底板の下面とそろう
-    carried_plate = Pos(m[0][3], m[1][3]) * Rot(0, 0, 90 if side == "left" else -90) * plates[side]
-    iron_w = IPAD_WINDOW_W - 0.4
-    insert = Pos(x, y, Z["plate_t"] / 2) * Box(3.8, iron_w, Z["plate_t"] - 0.02)
-    cover_above_insert = Pos(x, y, Z["plate_t"] + 0.3) * Box(3.8, iron_w, 0.5)
-    assert (carried_plate & insert).volume < 1e-6
-    assert (carried & insert).volume < 1e-6
-    assert (carried & cover_above_insert).volume == pytest.approx(cover_above_insert.volume)
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_stack_magnets_sit_in_plate_windows_below_the_feet(plates, side):
+    """重ねる磁石は底板の窓に入り、基板の裏に貼る。底から出る量はゴム足より少なく、ゴム足・ネジ・電池・
+    基板の裏のパッドから離れている。"""
+    from gen_case import (FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, STACK_MAGNET_N, foot_proud, stack_magnet_proud,
+                          stack_magnet_window_d)
+    from netlist import switch_locator_holes
+
+    assert 0 < stack_magnet_proud(PARTS) < foot_proud(PARTS) - 0.3
+    it = board_items(side, LEFT, PARTS)
+    mags = stack_magnet_positions(side, PARTS, it)
+    assert len(mags) == STACK_MAGNET_N
+    r = stack_magnet_window_d(PARTS) / 2
+    pcb = _shp(side)["pcb"]
+    bx0, by0, bx1, by1 = it["battery"]
+    for mx, my in mags:
+        rod = Pos(mx, my, Z["plate_t"] / 2) * Cylinder(r - 0.05, Z["plate_t"] - 0.02)
+        hit = plates[side] & rod
+        assert hit is None or hit.volume < 1e-6  # 底板に窓がある
+        hole = Pos(mx, my) * Circle(r)
+        assert (hole - offset(pcb, -(FOOT_PCB_EDGE - 0.01), kind=Kind.ARC)).area < 1e-3  # 上は基板が受ける
+        assert not (bx0 - r < mx < bx1 + r and by0 - r < my < by1 + r)
+        for fx, fy in foot_positions(side, PARTS, it):
+            assert math.hypot(mx - fx, my - fy) > FOOT_WINDOW_D / 2 + r + 1.9
+        for sx, sy in screw_positions(it, PARTS, _shp(side)):
+            assert math.hypot(mx - sx, my - sy) > r + 3.9
+        for s in it["switches"]:
+            for pad in switch_locator_holes(s):
+                assert poly_gap(rect_poly(mx, my, 0.01, 0.01, 0.0), pad) >= r + FOOT_PAD_GAP - 0.02
+
+
+def test_stacked_magnets_and_feet_face_each_other():
+    """右を裏返して左に重ねると、磁石どうし・ゴム足どうしが同じ所で向かい合う。"""
+    from export_3d import stack_matrix
+    import numpy as np
+
+    lm, rm = np.array(stack_matrix("left", PARTS)), np.array(stack_matrix("right", PARTS))
+    for fn in (stack_magnet_positions, foot_positions):
+        left = sorted(tuple(np.round((lm @ [x, y, 0, 1])[:2], 3)) for x, y in fn("left", PARTS, board_items("left", LEFT, PARTS)))
+        right = sorted(tuple(np.round((rm @ [x, y, 0, 1])[:2], 3)) for x, y in fn("right", PARTS, board_items("right", LEFT, PARTS)))
+        assert left == right

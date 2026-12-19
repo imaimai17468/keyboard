@@ -136,7 +136,7 @@ a { color: var(--pcb); }
   <header>
     <div class="eyebrow">2026-12-19 · 注文前の確認中</div>
     <h1><span class="mono">ulpsplit</span> 超薄型の分割キーボード</h1>
-    <p class="lede">36 キーの分割キーボード。打つときは左右を離し、持ち歩くときは iPad mini の画面に載せる。</p>
+    <p class="lede">36 キーの分割キーボード。打つときは左右を離し、持ち歩くときは横につなぐか、底どうしを重ねる。</p>
     <dl class="spec">
       <div><dt>厚さ</dt><dd>約 7.45 mm</dd></div>
       <div><dt>ケース・底板・基板</dt><dd>約 80 g</dd></div>
@@ -151,12 +151,13 @@ a { color: var(--pcb); }
       <div class="bar">
         <div class="seg" role="group" aria-label="置き方">
           <button type="button" id="mode-typing" class="on">打つとき</button>
-          <button type="button" id="mode-carry">持ち歩くとき</button>
+          <button type="button" id="mode-carry">横につなぐ</button>
+          <button type="button" id="mode-stack">重ねる</button>
           <button type="button" id="mode-under">裏から</button>
         </div>
         <div class="toggles" role="group" aria-label="表示">
           <label><input type="checkbox" id="show-case" checked> カバー</label>
-          <label><input type="checkbox" id="show-plate" checked> 底板・ゴム足・鉄片</label>
+          <label><input type="checkbox" id="show-plate" checked> 底板・ゴム足・磁石</label>
           <label><input type="checkbox" id="show-screw" checked> ネジ・インサート</label>
           <label><input type="checkbox" id="show-pcb" checked> 基板・部品</label>
           <label><input type="checkbox" id="show-keys" checked> キーキャップ</label>
@@ -216,8 +217,8 @@ a { color: var(--pcb); }
       <div class="part"><dt>カバー</dt><dd class="v">PETG（自分で印刷）</dd><dd class="s">Bambu Lab P2S。天面 1.0 mm。キーごとに穴</dd></div>
       <div class="part"><dt>底板</dt><dd class="v">FR-4 0.8 mm</dd><dd class="s">平らで固い。下に出るのはゴム足とネジの頭</dd></div>
       <div class="part"><dt>ネジ</dt><dd class="v">M2 × 4 スリムヘッド × 4</dd><dd class="s">外側の壁の柱へ。遊舎工房の頭の低いネジ</dd></div>
-      <div class="part"><dt>ゴム足</dt><dd class="v">φ10 × 5 か所</dd><dd class="s">遊舎工房の市販品を底板の窓に入れ、0.7 mm 出る</dd></div>
-      <div class="part"><dt>iPad に付ける</dt><dd class="v">鉄片 × 2</dd><dd class="s">iPad の画面側の磁石に吸着</dd></div>
+      <div class="part"><dt>ゴム足</dt><dd class="v">φ10 × 6 か所</dd><dd class="s">遊舎工房の市販品を底板の窓に入れ、0.7 mm 出る</dd></div>
+      <div class="part"><dt>重ねる磁石</dt><dd class="v">φ6 × 3 か所（仮）</dd><dd class="s">底どうしを合わせて付ける。底から 0.2 mm 出る</dd></div>
     </dl>
   </section>
 
@@ -247,8 +248,8 @@ a { color: var(--pcb); }
       <tr><td>底板<span class="sub">JLCPCB</span></td><td class="num">各 5</td><td><span class="chip warn">基板と一緒に</span></td></tr>
       <tr><td>XIAO nRF52840 Plus<span class="sub">遊舎工房 ¥2,200</span></td><td class="num">2〜3</td><td><span class="chip ok">今すぐ買える</span></td></tr>
       <tr><td>電池 HXJN 302035<span class="sub">Amazon ¥1,880</span></td><td class="num">2〜3</td><td><span class="chip ok">今すぐ買える</span></td></tr>
-      <tr><td>メタルプレート（鉄片用）</td><td class="num">1</td><td><span class="chip ok">今すぐ買える</span></td></tr>
-      <tr><td>ゴム足 丸型 φ10 × 2 mm<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800ur-01-6" target="_blank" rel="noopener">遊舎工房</a> 6 個入り ¥132 × 2</span></td><td class="num">10</td><td><span class="chip ok">今すぐ買える</span></td></tr>
+      <tr><td>ネオジム磁石<span class="sub">横につなぐ用（仮 φ3 × 2、4 個）と重ねる用（仮 φ6 × 1.5、6 個）</span></td><td class="num">10</td><td><span class="chip bad">品が未定</span></td></tr>
+      <tr><td>ゴム足 丸型 φ10 × 2 mm<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800ur-01-6" target="_blank" rel="noopener">遊舎工房</a> 6 個入り ¥132 × 2</span></td><td class="num">12</td><td><span class="chip ok">今すぐ買える</span></td></tr>
       <tr><td>スリムヘッド小ねじ M2 黒 4 mm<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800b2" target="_blank" rel="noopener">遊舎工房</a> 10 個入り ¥275</span></td><td class="num">8</td><td><span class="chip ok">今すぐ買える</span></td></tr>
       <tr><td>M2 インサートとエポキシ</td><td class="num">8</td><td><span class="chip ok">手元にある</span></td></tr>
       <tr><td>ホットプレート TLBZK 200 × 200 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CY56KW7M" target="_blank" rel="noopener">Amazon</a> ¥8,549（セール）・100 V 700 W</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
@@ -273,6 +274,7 @@ a { color: var(--pcb); }
       <tr><td>左右の合わせ目</td><td class="num">0.4 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>ネジの頭 ↔ 机</td><td class="num">ゴム足より約 0.1 低い</td><td><span class="chip warn">頭の高さを測る</span></td></tr>
       <tr><td>ゴム足 ↔ 底板の窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>重ねる磁石 ↔ 底板の窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">品を決めてから</span></td></tr>
       <tr><td>キーキャップ ↔ スイッチ</td><td class="num">試し片 7 種</td><td><span class="chip warn">スイッチが届いたら選ぶ</span></td></tr>
       <tr><td>電池 ↔ 切り欠き・カバー</td><td class="num">0.5 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
     </table></div>
@@ -442,17 +444,17 @@ async function build() {
   for (const a of data.ipad.assets) ip.add(cadNode(a, await asset(a)));
   layers.ipad.push(ip);
   loadingEl.hidden = true;
-  const start = ["typing", "carry", "under"].includes(location.hash.slice(1)) ? location.hash.slice(1) : pending;
+  const start = ["typing", "carry", "stack", "under"].includes(location.hash.slice(1)) ? location.hash.slice(1) : pending;
   setMode(start, false);
 }
 
 let anim = null;
 const state = {};
-function target(side, mode) { return m4(data.halves[side][mode === "carry" ? "carry" : "typing"]); }
+function target(side, mode) { return m4(data.halves[side][mode === "carry" || mode === "stack" ? mode : "typing"]); }
 let pending = "typing";
 function setMode(mode, animate = true) {
-  if (!data) { pending = mode; for (const id of ["typing", "carry", "under"]) document.getElementById("mode-" + id).classList.toggle("on", id === mode); return; }
-  for (const id of ["typing", "carry", "under"]) document.getElementById("mode-" + id).classList.toggle("on", id === mode);
+  if (!data) { pending = mode; for (const id of ["typing", "carry", "stack", "under"]) document.getElementById("mode-" + id).classList.toggle("on", id === mode); return; }
+  for (const id of ["typing", "carry", "stack", "under"]) document.getElementById("mode-" + id).classList.toggle("on", id === mode);
   const ipadVisible = document.getElementById("show-ipad").checked;
   const ipadTo = ipadVisible && mode === "carry" ? 1 : 0;
   if (ipadTo) layers.ipad.forEach(o => o.visible = true);
@@ -468,9 +470,10 @@ function setMode(mode, animate = true) {
 }
 // カメラ: 置き方ごとの全体が入る向き
 function view(mode) {
-  const dir = mode === "typing" ? new THREE.Vector3(0, 0.95, 0.75) : mode === "carry" ? new THREE.Vector3(0.2, 1.0, 0.55) : new THREE.Vector3(0.1, -0.95, 0.5);
-  const target = mode === "carry" ? new THREE.Vector3(0, 10, 0) : new THREE.Vector3(0, 5, 45);
-  const dist = mode === "typing" ? 520 : 470;
+  const dir = mode === "typing" ? new THREE.Vector3(0, 0.95, 0.75) : mode === "carry" ? new THREE.Vector3(0.2, 1.0, 0.55)
+    : mode === "stack" ? new THREE.Vector3(0.9, 0.35, 0.9) : new THREE.Vector3(0.1, -0.95, 0.5);
+  const target = mode === "carry" ? new THREE.Vector3(0, 10, 0) : mode === "stack" ? new THREE.Vector3(0, 10, 45) : new THREE.Vector3(0, 5, 45);
+  const dist = mode === "typing" ? 520 : mode === "stack" ? 330 : 470;
   return { pos: target.clone().add(dir.normalize().multiplyScalar(dist)), target };
 }
 // iPad は消えたり現れたりせず、透明度で少しずつ出し入れする
@@ -525,7 +528,7 @@ function resize() {
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stage); resize();
-for (const id of ["typing", "carry", "under"]) document.getElementById("mode-" + id).addEventListener("click", () => setMode(id));
+for (const id of ["typing", "carry", "stack", "under"]) document.getElementById("mode-" + id).addEventListener("click", () => setMode(id));
 for (const [id, key] of [["show-case", "case"], ["show-plate", "plate"], ["show-screw", "screw"], ["show-pcb", "pcb"], ["show-keys", "keys"]]) {
   document.getElementById(id).addEventListener("change", e => layers[key].forEach(o => o.visible = e.target.checked));
 }

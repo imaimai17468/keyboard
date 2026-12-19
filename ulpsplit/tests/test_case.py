@@ -163,7 +163,7 @@ def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
     from gen_case import FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, RUBBER_T, _hull_points, foot_proud
     from netlist import switch_locator_holes
 
-    assert 0.6 <= foot_proud(PARTS) <= 0.8
+    assert 0.8 <= foot_proud(PARTS) <= 1.0  # 3M CS-01（高さ 2.2）で 0.9
     it = board_items(side, LEFT, PARTS)
     feet = foot_positions(side, PARTS, it)
     assert len(feet) >= 5

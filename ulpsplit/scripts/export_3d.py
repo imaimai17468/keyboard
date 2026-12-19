@@ -23,7 +23,7 @@ from gen_case import FOOT_D, RUBBER_T, foot_proud, stack_magnet_proud, zlevels  
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 50.0  # 「打つとき」の左右のケース内側どうしの距離
-BLACK_SOLDER_MASK = (0.018, 0.018, 0.02)
+WHITE_SOLDER_MASK = (0.92, 0.92, 0.90)  # 白レジスト（2026-12-19 に使う人が選んだ）
 
 
 def _joint_y(parts: dict) -> float:
@@ -148,7 +148,7 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         shell = make_case(side, parts, items)
         save(shell, f"case_{side}", (0.10, 0.10, 0.11))
         save(make_plate(side, parts, items), f"plate_{side}", (0.10, 0.10, 0.11))  # カバーと同じ PETG
-        save(Pos(0, 0, pcb_top - pcb_t) * extrude(shp["pcb"], pcb_t), f"pcb_{side}", BLACK_SOLDER_MASK)
+        save(Pos(0, 0, pcb_top - pcb_t) * extrude(shp["pcb"], pcb_t), f"pcb_{side}", WHITE_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]
         # 頭の座面は底板の裏の面

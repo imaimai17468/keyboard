@@ -242,9 +242,9 @@ a { color: var(--pcb); }
       <tr><td>基板（左右、ダイオードだけ実装）とステンシル<span class="sub">JLCPCB。ダイオード 1N4148W（Basic）は載せてもらい、スイッチは自分でリフローする。データ: <span class="path">build/pcb/ulpsplit-pg1316s-rfq.zip</span>（基板・ステンシル・BOM・座標）</span></td><td class="num">各 5</td><td><span class="chip ok">データあり</span></td></tr>
       <tr><td>PG1316S 25gf（CPG1316S01D02-01）<span class="sub"><a href="https://shop.beekeeb.com/products/pg1316s-25gf" target="_blank" rel="noopener">beekeeb</a> 5 個 $3.30 × 8 = $26.40（2026-12-19）。基板の部品と同じ型番。LCSC には無い</span></td><td class="num">40</td><td><span class="chip ok">在庫あり・開いてある</span></td></tr>
       <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。先に内側の寸法を 0.05 mm ずつ変えた試し片 7 個 <span class="path">build/keycaps_fdm/coupon.stl</span> を刷り、スイッチにはめて決める</span></td><td class="num">40</td><td><span class="chip warn">スイッチ待ち</span></td></tr>
-      <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip bad">品が未定</span></td></tr>
+      <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
       <tr><td>上面カバー（PETG）<span class="sub">自分の Bambu Lab P2S で印刷。先に角の試し片 <span class="path">build/case/case_left_coupon.stl</span> を刷って測る</span></td><td class="num">各 1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
-      <tr><td>PETG フィラメント</td><td class="num">1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
+      <tr><td>PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
       <tr><td>底板<span class="sub">JLCPCB</span></td><td class="num">各 5</td><td><span class="chip warn">基板と一緒に</span></td></tr>
       <tr><td>XIAO nRF52840 Plus<span class="sub">遊舎工房 ¥2,200</span></td><td class="num">2〜3</td><td><span class="chip ok">今すぐ買える</span></td></tr>
       <tr><td>電池 HXJN 302035<span class="sub">Amazon ¥1,880</span></td><td class="num">2〜3</td><td><span class="chip ok">今すぐ買える</span></td></tr>
@@ -256,7 +256,7 @@ a { color: var(--pcb); }
       <tr><td>クリームはんだ zmart XG-50（Sn63/Pb37、183 ℃）<span class="sub"><a href="https://www.amazon.co.jp/dp/B074P1CCGG" target="_blank" rel="noopener">Amazon</a> ¥2,030。冷蔵庫で保管</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
       <tr><td>耐熱シリコンマット KaiYi 455 × 300 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CZL8PX2D" target="_blank" rel="noopener">Amazon</a> ¥1,399。磁石付きで小物が散らない</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
       <tr><td>フラックス HAKKO FS120<span class="sub"><a href="https://www.amazon.co.jp/dp/B003ZS7FU2" target="_blank" rel="noopener">Amazon</a> ¥336。手直し用（手元にあれば不要）</span></td><td class="num">1</td><td><span class="chip ok">Amazon で開いてある</span></td></tr>
-      <tr><td>クッション材 0.5 mm</td><td class="num">1</td><td><span class="chip bad">店が未定</span></td></tr>
+      <tr><td>クッション材 ミラマット 0.5 mm<span class="sub">梱包用の発泡ポリエチレンシート。<a href="https://item.rakuten.co.jp/kiripack/mira-wh-1s/" target="_blank" rel="noopener">楽天</a> 500 × 500 mm のカットシートなど。ゴム足と重ねる磁石の所に穴を開ける</span></td><td class="num">1 枚</td><td><span class="chip warn">少ない数で買える店を選ぶ</span></td></tr>
     </table></div>
   </section>
 
@@ -286,7 +286,6 @@ a { color: var(--pcb); }
       <li>スイッチ・キーキャップ・道具を注文し、基板とステンシルを JLCPCB に注文する</li>
       <li>プリンターが届いたら、カバーの試し片を PETG で刷って測る</li>
       <li>マウス層を macjis で試し、速さを調整する</li>
-      <li>クッション材の店を決める</li>
       <li>届いたら測る: スイッチとキーキャップの高さ、電池、XIAO、フィルムの厚さ、ネジの頭の高さ（ゴム足の 0.7 mm より低いか）</li>
     </ul>
     <p class="note">データと理由: <span class="path">ulpsplit/docs/spec.md</span>、作り直し: <span class="path">ulpsplit/scripts/build_all.sh</span></p>

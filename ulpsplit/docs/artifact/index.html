@@ -275,6 +275,7 @@ a { color: var(--pcb); }
       <tr><td>ネジの頭 ↔ 机</td><td class="num">ゴム足より約 0.1 低い</td><td><span class="chip warn">頭の高さを測る</span></td></tr>
       <tr><td>ゴム足 ↔ 底板の窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
       <tr><td>重ねる磁石 ↔ 底板の窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>横につなぐ磁石 ↔ カバーの奥の穴</td><td class="num">0.15 / 片側、面から 0.2 奥</td><td><span class="chip warn">届いたら確認</span></td></tr>
       <tr><td>キーキャップ ↔ スイッチ</td><td class="num">試し片 7 種</td><td><span class="chip warn">スイッチが届いたら選ぶ</span></td></tr>
       <tr><td>電池 ↔ 切り欠き・カバー</td><td class="num">0.5 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
     </table></div>
@@ -425,7 +426,7 @@ function cadNode(name, geom) {
 const layers = { case: [], plate: [], screw: [], pcb: [], keys: [], ipad: [] };
 const halves = {};
 let data;
-const KIND = a => a.startsWith("case") ? "case" : (a.startsWith("plate") || a.startsWith("iron")) ? "plate" : a.startsWith("screw") ? "screw" : a.startsWith("keycap") ? "keys" : "pcb";
+const KIND = a => a.startsWith("case") ? "case" : (a.startsWith("plate") || a.startsWith("iron") || a.startsWith("magnet")) ? "plate" : a.startsWith("screw") ? "screw" : a.startsWith("keycap") ? "keys" : "pcb";
 
 async function build() {
   data = await (await fetch("3d/scene.json")).json();

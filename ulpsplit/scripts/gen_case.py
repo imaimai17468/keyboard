@@ -50,7 +50,8 @@ USB_H = 3.2
 USB_RELIEF_MM = 1.6  # 壁の内面から奥へ削り込み、プラグの樹脂部を通す
 TONGUE = (8.0, 33.0, JOINT_DEPTH_MM, 2.0)  # 1 つ目の凸の x の範囲（空洞の左端から）、出っ張り、高さ
 TONGUE_2 = (40.0, 65.0)  # 2 つ目の凸
-MAGNET_POCKET_CLEAR = 0.3
+MAGNET_POCKET_CLEAR = 0.3  # 横につなぐ磁石の穴の直径に足す分
+SIDE_MAGNET_RECESS = 0.2  # 横につなぐ磁石の面を奥の面から下げる量。穴の深さは磁石の厚さ＋これ
 # M2 のインサート（真鍮、外径 3 × 長さ 3 mm、macjis の残り）。カバーの柱の φ3.2 の穴に 5 分硬化エポキシで接着する。
 # PETG なら熱圧入もできるが、使う人の判断で接着のままにした（2026-11-30）。穴は contour.INSERT_HOLE_D（φ3.2）に FDM_HOLE_COMP を足して切る。ネジは M2 × 4 の低頭皿小ねじ（MISUMI 0 番 1 種、頭 φ3.0 × 0.6）
 INSERT_D = 3.0
@@ -94,6 +95,18 @@ def joint_layout(parts: dict, left_items: dict) -> dict:
     if abs(m2 - ux) > USB_HOLE[0] / 2 + 3:
         mags.append(m2)
     return {"tongues": [(x0 + TONGUE[0], x0 + TONGUE[1]), (x0 + TONGUE_2[0], x0 + TONGUE_2[1])], "magnets": mags}
+
+
+def side_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float, float]]:
+    """横につなぐ磁石の中心（side の座標、軸は y）。奥の面の穴の底に貼り、面から SIDE_MAGNET_RECESS 下がる。"""
+    z = zlevels(parts)
+    back_t = parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
+    y = -back_t + SIDE_MAGNET_RECESS + parts["magnet"]["t"] / 2
+    zm = (z["plate_t"] + z["deck_top"]) / 2
+    xs = joint_layout(parts, _left_items(side, items, parts))["magnets"]
+    if side == "right":
+        xs = [inner_area(parts, "rotated")[0] - mx for mx in xs]
+    return [(mx, y, zm) for mx in xs]
 
 
 def _left_items(side: str, items: dict, parts: dict) -> dict:
@@ -155,7 +168,7 @@ def _shell_left(side: str, parts: dict, li: dict):
     shell = shell - plug_relief
     # 左右を引き付ける磁石の穴（奥の面）
     md = parts["magnet"]["d"] + MAGNET_POCKET_CLEAR
-    mt = parts["magnet"]["t"] + 0.2
+    mt = parts["magnet"]["t"] + SIDE_MAGNET_RECESS
     zm = (z["plate_t"] + z["deck_top"]) / 2
     for mx in joint_layout(parts, li)["magnets"]:
         shell = shell - Pos(mx, -back_t + mt / 2 - 0.01, zm) * (Rot(90, 0, 0) * Cylinder(md / 2, mt + 0.02))

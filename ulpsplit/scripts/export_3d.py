@@ -81,10 +81,11 @@ def _place(x: float, y: float, z: float, rot_deg: float = 0.0) -> list[list[floa
 
 
 def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
-    from build123d import Box, Cylinder, Pos, RectangleRounded, export_stl, extrude
+    from build123d import Box, Cylinder, Pos, RectangleRounded, Rot, export_stl, extrude
 
     from contour import contour, screw_positions
-    from gen_case import SCREW_HEAD_D, SCREW_HEAD_H, SCREW_L, foot_positions, make_case, make_plate, stack_magnet_positions
+    from gen_case import (SCREW_HEAD_D, SCREW_HEAD_H, SCREW_L, foot_positions, make_case, make_plate, side_magnet_positions,
+                          stack_magnet_positions)
     from netlist import XIAO_L, XIAO_W, board_items
 
     out.mkdir(parents=True, exist_ok=True)
@@ -129,6 +130,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     save(Pos(0, 0, RUBBER_T / 2 - foot_proud(parts)) * Cylinder(FOOT_D / 2, RUBBER_T), "plate_foot", (0.30, 0.31, 0.33))
     sm = parts["magnet"]
     save(Pos(0, 0, sm["t"] / 2 - stack_magnet_proud(parts)) * Cylinder(sm["d"] / 2, sm["t"]), "plate_magnet", (0.62, 0.64, 0.68))
+    # 横につなぐ磁石。軸は y（奥の面に垂直）
+    save(Rot(90, 0, 0) * Cylinder(sm["d"] / 2, sm["t"]), "magnet_side", (0.62, 0.64, 0.68))
     # M2 × 4 スリムヘッド小ねじ（頭の寸法は仮）。頭の座面が Z = 0、頭は下へ、軸は上へ伸びる
     screw = Pos(0, 0, -SCREW_HEAD_H / 2) * Cylinder(SCREW_HEAD_D / 2, SCREW_HEAD_H) \
         + Pos(0, 0, SCREW_L / 2) * Cylinder(1.0, SCREW_L)
@@ -156,6 +159,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
             inst.append({"asset": "plate_foot", "m": _place(fx, fy, 0)})
         for mx, my in stack_magnet_positions(side, parts, items):
             inst.append({"asset": "plate_magnet", "m": _place(mx, my, 0)})
+        for mx, my, mz in side_magnet_positions(side, parts, items):
+            inst.append({"asset": "magnet_side", "m": _place(mx, my, mz)})
         for i, (key, s) in enumerate(zip(left_keys, items["switches"])):
             homing = key["kind"] == "main" and key["row"] == 1 and key["col"] == 3
             inst.append({"asset": "switch", "m": _place(s["x_mm"], s["y_mm"], pcb_top, s["rot_deg"])})

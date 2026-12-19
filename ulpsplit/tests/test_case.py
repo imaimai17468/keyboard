@@ -254,6 +254,35 @@ def test_joint_features_avoid_usb():
         assert abs(mx - ux) > USB_HOLE[0] / 2 + 3
 
 
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_side_magnets_sit_in_back_pockets(shells, side):
+    """横につなぐ磁石は奥の面の穴に収まり、面から SIDE_MAGNET_RECESS 下がる。穴のまわりと底は材料で囲まれ、
+    右の位置は左の鏡写し。"""
+    from outline import JOINT_DEPTH_MM
+    from gen_case import MAGNET_POCKET_CLEAR, SIDE_MAGNET_RECESS, side_magnet_positions
+
+    def vol(a):
+        return 0.0 if a is None else a.volume
+
+    d, t = PARTS["magnet"]["d"], PARTS["magnet"]["t"]
+    back_t = PARTS["case"]["wall_t"] + JOINT_DEPTH_MM + PARTS["case"]["joint_clear"]
+    pr = (d + MAGNET_POCKET_CLEAR) / 2
+    pts = side_magnet_positions(side, PARTS, board_items(side, LEFT, PARTS))
+    assert len(pts) == 2
+    for x, y, zc in pts:
+        axis = Rot(90, 0, 0)
+        assert y - t / 2 == pytest.approx(-back_t + SIDE_MAGNET_RECESS)
+        assert vol(Pos(x, y, zc) * (axis * Cylinder(d / 2, t)) & shells[side]) < 1e-6
+        ring = Pos(x, y, zc) * (axis * (Cylinder(pr + 0.3, t) - Cylinder(pr + 0.01, t)))
+        assert vol(ring & shells[side]) == pytest.approx(ring.volume, rel=1e-3)
+        floor = Pos(x, y + t / 2 + 0.25, zc) * (axis * Cylinder(d / 2, 0.3))
+        assert vol(floor & shells[side]) == pytest.approx(floor.volume, rel=1e-3)
+    if side == "right":
+        left = side_magnet_positions("left", PARTS, board_items("left", LEFT, PARTS))
+        w = inner_area(PARTS, "rotated")[0]
+        assert sorted(round(w - p[0], 6) for p in left) == sorted(round(p[0], 6) for p in pts)
+
+
 def test_physical_case_is_right_handed(shells):
     """書き出すケースは実物の向き（Z が上、y は奥が正）。左手側: 合わせ目の凸は奥（+y）、親指は手前（−y）。"""
     from gen_case import physical

@@ -215,9 +215,9 @@ a { color: var(--pcb); }
       <div class="part"><dt>マイコン</dt><dd class="v">XIAO nRF52840 Plus × 2</dd><dd class="s">ZMK の無線分割。窓から見える</dd></div>
       <div class="part"><dt>電池</dt><dd class="v">LiPo 200 mAh × 2</dd><dd class="s">HXJN 302035（20 × 36 × 3 mm）。電源スイッチなし</dd></div>
       <div class="part"><dt>カバー</dt><dd class="v">PETG（自分で印刷）</dd><dd class="s">Bambu Lab P2S。天面 1.0 mm。キーごとに穴</dd></div>
-      <div class="part"><dt>底板</dt><dd class="v">PETG 0.8 mm（自分で印刷）</dd><dd class="s">上に高さ 0.5 mm の柱 26 本を一体で刷り、基板を受ける。下に出るのはゴム足とネジの頭</dd></div>
+      <div class="part"><dt>底板</dt><dd class="v">PETG 0.8 mm（自分で印刷）</dd><dd class="s">上に高さ 0.5 mm の柱 25 本を一体で刷り、基板を受ける。下に出るのはゴム足とネジの頭</dd></div>
       <div class="part"><dt>ネジ</dt><dd class="v">M2 × 4 スリムヘッド × 4</dd><dd class="s">外側の壁の柱へ。遊舎工房の頭の低いネジ</dd></div>
-      <div class="part"><dt>ゴム足</dt><dd class="v">φ7.9 × 7 か所</dd><dd class="s">手元の 3M しっかりつくクッションゴム CS-01（φ7.9 × 2.2）を底板の窓に入れ、0.9 mm 出る</dd></div>
+      <div class="part"><dt>ゴム足</dt><dd class="v">φ7.9 × 8 か所</dd><dd class="s">手元の 3M しっかりつくクッションゴム CS-01（φ7.9 × 2.2）を底板の窓に入れ、0.9 mm 出る</dd></div>
       <div class="part"><dt>磁石</dt><dd class="v">φ3 × 1.5 mm（N52）× 16</dd><dd class="s">横につなぐ用が片側 2 個、底どうしを重ねる用が片側 6 個。横につなぐ用は左が N、右が S を外へ向ける。重ねたときも左右で引き合い、反発しない</dd></div>
     </dl>
   </section>
@@ -239,7 +239,7 @@ a { color: var(--pcb); }
     <h2>注文するもの</h2>
     <div class="table"><table>
       <tr><th>もの</th><th>数</th><th>状態</th></tr>
-      <tr><td>基板（左右、ダイオードだけ実装）とステンシル<span class="sub">JLCPCB。板厚 0.8 mm・白。白は Standard の実装になり、短い辺に幅 5 mm のエッジレール（工場の機械が掴むための細長い板。折って外す）が付く。ダイオード 1N4148W（Basic）は載せてもらい、スイッチは自分でリフローする。データ: <span class="path">build/pcb/ulpsplit-pg1316s-rfq.zip</span>（基板・ステンシル・BOM・座標）</span></td><td class="num">各 5</td><td><span class="chip ok">データあり</span></td></tr>
+      <tr><td>基板（左右、ダイオードだけ実装）とステンシル<span class="sub">JLCPCB。板厚 0.8 mm・白。白は Standard の実装になり、短い辺に幅 5 mm のエッジレール（工場の機械が掴むための細長い板。折って外す）が付く。ダイオード 1N4148W（Basic）は載せてもらい、スイッチは自分でリフローする。見積もり（12/20、5 枚、送料別）: 左右別々で約 ¥20,630、左右を 1 枚にまとめてニッパーで切る版で ¥16,268。データ: <span class="path">build/pcb/ulpsplit-pg1316s-rfq.zip</span>（基板・ステンシル・BOM・座標）</span></td><td class="num">各 5</td><td><span class="chip ok">データあり</span></td></tr>
       <tr><td>PG1316S 25gf（CPG1316S01D02-01）<span class="sub"><a href="https://shop.beekeeb.com/products/pg1316s-25gf" target="_blank" rel="noopener">beekeeb</a> 5 個 $3.30 × 8 = $26.40（2026-12-19）。基板の部品と同じ型番。LCSC には無い</span></td><td class="num">40</td><td><span class="chip ok">在庫あり・開いてある</span></td></tr>
       <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。先に内側の寸法を 0.05 mm ずつ変えた試し片 7 個 <span class="path">build/keycaps_fdm/coupon.stl</span> を刷り、スイッチにはめて決める</span></td><td class="num">40</td><td><span class="chip warn">スイッチ待ち</span></td></tr>
       <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
@@ -249,7 +249,7 @@ a { color: var(--pcb); }
       <tr><td>XIAO nRF52840 Plus<span class="sub"><a href="https://shop.yushakobo.jp/products/10946" target="_blank" rel="noopener">遊舎工房</a> ¥2,200 × 2 = ¥4,400。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
       <tr><td>電池 HXJN 302035<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CKRC99K6" target="_blank" rel="noopener">Amazon</a> ¥1,880（1 個）× 2 = ¥3,760。保護基板付き。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
       <tr><td>ネオジム磁石 N52 φ3 × 1.5 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B003JTGZNU" target="_blank" rel="noopener">Amazon</a> ハイキューパーツ MGN3015 10 個入り ¥446 × 2 = ¥892。公差とメッキはページに無い。横につなぐ用 4 ＋ 重ねる用 12</span></td><td class="num">16</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>ゴム足 3M しっかりつくクッションゴム CS-01<span class="sub">丸形 φ7.9 × 2.2 mm、22 粒。片側 7 個</span></td><td class="num">14</td><td><span class="chip ok">手元にある</span></td></tr>
+      <tr><td>ゴム足 3M しっかりつくクッションゴム CS-01<span class="sub">丸形 φ7.9 × 2.2 mm、22 粒。片側 8 個</span></td><td class="num">16</td><td><span class="chip ok">手元にある</span></td></tr>
       <tr><td>スリムヘッド小ねじ M2 黒 4 mm<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800b2" target="_blank" rel="noopener">遊舎工房</a> 10 個入り ¥275</span></td><td class="num">8</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
       <tr><td>M2 インサートとエポキシ</td><td class="num">8</td><td><span class="chip ok">手元にある</span></td></tr>
       <tr><td>ホットプレート TLBZK 200 × 200 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CY56KW7M" target="_blank" rel="noopener">Amazon</a> ¥8,549（セール）・100 V 700 W</span></td><td class="num">1</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>

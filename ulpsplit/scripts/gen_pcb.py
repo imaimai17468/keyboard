@@ -112,6 +112,10 @@ def main() -> None:
     pts = outline["pcb"]
     _outline(b, pts)
     _edge_keepout(b, pts, EDGE_KEEPOUT_MM)
+    # 電池の切り欠きは外周に開いていない穴なので、外周とは別に線を引く
+    for hole in outline.get("pcb_holes", []):
+        _outline(b, hole)
+        _edge_keepout(b, hole, EDGE_KEEPOUT_MM)
 
     dst.parent.mkdir(parents=True, exist_ok=True)
     b.board.Save(str(dst))

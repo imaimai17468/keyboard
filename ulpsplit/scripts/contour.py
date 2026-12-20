@@ -108,7 +108,9 @@ def _left(items: dict, parts: dict) -> dict:
     # 親指: 親指のキーと、それに続く主の列 3・4 の下の段を凸多角形で囲む
     thumb_pts = [p for s, d in zip(sw[n_main:], di[n_main:]) for p in _key_points(s, d, parts, c, m)]
     thumb_pts += [p for i in (3 * 3 + 2, 4 * 3 + 2) for p in _key_points(sw[i], di[i], parts, c, m)]
-    hull = face_from_points(_hull(thumb_pts))
+    # 主の長方形の右下の角も含める。含めないと、電池の切り欠きの右に細い帯が残り、
+    # 帯の下の端と親指の間が開いて、帯が片側だけでつながる形になる（2026-12-20 に使う人が埋めると決めた）
+    hull = face_from_points(_hull(thumb_pts + [(max(xs), max(ys))]))
     cavity = _fuse((rect.fuse(hull)).clean().faces())
 
     pcb = _fuse(offset(cavity, -c, kind=Kind.ARC).faces())
@@ -287,6 +289,15 @@ def polygon_points(face: Face, step: float = 0.5) -> list[tuple[float, float]]:
     return [(round(p.X, 4), round(p.Y, 4)) for p in pts]
 
 
+def hole_points(face: Face, step: float = 0.5) -> list[list[tuple[float, float]]]:
+    """内側の輪郭（電池の切り欠きのように、外周に開いていない穴）を、それぞれ点の列にする。"""
+    out = []
+    for w in face.inner_wires():
+        n = max(int(w.length / step), 8)
+        out.append([(round(p.X, 4), round(p.Y, 4)) for p in (w.position_at(i / n) for i in range(n))])
+    return out
+
+
 def main() -> None:
     from layout import generate
     from matrix import assign
@@ -299,6 +310,7 @@ def main() -> None:
     for side in ("left", "right"):
         shp = contour(board_items(side, left, parts), parts, side)
         out[side] = {k: polygon_points(shp[k]) for k in ("cavity", "pcb", "outer")}
+        out[side]["pcb_holes"] = hole_points(shp["pcb"])
         out[side]["screws"] = screw_positions(board_items(side, left, parts), parts, shp)
         print(f"contour {side}: outer {shp['outer'].area / 100:.1f} cm², pcb {shp['pcb'].area / 100:.1f} cm²")
     Path(sys.argv[3]).write_text(json.dumps(out))

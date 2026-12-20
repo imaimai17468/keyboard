@@ -309,6 +309,12 @@ def _free_centers(li: dict, parts: dict, r: float, edge_gap: float = FOOT_PCB_ED
     for f in shp["pcb"].faces():
         pts = polygon_points(f, 0.5)
         ok |= _pts_in_poly(px, py, pts) & (_dist_to_poly(px, py, pts) >= r + edge_gap + 0.05)
+    # 電池の切り欠き（外周に開いていない穴）の中と縁の近くにも置かない
+    from netlist import NOTCH_CLEAR_MM
+    bx0, by0, bx1, by1 = li["battery"]
+    notch = [(bx0 - NOTCH_CLEAR_MM, by0 - NOTCH_CLEAR_MM), (bx1 + NOTCH_CLEAR_MM, by0 - NOTCH_CLEAR_MM),
+             (bx1 + NOTCH_CLEAR_MM, by1 + NOTCH_CLEAR_MM), (bx0 - NOTCH_CLEAR_MM, by1 + NOTCH_CLEAR_MM)]
+    ok &= ~_pts_in_poly(px, py, notch) & (_dist_to_poly(px, py, notch) >= r + edge_gap + 0.05)
     # 位置決め穴は左右非対称で、右の基板でも基板表から同じ向きのフットプリントを使う。
     # 左の座標系に両側の穴を重ね、どちらの穴にも掛からない位置に鏡写しで置く。
     obstacles = [hole for s in li["switches"] for mirrored in (False, True)

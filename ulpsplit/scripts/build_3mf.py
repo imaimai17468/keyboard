@@ -4,7 +4,8 @@
 カバーは天面を台に付ける向きに X 軸まわりで 180° 回して置く。
 透明度を上げる設定（2026-12-20）:
   - 中を 100% の充填にし、線の向きを全層そろえる（alignedrectilinear）。すき間と向きの違う線の境目が光を散らすため
-  - 速度を落とし（外壁 40 mm/s、ほか 60 mm/s 以下）、ノズルを 255 °C、ファンを最大 20% にして、線どうしをよく溶け合わせる
+  - 速度を落とし（外壁 40 mm/s、ほか 60 mm/s 以下）、ノズルを 250 °C、ファンを最大 20% にして、線どうしをよく溶け合わせる
+  - 糸引きを減らすため、引き戻しを 0.8 mm にし、壁をまたぐ移動を避ける（2026-12-20）
   - 流量比を 1.0（元の 0.95 から上げる）にして、線の間のすき間を埋める
 元の設定は Bambu Studio の「0.20mm Standard @BBL P2S」と「Bambu PETG Translucent @BBL P2S 0.4 nozzle」。
 """
@@ -74,12 +75,14 @@ def main():
         "internal_solid_infill_speed": three(60), "top_surface_speed": three(40), "gap_infill_speed": three(40),
         "initial_layer_speed": three(30), "initial_layer_infill_speed": three(40),
         "enable_support": "0",
+        "reduce_crossing_wall": "1",  # 壁をまたぐ移動を避け、縁のまわりの糸引きを減らす（2026-12-20、試し片で USB-C の横に糸が出た）
     })
     filament = resolve("filament", "Bambu PETG Translucent @BBL P2S 0.4 nozzle")
     filament.update({
         "name": "Clear PETG @ulpsplit", "filament_settings_id": ["Clear PETG @ulpsplit"],
-        "nozzle_temperature": three(255), "nozzle_temperature_initial_layer": three(255),
+        "nozzle_temperature": three(250), "nozzle_temperature_initial_layer": three(250),  # 255 では糸を引いた（2026-12-20）
         "fan_min_speed": ["10"], "fan_max_speed": ["20"], "filament_flow_ratio": three(1.0),
+        "filament_retraction_length": three(0.8),  # 元の 0.3 mm では糸を引いた（2026-12-20）
         "filament_colour": ["#DDE6EA"],
     })
     for name, d in (("machine", machine), ("process", process), ("filament", filament)):

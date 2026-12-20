@@ -16,6 +16,8 @@
 
 [beekeeb のスイッチ](https://shop.beekeeb.com/products/pg1316s-25gf) · [holykeebs のキーキャップ](https://holykeebs.com/products/kailh-pg1316s-keycaps) · [modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
 
+- **注文済み（2026-12-20）**: XIAO nRF52840 Plus × 2 とスリムヘッド小ねじ M2 黒 4 mm × 1 袋（遊舎工房）、電池 HXJN 302035 × 2、磁石 MGN3015 × 2 袋、ホットプレート TLBZK、クリームはんだ zmart XG-50、シリコンマット KaiYi、フラックス HAKKO FS120（Amazon）。まだ注文していないのは、スイッチ（beekeeb）と JLCPCB の基板・ステンシル
+
 Elecrow とユニクラフトには購入代行および部品支給で概算を依頼済み。実装に必要な予備数と加熱条件、費用は回答待ち。
 
 ## CHERRY 版の調達記録（2026-11-29）

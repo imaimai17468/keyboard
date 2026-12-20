@@ -126,6 +126,16 @@ def test_usb_plug_reaches_receptacle(shells, plates, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
+def test_usb_notch_leaves_no_thin_strip_below(shells, side):
+    """USB-C の切り欠きの下に、刷れない薄い壁を残さない（底板の上面まで切り抜く）。"""
+    x = board_items(side, LEFT, PARTS)["xiao"]
+    zc = Z["pcb_top"] + PARTS["xiao"]["h_total"] - USB_H / 2
+    plug_bottom = zc - 6.5 / 2
+    below = Pos(x["x_mm"], -5.0, (Z["plate_t"] + plug_bottom) / 2) * Box(USB_HOLE[0] - 0.2, 10.0, plug_bottom - Z["plate_t"])
+    assert (shells[side] & below).volume < 1e-3
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
 def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
     it = board_items(side, LEFT, PARTS)
     p = plates[side]

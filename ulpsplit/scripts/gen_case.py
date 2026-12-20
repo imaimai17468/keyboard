@@ -12,7 +12,7 @@
 - ネジ（M2 タッピング）は底板の下から上面カバーへ。奥の厚い壁に 2 本、手前は部品を避けた所に 1〜2 本（contour.screw_positions）。
   手前のネジは基板の穴も通る
 - 電池は基板の切り欠きから底板の上に直接置く。上面は電池の上にふくらみの分（BAT_SWELL）を空ける
-- USB-C は奥の壁（合わせ目の側）。上が開いた切り欠き
+- USB-C は奥の壁（合わせ目の側）。上も下も開いた切り欠き（下は底板がふさぐ）
 - 合わせ目: 左の奥の面に凸（TONGUE）、右に凹（凸 ＋ すき間 JOINT_CLEAR）。凸凹と磁石の位置は左手側で決め、右は鏡写し。
   持ち歩くときは左右を 90° 回して奥の辺どうしを合わせる（右から見ると左を 180° 回した向き）
 - iPad 側の固定: 片方の長辺にある画面側の磁石に、鉄片を吸着させる。鉄片は底板の窓に入れてカバーの下面に貼り、
@@ -155,11 +155,13 @@ def _shell_left(side: str, parts: dict, li: dict):
         shell = shell - Pos(sx, sy, (stop - 0.01 + top) / 2) * Cylinder(tip_r, top - stop + 0.01)
         shell = shell - Pos(sx, sy, z["plate_t"] + INSERT_CHAMFER / 2 - 0.005) * Cone(
             hole_r + INSERT_CHAMFER, hole_r, INSERT_CHAMFER + 0.01)
-    # USB-C（奥の壁、上が開いた切り欠き）
+    # USB-C（奥の壁、上も下も開いた切り欠き）
     x = li["xiao"]
     zc = z["pcb_top"] + parts["xiao"]["h_total"] - USB_H / 2
     back_t = wall + JOINT_DEPTH_MM + c
-    z_lo = zc - USB_HOLE[1] / 2
+    # 下も底板まで切り抜く。プラグの下に残る壁は 0.36 mm で 2 層より薄く、刷るとぺらぺらの帯になるため（2026-12-20）。
+    # 下は底板がふさぐ
+    z_lo = z["plate_t"] - 1.0
     y_out, y_in = -back_t - 1.0, USB_RELIEF_MM
     z_hi = z["deck_top"] + 1.0
     plug_relief = Pos(x["x_mm"], (y_out + y_in) / 2, (z_lo + z_hi) / 2) * Box(

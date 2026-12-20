@@ -24,7 +24,7 @@ from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 50.0  # 「打つとき」の左右のケース内側どうしの距離
 WHITE_SOLDER_MASK = (0.92, 0.92, 0.90)  # 白レジスト（2026-12-19 に使う人が選んだ）
-CLEAR_PETG = (0.84, 0.88, 0.90)  # 透明 PETG のカバー（2026-12-20 に使う人が選んだ）
+CLEAR_PETG = (0.84, 0.88, 0.90)  # 透明 PETG のカバーと底板（2026-12-20 に使う人が選んだ）
 CLEAR_PETG_OPACITY = 0.35
 
 
@@ -151,7 +151,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         # カバーは透明 PETG（2026-12-20 に使う人が決めた）。FDM では層の筋ですりガラスのようになるので、半透明で表示する
         save(shell, f"case_{side}", CLEAR_PETG)
         scene["opacity"][f"case_{side}"] = CLEAR_PETG_OPACITY
-        save(make_plate(side, parts, items), f"plate_{side}", (0.10, 0.10, 0.11))  # 底板の色は変えていない
+        save(make_plate(side, parts, items), f"plate_{side}", CLEAR_PETG)  # 底板も透明 PETG（2026-12-20）
+        scene["opacity"][f"plate_{side}"] = CLEAR_PETG_OPACITY
         save(Pos(0, 0, pcb_top - pcb_t) * extrude(shp["pcb"], pcb_t), f"pcb_{side}", WHITE_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]

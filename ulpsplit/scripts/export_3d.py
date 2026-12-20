@@ -24,6 +24,8 @@ from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 50.0  # 「打つとき」の左右のケース内側どうしの距離
 WHITE_SOLDER_MASK = (0.92, 0.92, 0.90)  # 白レジスト（2026-12-19 に使う人が選んだ）
+CLEAR_PETG = (0.84, 0.88, 0.90)  # 透明 PETG のカバー（2026-12-20 に使う人が選んだ）
+CLEAR_PETG_OPACITY = 0.35
 
 
 def _joint_y(parts: dict) -> float:
@@ -139,15 +141,17 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     from gen_case import INSERT_D, INSERT_L, INSERT_Z0
     save(Pos(0, 0, INSERT_L / 2) * (Cylinder(INSERT_D / 2, INSERT_L) - Cylinder(0.8, INSERT_L + 0.1)), "screw_insert", (0.80, 0.62, 0.25))
 
-    scene: dict = {"units": "mm", "halves": {}, "ipad": {"assets": ["ipad", "screen"]}, "colors": colors}
+    scene: dict = {"units": "mm", "halves": {}, "ipad": {"assets": ["ipad", "screen"]}, "colors": colors, "opacity": {}}
     first_outline = contour(board_items("left", left_keys, parts), parts, "left")["outer"]
     y_offset = carry_y_offset(parts, first_outline)
     for side in ("left", "right"):
         items = board_items(side, left_keys, parts)
         shp = contour(items, parts, side)
         shell = make_case(side, parts, items)
-        save(shell, f"case_{side}", (0.10, 0.10, 0.11))
-        save(make_plate(side, parts, items), f"plate_{side}", (0.10, 0.10, 0.11))  # カバーと同じ PETG
+        # カバーは透明 PETG（2026-12-20 に使う人が決めた）。FDM では層の筋ですりガラスのようになるので、半透明で表示する
+        save(shell, f"case_{side}", CLEAR_PETG)
+        scene["opacity"][f"case_{side}"] = CLEAR_PETG_OPACITY
+        save(make_plate(side, parts, items), f"plate_{side}", (0.10, 0.10, 0.11))  # 底板の色は変えていない
         save(Pos(0, 0, pcb_top - pcb_t) * extrude(shp["pcb"], pcb_t), f"pcb_{side}", WHITE_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]

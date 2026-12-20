@@ -68,6 +68,8 @@ try {
       color: new THREE.Color(...model.colors[name]),
       roughness: 0.75
     });
+    const opacity = (model.opacity || {})[name];
+    if (opacity !== undefined) Object.assign(materials[name], { transparent: true, opacity, depthWrite: false });
   }
   const visible = new Map();
   function add(parent, name, transform, category = name.split("_")[0]) {

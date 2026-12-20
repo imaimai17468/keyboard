@@ -44,7 +44,7 @@ Elecrow とユニクラフトには購入代行および部品支給で概算を
 | ダイオード | 1N4148W（SOD-123） | JLCPCB PCBA | $0.0123 | JLCPCB 4,096,639 / LCSC 2,596,850 | **Basic**（LCSC C81598） | https://jlcpcb.com/partdetail/C81598 |
 | マイコン | Seeed **XIAO nRF52840 Plus** × 2（2026-11-29 に変更。Plus でない方は秋月電子 117341、¥1,780、在庫 438） | 遊舎工房 | ¥2,200 | 114 | AGENTS.md の例外（了承済み）。電池パッドの位置に実績がある macjis のフットプリントを使うため | https://shop.yushakobo.jp/products/10946 |
 | 電池 | 未定（厚さ 3 mm 前後の LiPo × 2） | 未定 | — | — | 秋月電子に無い（上の 2） | — |
-| 磁石 | OMO Magnetics N50 φ3 × 1.5 mm × 16（横につなぐ用 4、重ねる用 12） | Amazon https://www.amazon.co.jp/dp/B0722Y7V3Z | 50 個入り ¥410（2026-12-19 に見た値。在庫の表示なし） | 注文画面で確かめる | 半田付けしない | — |
+| 磁石 | ハイキューパーツ MGN3015 N52 φ3 × 1.5 mm × 16（横につなぐ用 4、重ねる用 12）。2026-12-20 に OMO N50 が売っていないため替えた。公差とメッキはページに無く、使う人の了承を得た | Amazon https://www.amazon.co.jp/dp/B003JTGZNU | 10 個入り ¥446 × 2 = ¥892（2026-12-20） | 注文画面で確かめる | 半田付けしない | — |
 | キーキャップ | 自作（JLC3DP 黒樹脂） | JLC3DP | — | — | — | CHERRY の Schnittstelle MX-ULP と ulp_cap.stp を元に作る |
 
 ## ULP の資料の食い違い

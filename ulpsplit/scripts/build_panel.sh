@@ -1,6 +1,7 @@
 #!/bin/sh
 # 左右を 1 枚にまとめた基板（比べるための版、2026-12-20）: build_pcb.sh で配線した左右の基板から作る。
-# 外形 → まとめる → DRC → ガーバー zip（ペーストはダイオードだけ）・スイッチ用ステンシル zip・BOM・座標表
+# 外形 → まとめる → DRC → ガーバー zip（ペーストなし）・ステンシル zip（ダイオードとスイッチ）・BOM・座標表
+# 2026-12-20: 実装は頼まず、ダイオードもスイッチと一緒に自分でリフローすると決めた（実装の固定費が約 ¥12,700 だったため）
 set -eu
 cd "$(dirname "$0")/../.."
 K=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
@@ -17,10 +18,8 @@ rm -rf "$G" && mkdir -p "$G"
 $K pcb export gerbers --layers F.Cu,B.Cu,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
   --subtract-soldermask --no-x2 -o "$G" "$PCB" >/dev/null
 T="$OUT/paste-panel"
-rm -rf "$T" && mkdir -p "$T/d" "$T/sw"
-tools/pcb/kicad_python.sh ulpsplit/scripts/paste_only.py "$PCB" "$T/d/panel.kicad_pcb" D 2>/dev/null
-tools/pcb/kicad_python.sh ulpsplit/scripts/paste_only.py "$PCB" "$T/sw/panel.kicad_pcb" SW 2>/dev/null
-$K pcb export gerbers --layers F.Paste --no-x2 -o "$G" "$T/d/panel.kicad_pcb" >/dev/null
+rm -rf "$T" && mkdir -p "$T/sw"
+tools/pcb/kicad_python.sh ulpsplit/scripts/paste_only.py "$PCB" "$T/sw/panel.kicad_pcb" D SW 2>/dev/null
 S="$OUT/stencil-panel"
 rm -rf "$S" && mkdir -p "$S"
 $K pcb export gerbers --layers F.Paste,Edge.Cuts --no-x2 -o "$S" "$T/sw/panel.kicad_pcb" >/dev/null

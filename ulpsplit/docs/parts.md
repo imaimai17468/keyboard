@@ -5,7 +5,7 @@
 | 部品 | 型番・必要数 | 調達状況 |
 |---|---|---|
 | スイッチ | Kailh CPG1316S01D02-01、作動力 25 gf、36 個＋予備 | modulo の「35gf / Bulk」が該当型番。前回確認時は 1,398 個、$0.75/個。テープ入りは末尾 -JZ のため同等性を確認する。JLCPCB C48887637 は Extended、40 個の見積もりは不成立。LCSC には無い（2026-11-30）。**beekeeb の 25gf（同じ型番）5 個 ¥600 を 8 袋買い、自分でリフローする** |
-| ダイオード | ST (Semtech) 1N4148W、SOD-123、36 個 | LCSC C81598（Basic）。JLCPCB の実装で載せる |
+| ダイオード | PANJIT 1N4148W、SOD-123、36 個 | 秋月電子 116985（PANJIT 1N4148W、SOD123、40 個 ¥160、在庫 1388 パック、2026-12-20 に商品ページで確認）。2026-12-20 に JLCPCB の実装をやめ、スイッチと同じステンシルとホットプレートで自分で付けることにした |
 | キーキャップ | 透明 PETG で自分で印刷（40 個） | 2026-12-19 に市販品（holykeebs）をやめた。形は `gen_keycap_fdm.py`、寸法は仕様書の 9 章。透明の PETG のフィラメントは使う人が買ってある（2026-12-19） |
 
 - **キーボードの店を先に見た記録（2026-12-19）**: 遊舎工房（公開の全 565 品）とふもっふのおみせ（全 539 品）の一覧に、PG1316S のスイッチもキーキャップも無かった。そのため、スイッチは beekeeb、キーキャップは holykeebs のままにする
@@ -16,7 +16,7 @@
 
 [beekeeb のスイッチ](https://shop.beekeeb.com/products/pg1316s-25gf) · [holykeebs のキーキャップ](https://holykeebs.com/products/kailh-pg1316s-keycaps) · [modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
 
-- **注文済み（2026-12-20）**: XIAO nRF52840 Plus × 2 とスリムヘッド小ねじ M2 黒 4 mm × 1 袋（遊舎工房）、電池 HXJN 302035 × 2、磁石 MGN3015 × 2 袋、ホットプレート TLBZK、クリームはんだ zmart XG-50、シリコンマット KaiYi、フラックス HAKKO FS120（Amazon）。まだ注文していないのは、スイッチ（beekeeb）と JLCPCB の基板・ステンシル
+- **注文済み（2026-12-20）**: XIAO nRF52840 Plus × 2 とスリムヘッド小ねじ M2 黒 4 mm × 1 袋（遊舎工房）、電池 HXJN 302035 × 2、磁石 MGN3015 × 2 袋、ホットプレート TLBZK、クリームはんだ zmart XG-50、シリコンマット KaiYi、フラックス HAKKO FS120（Amazon）。まだ注文していないのは、スイッチ（beekeeb）、ダイオード（秋月電子 116985、1 パック 40 個）と JLCPCB の基板・ステンシル
 
 Elecrow とユニクラフトには購入代行および部品支給で概算を依頼済み。実装に必要な予備数と加熱条件、費用は回答待ち。
 

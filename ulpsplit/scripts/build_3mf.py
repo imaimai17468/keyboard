@@ -1,6 +1,6 @@
 """透明 PETG で刷るカバー・底板・角の試し片の Bambu Studio 用 3MF を作る（P2S、0.4 mm ノズル）。
 
-出力は ulpsplit/build/case/ulpsplit-{coupon,cover,plate}-clear.3mf。
+出力は ulpsplit/build/case/ulpsplit-{coupon,cover-left,cover-right,plate-left,plate-right}-clear.3mf。
 カバーは天面を台に付ける向きに X 軸まわりで 180° 回して置く。
 透明度を上げる設定（2026-12-20）:
   - 中を 100% の充填にし、線の向きを全層そろえる（alignedrectilinear）。すき間と向きの違う線の境目が光を散らすため
@@ -67,7 +67,7 @@ def main():
     process = resolve("process", "0.20mm Standard @BBL P2S")
     process.update({
         "name": "0.20mm Clear PETG @ulpsplit", "print_settings_id": "0.20mm Clear PETG @ulpsplit",
-        "curr_bed_type": "Textured PEI Plate",
+        "curr_bed_type": "High Temp Plate",  # Smooth PEI。天面が台の面になり、つるつるで透ける（2026-12-20、使う人が持っている）,
         "sparse_infill_density": "100%", "sparse_infill_pattern": "alignedrectilinear",
         "top_surface_pattern": "monotonicline", "bottom_surface_pattern": "monotonicline",
         "outer_wall_speed": three(40), "inner_wall_speed": three(60), "sparse_infill_speed": three(60),
@@ -88,9 +88,9 @@ def main():
         flip_x180(CASE / f"{s}.stl", tmp / f"{s}_flipped.stl")
     jobs = {
         "coupon": [tmp / "case_left_coupon_flipped.stl", CASE / "plate_left_coupon.stl"],
-        "cover": [tmp / "case_left_flipped.stl", tmp / "case_right_flipped.stl"],
-        "plate": [CASE / "plate_left.stl", CASE / "plate_right.stl"],
-    }
+        **{f"cover-{side}": [tmp / f"case_{side}_flipped.stl"] for side in ("left", "right")},
+        **{f"plate-{side}": [CASE / f"plate_{side}.stl"] for side in ("left", "right")},
+    }  # 片方ずつ刷れるよう、左右を別のファイルにする
     for job, models in jobs.items():
         name = f"ulpsplit-{job}-clear.3mf"
         subprocess.run([BAMBU, "--debug", "1", "--outputdir", str(CASE),

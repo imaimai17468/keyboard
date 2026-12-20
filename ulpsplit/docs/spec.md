@@ -108,7 +108,7 @@
 
 ## 8. 基板と実装データ
 
-`ulpsplit/scripts/build_pcb.sh` で左右の 2 層基板を生成する（macjis の道具を `macjis/scripts/` から読む。2026-12-19 にフォルダを分けたあとの場所に直した）。板厚 0.8 mm、白レジスト（2026-12-19 に使う人が黒から変えた）。JLCPCB の資料では、板厚 0.8 mm で安い方の実装（Economic）にできるのは緑だけなので、白では高い方の実装（Standard）になる。Standard では基板の短い辺に 5 mm の捨て板（エッジレール）が付いて届く。出力は `ulpsplit/build/pcb/` のガーバー、BOM、部品座標、実装位置図。ペースト層は 2 つに分ける（`paste_only.py`）。基板のガーバーにはダイオードのパッドだけを入れ、JLCPCB はダイオードだけを実装する。スイッチのパッドだけのペースト層と外形を `ulpsplit-{left,right}-stencil.zip` に出し、自分で使うステンシルとして JLCPCB に頼む。両側のファイルを `ulpsplit-pg1316s-rfq.zip` にまとめる。
+`ulpsplit/scripts/build_pcb.sh` で左右の 2 層基板を生成する（macjis の道具を `macjis/scripts/` から読む。2026-12-19 にフォルダを分けたあとの場所に直した）。板厚 0.8 mm、白レジスト（2026-12-19 に使う人が黒から変えた）。JLCPCB の資料では、板厚 0.8 mm で安い方の実装（Economic）にできるのは緑だけなので、白では高い方の実装（Standard）になる。Standard では基板の短い辺に幅 5 mm の細長い板（エッジレール。工場の機械が基板を掴むための部分）が付いて届き、折って外す。出力は `ulpsplit/build/pcb/` のガーバー、BOM、部品座標、実装位置図。ペースト層は 2 つに分ける（`paste_only.py`）。基板のガーバーにはダイオードのパッドだけを入れ、JLCPCB はダイオードだけを実装する。スイッチのパッドだけのペースト層と外形を `ulpsplit-{left,right}-stencil.zip` に出し、自分で使うステンシルとして JLCPCB に頼む。両側のファイルを `ulpsplit-pg1316s-rfq.zip` にまとめる。
 
 - [Kailh のランド図](https://modulo.industries/wp-content/uploads/CPG1316S01D02-01.pdf) に合わせて、信号ランド 2 個、固定用ランド 4 個、非めっきの位置決め穴 2 個を設けた。穴は φ1.05 / φ1.25 mm。メーカー推奨の完成穴径は φ1.00〜1.05 / φ1.20〜1.25 mm なので、実物と製造業者の穴径公差を照合する。LED は実装しない。
 - XIAO Plus は主キーの端から 3.0 mm 離す。USB-C は左右とも奥向き。アンテナの下と先端 7 mm は配線を避ける。電池はその手前の切り欠きに入れ、線を BT1 に付ける（1 が BAT+、2 が GND）。

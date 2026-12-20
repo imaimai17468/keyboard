@@ -45,6 +45,7 @@ DECK_T = 1.0  # 上面の厚さ
 LIP_W = 0.8  # 縁の出っ張りが基板の縁にかかる幅
 LIP_H = 0.5
 LIP_PRESS = 0.1  # 縁を基板の上面より低くする量。試し片で合わせる
+LIP_FILL_W = 4.7  # XIAO の窓の左右の角で、縁の上を天面まで埋める長さ（窓の辺から外へ）
 USB_HOLE = (13.6, 7.6)  # 幅（x）× 高さ（z）。AGENTS.md の 13 × 7 mm 以上に、XIAO の半田付けの位置のずれを足す
 USB_H = 3.2
 USB_RELIEF_MM = 1.6  # 壁の内面から奥へ削り込み、プラグの樹脂部を通す
@@ -120,7 +121,7 @@ def _mirror_x(shape, parts: dict):
 
 
 def _shell_left(side: str, parts: dict, li: dict):
-    from contour import BOSS_D, INSERT_HOLE_D, contour, screw_positions
+    from contour import BOSS_D, INSERT_HOLE_D, XIAO_W, XIAO_WINDOW_CLEAR, _rect, contour, screw_positions
 
     z = zlevels(parts)
     wall = parts["case"]["wall_t"]
@@ -143,6 +144,15 @@ def _shell_left(side: str, parts: dict, li: dict):
     for p in li["bat_pads"]:
         lip = lip - Pos(p["x_mm"], p["y_mm"], 0) * Box(4.0, 4.0, 20)
     shell = shell + lip
+    # XIAO の窓の左右の角で、縁の上から天面の下までを埋める。窓で切った縁の端が空中に出て、刷ると糸を引いたため
+    # （2026-12-20、左のカバーで窓の右の角に糸が出た）。埋めると端は天面から下へ続く柱になり、裏返して刷っても宙に浮かない
+    x = li["xiao"]
+    w2 = XIAO_W / 2 + XIAO_WINDOW_CLEAR
+    back_lip = PCB_FIT_ALLOWANCE + c + LIP_W  # 奥の縁の幅（空洞の奥の辺から手前へ）
+    corners = _rect(x["x_mm"] - w2 - LIP_FILL_W, -2.0, x["x_mm"] - w2, back_lip) + \
+        _rect(x["x_mm"] + w2, -2.0, x["x_mm"] + w2 + LIP_FILL_W, back_lip)
+    fill_h = z["deck_bot"] - (z["pcb_top"] - LIP_PRESS) + 0.01
+    shell = shell + Pos(0, 0, z["pcb_top"] - LIP_PRESS) * extrude(lip_outline & corners, fill_h)
     # ネジの柱とインサートの穴。柱は外側の壁と一体で、底板から上面まで。外周からはみ出す分は削る
     top = z["deck_top"] - INSERT_TOP_SKIN
     for sx, sy in screw_positions(li, parts, shp):

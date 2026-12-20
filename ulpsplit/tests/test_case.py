@@ -136,6 +136,21 @@ def test_usb_notch_leaves_no_thin_strip_below(shells, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
+def test_lip_ends_at_xiao_window_are_filled_to_the_deck(shells, side):
+    """XIAO の窓で切った縁の端が宙に出ない（縁の上から天面の下まで埋まっている）。裏返して刷ると糸を引いたため。"""
+    from contour import XIAO_W, XIAO_WINDOW_CLEAR
+    from gen_case import LIP_PRESS, LIP_W, PCB_FIT_ALLOWANCE
+
+    x = board_items(side, LEFT, PARTS)["xiao"]
+    w2 = XIAO_W / 2 + XIAO_WINDOW_CLEAR
+    y = (PCB_FIT_ALLOWANCE + PARTS["case"]["joint_clear"] + LIP_W) / 2
+    z0, z1 = Z["pcb_top"] - LIP_PRESS, Z["deck_bot"]
+    for ex in (x["x_mm"] - w2 - 1.0, x["x_mm"] + w2 + 1.0):
+        probe = Pos(ex, y, (z0 + z1) / 2) * Box(0.5, 0.5, z1 - z0 - 0.1)
+        assert (shells[side] & probe).volume == pytest.approx(probe.volume, rel=1e-3)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
 def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
     it = board_items(side, LEFT, PARTS)
     p = plates[side]

@@ -191,7 +191,13 @@ def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
     assert 0.8 <= foot_proud(PARTS) <= 1.0  # 3M CS-01（高さ 2.2）で 0.9
     it = board_items(side, LEFT, PARTS)
     feet = foot_positions(side, PARTS, it)
-    assert len(feet) >= 5
+    assert len(feet) == 5
+    # キーの中心はすべて足が囲む範囲に入る（どのキーを押しても傾かない）。_hull_points は反時計回り
+    h = _hull_points(np.array(feet))
+    for sw in it["switches"]:
+        for k in range(len(h)):
+            (ax, ay), (bx, by) = h[k], h[(k + 1) % len(h)]
+            assert (bx - ax) * (sw["y_mm"] - ay) - (by - ay) * (sw["x_mm"] - ax) >= -1e-6
     pcb = _shp(side)["pcb"]
     win = stack_magnet_windows(side, PARTS, it)
     bx0, by0, bx1, by1 = it["battery"]

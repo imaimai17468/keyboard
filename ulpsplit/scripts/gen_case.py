@@ -298,6 +298,7 @@ FOOT_WINDOW_D = 8.3  # 底板の窓。ゴム ＋ 片側 0.2（印刷の誤差、
 FOOT_PCB_EDGE = 0.5  # 窓の縁から基板の外周まで（ゴムを基板の裏で受けるため）
 FOOT_PAD_GAP = 0.8  # 窓の縁から基板の裏のパッド・穴まで
 FOOT_LONG_EDGE = 90.0  # これより長い辺は、中ほどにも足を置く
+FOOT_N = 5  # 角と辺の中ほどの候補から選ぶ数（2026-12-21 に 8 個から減らした。市販の分割キーボードと同じくらい）
 
 
 def foot_proud(parts: dict) -> float:
@@ -349,7 +350,8 @@ def _to_side(side: str, parts: dict, pts) -> list[tuple[float, float]]:
 
 
 def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
-    """ゴム足の中心（side の座標）。基板の裏の空いている所のうち、外形の角と長い辺の中ほどにいちばん近い所。
+    """ゴム足の中心（side の座標）。基板の裏の空いている所のうち、外形の角と長い辺の中ほどにいちばん近い所を候補にし、
+    その中から、囲む範囲にキーの中心がいちばん多く入り、面積がいちばん広い FOOT_N 個を選ぶ。
     左手側で決めて、右は鏡写し（底どうしを重ねると、左右のゴム足が向かい合う）。"""
     import numpy as np
 
@@ -380,12 +382,27 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
         a, c = hull[k], hull[(k + 1) % n]
         if np.linalg.norm(c - a) > FOOT_LONG_EDGE:
             targets.append((a + c) / 2)
-    feet = []
+    cands = []
     for t in targets:
         q = free[np.argmin(np.hypot(*(free - t).T))]
-        if all(np.linalg.norm(q - m) > FOOT_WINDOW_D + 4 for m in feet):
-            feet.append(q)
-    return _to_side(side, parts, feet)
+        if all(np.linalg.norm(q - m) > FOOT_WINDOW_D + 4 for m in cands):
+            cands.append(q)
+    keys = np.array([(s["x_mm"], s["y_mm"]) for s in li["switches"]])
+
+    def score(idx):
+        """足が囲む範囲に入るキーの中心の数と、その範囲の面積。"""
+        h = np.array(_hull_points(np.array([cands[i] for i in idx])))
+        x, y = h[:, 0], h[:, 1]
+        s = np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))
+        e = np.roll(h, -1, axis=0) - h
+        cr = e[:, 0][:, None] * (keys[:, 1] - h[:, 1][:, None]) - e[:, 1][:, None] * (keys[:, 0] - h[:, 0][:, None])
+        inside = np.all(cr * np.sign(s) >= -1e-6, axis=0).sum()
+        return int(inside), abs(s) / 2
+
+    from itertools import combinations
+    n_feet = min(FOOT_N, len(cands))
+    best = max(combinations(range(len(cands)), n_feet), key=score)
+    return _to_side(side, parts, [cands[i] for i in sorted(best)])
 
 
 # 底どうしを重ねて持ち歩くための磁石（2026-12-19）。底板の丸い窓に入れて基板の裏に貼る。左右の位置は鏡写しなので、

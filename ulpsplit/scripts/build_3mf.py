@@ -68,7 +68,10 @@ def main():
     process = resolve("process", "0.20mm Standard @BBL P2S")
     process.update({
         "name": "0.20mm Clear PETG @ulpsplit", "print_settings_id": "0.20mm Clear PETG @ulpsplit",
-        "curr_bed_type": "Textured PEI Plate",  # 手元のつるつるの台は「PLA Only」と書いてあり PETG に使えない（2026-12-20）,
+        # 天面を台に付けて刷るので、つるつるの台にすると見える面がつやのある透明に近い面になる。2026-12-20 は手元の
+        # つるつるの台が「PLA Only」でテクスチャーの台にしていたが、2026-12-22 に PETG に使えるスムーズ PEI が届いた。
+        # PETG はスムーズ PEI にくっつきすぎるので、刷る前に台にのりを薄く塗る
+        "curr_bed_type": "High Temp Plate",
         "sparse_infill_density": "100%", "sparse_infill_pattern": "alignedrectilinear",
         "top_surface_pattern": "monotonicline", "bottom_surface_pattern": "monotonicline",
         "outer_wall_speed": three(40), "inner_wall_speed": three(60), "sparse_infill_speed": three(60),

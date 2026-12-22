@@ -1,6 +1,6 @@
 """透明 PETG で刷るカバー・底板・角の試し片の Bambu Studio 用 3MF を作る（P2S、0.4 mm ノズル）。
 
-出力は ulpsplit/build/case/ulpsplit-{coupon,coupon-cover,cover-left,cover-right,plate-left,plate-right}-clear.3mf。
+出力は ulpsplit/build/case/ulpsplit-{coupon,coupon-cover,cover-left,cover-right,plate-left,plate-right,covers,plates}-clear.3mf。
 カバーは天面を台に付ける向きに X 軸まわりで 180° 回して置く。
 透明度を上げる設定（2026-12-20）:
   - 中を 100% の充填にし、線の向きを全層そろえる（alignedrectilinear）。すき間と向きの違う線の境目が光を散らすため
@@ -96,7 +96,9 @@ def main():
         "coupon-cover": [tmp / "case_left_coupon_flipped.stl"],  # カバーの角だけ（2026-12-20）
         **{f"cover-{side}": [tmp / f"case_{side}_flipped.stl"] for side in ("left", "right")},
         **{f"plate-{side}": [CASE / f"plate_{side}.stl"] for side in ("left", "right")},
-    }  # 片方ずつ刷れるよう、左右を別のファイルにする
+        "covers": [tmp / f"case_{side}_flipped.stl" for side in ("left", "right")],  # 左右を 1 枚の台で（2026-12-22）
+        "plates": [CASE / f"plate_{side}.stl" for side in ("left", "right")],
+    }  # 片方ずつ刷れるよう、左右を別のファイルにもする
     for job, models in jobs.items():
         name = f"ulpsplit-{job}-clear.3mf"
         subprocess.run([BAMBU, "--debug", "1", "--outputdir", str(CASE),

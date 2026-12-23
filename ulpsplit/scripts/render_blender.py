@@ -1,7 +1,7 @@
 """組み立てた完成図を Blender（Cycles）で写真に近い画像にする。
 
 使い方（Blender を開かずに動く）:
-  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close|switch|side] [濁り] [room|studio] [typing|carry]
+  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close|switch|side] [濁り] [room|studio] [typing|carry] [clear|black]
 3D 表示と同じ build/viewer/ の STL と scene.json（打つときの配置）を読む。先に export_3d.py を動かしておく。
 カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
 側面に 0.2 mm の層の筋、天面にテクスチャー PEI の細かいでこぼこを付ける。
@@ -27,8 +27,9 @@ SAMPLES = int(argv[1]) if len(argv) > 1 else 256
 SCALE = float(argv[2]) if len(argv) > 2 else 1.0  # 解像度の倍率（試しに小さく出すとき）
 VIEW = argv[3] if len(argv) > 3 else "overview"  # close は左手の XIAO の角に寄る
 HAZE = float(argv[4]) if len(argv) > 4 else 200.0  # 中の濁りの強さ。60 で弱く、800 でほぼ乳白色
-ROOM = (argv[5] if len(argv) > 5 else "room") == "room"
-POSE = argv[6] if len(argv) > 6 else "typing"  # typing: 打つときの配置。carry: 横につないで iPad mini の画面に載せる  # room: 部屋の木の机と窓の光。studio: 黒い机と小さな照明
+ROOM = (argv[5] if len(argv) > 5 else "room") == "room"  # room: 部屋の木の机と窓の光。studio: 黒い机と小さな照明
+POSE = argv[6] if len(argv) > 6 else "typing"  # typing: 打つときの配置。carry: 横につないで iPad mini の画面に載せる
+FIL = argv[7] if len(argv) > 7 else "clear"  # clear: 透明 PETG。black: カバー・底板・キーキャップを黒 PETG にする
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -54,7 +55,11 @@ def principled(name, color, rough=0.5, metal=0.0, trans=0.0, ior=1.5, coat=0.0):
 def frosted_petg(name, rough, layers=True):
     """FDM の透明 PETG。光は通すが、層の筋と表面のでこぼこで散って、すりガラスのようになる。
     物体の座標は mm（STL のまま、配置の行列で m に縮める）なので、テクスチャーの大きさは mm で考える。"""
-    m = principled(name, (0.93, 0.97, 0.98), rough=rough, trans=1.0, ior=1.57)
+    if FIL == "black":  # 黒 PETG は光を通さない。つやは少しあり、層の筋が光の当たり方で見える
+        m = principled(name, (0.012, 0.012, 0.013), rough=rough + 0.05, ior=1.57)
+        next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0.3
+    else:
+        m = principled(name, (0.93, 0.97, 0.98), rough=rough, trans=1.0, ior=1.57)
     nt = m.node_tree
     b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -107,7 +112,8 @@ def frosted_petg(name, rough, layers=True):
     vol.inputs["Color"].default_value = (0.95, 0.97, 0.98, 1)
     vol.inputs["Density"].default_value = HAZE
     out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
-    nt.links.new(vol.outputs[0], out.inputs["Volume"])
+    if FIL != "black":
+        nt.links.new(vol.outputs[0], out.inputs["Volume"])
     return m
 
 

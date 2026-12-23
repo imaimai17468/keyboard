@@ -1,11 +1,12 @@
 """組み立てた完成図を Blender（Cycles）で写真に近い画像にする。
 
 使い方（Blender を開かずに動く）:
-  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close|switch] [濁り] [room|studio]
+  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close|switch|side] [濁り] [room|studio] [typing|carry]
 3D 表示と同じ build/viewer/ の STL と scene.json（打つときの配置）を読む。先に export_3d.py を動かしておく。
 カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
 側面に 0.2 mm の層の筋、天面にテクスチャー PEI の細かいでこぼこを付ける。
 XIAO・スイッチ・電池は 3D 表示用の箱ではなく、ここで細かい形（基板、シールド、USB-C、端子、リード線など）を作る。
+配置は typing（打つとき）が標準で、carry にすると横につないで iPad mini の画面に載せる（side の画角で厚みが分かる）。
 背景は room（部屋の木の机と窓の光。反射が目立たない）が標準で、studio にすると前の黒い机と小さな照明になる。
 XIAO と電池は寸法を parts.json に合わせ、色と細部はよくある見た目で描いた近似。スイッチは Kailh の 3D データ（pg1316s_step_to_stl.py で STL にする）を使う。
 """
@@ -26,7 +27,8 @@ SAMPLES = int(argv[1]) if len(argv) > 1 else 256
 SCALE = float(argv[2]) if len(argv) > 2 else 1.0  # 解像度の倍率（試しに小さく出すとき）
 VIEW = argv[3] if len(argv) > 3 else "overview"  # close は左手の XIAO の角に寄る
 HAZE = float(argv[4]) if len(argv) > 4 else 200.0  # 中の濁りの強さ。60 で弱く、800 でほぼ乳白色
-ROOM = (argv[5] if len(argv) > 5 else "room") == "room"  # room: 部屋の木の机と窓の光。studio: 黒い机と小さな照明
+ROOM = (argv[5] if len(argv) > 5 else "room") == "room"
+POSE = argv[6] if len(argv) > 6 else "typing"  # typing: 打つときの配置。carry: 横につないで iPad mini の画面に載せる  # room: 部屋の木の机と窓の光。studio: 黒い机と小さな照明
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -344,7 +346,7 @@ data = json.loads((VIEWER / "scene.json").read_text())
 S = Matrix.Scale(0.001, 4)  # mm → m
 lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
 for side, half in data["halves"].items():
-    T = Matrix(half["typing"])
+    T = Matrix(half[POSE])
     for i, p in enumerate(half["parts"]):
         a = p["asset"]
         me = detailed(a, side) if a in ("xiao", "switch", "battery") else mesh(a)
@@ -357,6 +359,34 @@ for side, half in data["halves"].items():
             w = ob.matrix_world @ Vector(c)
             lo = Vector(map(min, lo, w))
             hi = Vector(map(max, hi, w))
+
+if POSE == "carry":  # iPad mini 第 6 世代（ケースなし、画面にフィルム）。export_3d.py の外形をそのまま使う
+    alu = principled("iPad aluminium", (0.36, 0.37, 0.40), rough=0.45, metal=1.0)  # ブラストしたアルミ
+    glass = principled("iPad glass + film", (0.006, 0.006, 0.008), rough=0.3, coat=0.0)  # 消えた画面。フィルムで反射は鈍い
+    body = bpy.data.objects.new("ipad", mesh("ipad"))
+    body.matrix_world = S
+    body.data.materials.append(alu)
+    bv = body.modifiers.new("bevel", "BEVEL")  # 角の面取り 0.6 mm
+    bv.width = 0.6
+    bv.segments = 3
+    bv.limit_method = "ANGLE"
+    scene.collection.objects.link(body)
+    # 前面のガラス: 外形から 0.8 mm 内側に縮めた板を天面に重ねる（黒い縁と画面は 1 枚のガラス）
+    ip_lo = Vector(map(min, *[Vector(c) for c in body.bound_box]))
+    ip_hi = Vector(map(max, *[Vector(c) for c in body.bound_box]))
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    front = bpy.context.object
+    front.scale = ((ip_hi.x - ip_lo.x - 1.6) * 0.001, (ip_hi.y - ip_lo.y - 1.6) * 0.001, 0.0002)
+    front.location = ((ip_lo.x + ip_hi.x) / 2 * 0.001, (ip_lo.y + ip_hi.y) / 2 * 0.001, ip_hi.z * 0.001)
+    fb = front.modifiers.new("bevel", "BEVEL")
+    fb.width = 0.004
+    fb.segments = 4
+    fb.affect = "EDGES"
+    front.data.materials.append(glass)
+    for c in body.bound_box:
+        w = body.matrix_world @ Vector(c)
+        lo = Vector(map(min, lo, w))
+        hi = Vector(map(max, hi, w))
 
 center = (lo + hi) / 2
 size = hi - lo
@@ -484,6 +514,12 @@ if VIEW == "switch":  # 左手のキーキャップを外して、スイッチ�
     cam.data.lens = 85
     cam.data.dof.aperture_fstop = 11
     cam.location = target + Vector((-0.07, 0.10, 0.12))
+elif VIEW == "side":  # 厚みが分かるように、手前の長い辺の斜め横から低い角度で見る
+    target = center + Vector((0.0, 0.0, -size.z * 0.1))
+    cam.data.lens = 85
+    cam.data.dof.aperture_fstop = 16
+    dist = max(size.x, size.y) * 3.1
+    cam.location = center + Vector((dist * 0.42, dist * 0.87, dist * 0.2))
 elif VIEW == "close":
     xi = next(o for o in scene.collection.objects if o.name.startswith("left_xiao"))
     target = xi.matrix_world.translation + Vector((0.0, 0.004, 0.0))

@@ -1,11 +1,12 @@
 """組み立てた完成図を Blender（Cycles）で写真に近い画像にする。
 
 使い方（Blender を開かずに動く）:
-  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close|switch] [濁り]
+  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close|switch] [濁り] [room|studio]
 3D 表示と同じ build/viewer/ の STL と scene.json（打つときの配置）を読む。先に export_3d.py を動かしておく。
 カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
 側面に 0.2 mm の層の筋、天面にテクスチャー PEI の細かいでこぼこを付ける。
 XIAO・スイッチ・電池は 3D 表示用の箱ではなく、ここで細かい形（基板、シールド、USB-C、端子、リード線など）を作る。
+背景は room（部屋の木の机と窓の光。反射が目立たない）が標準で、studio にすると前の黒い机と小さな照明になる。
 XIAO と電池は寸法を parts.json に合わせ、色と細部はよくある見た目で描いた近似。スイッチは Kailh の 3D データ（pg1316s_step_to_stl.py で STL にする）を使う。
 """
 import json
@@ -25,6 +26,7 @@ SAMPLES = int(argv[1]) if len(argv) > 1 else 256
 SCALE = float(argv[2]) if len(argv) > 2 else 1.0  # 解像度の倍率（試しに小さく出すとき）
 VIEW = argv[3] if len(argv) > 3 else "overview"  # close は左手の XIAO の角に寄る
 HAZE = float(argv[4]) if len(argv) > 4 else 200.0  # 中の濁りの強さ。60 で弱く、800 でほぼ乳白色
+ROOM = (argv[5] if len(argv) > 5 else "room") == "room"  # room: 部屋の木の机と窓の光。studio: 黒い机と小さな照明
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -360,26 +362,86 @@ center = (lo + hi) / 2
 size = hi - lo
 floor_z = lo.z
 
-# 机: 黒に近いマットな板（白い基板と半透明のカバーが浮かぶように）
+def wood(name):
+    """オーク色の木の天板。木目は X 方向に流れる（X に引き伸ばしたノイズに、細い筋と大きな色むらを足す）。
+    机の座標は m。"""
+    m = principled(name, (0.3, 0.17, 0.08), rough=0.6)
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Specular IOR Level"].default_value = 0.3
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")  # X に長く伸ばす
+    mp.inputs["Scale"].default_value = (0.03, 1.0, 1.0)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    wave = nt.nodes.new("ShaderNodeTexNoise")  # 木目: X に強く引き伸ばしたノイズ。間隔が不ぞろいの筋になる
+    wave.inputs["Scale"].default_value = 45.0
+    wave.inputs["Detail"].default_value = 10.0
+    wave.inputs["Roughness"].default_value = 0.65
+    wave.inputs["Distortion"].default_value = 0.3
+    nt.links.new(mp.outputs["Vector"], wave.inputs["Vector"])
+    mp2 = nt.nodes.new("ShaderNodeMapping")  # 細い筋: X にさらに長く
+    mp2.inputs["Scale"].default_value = (0.02, 1.0, 1.0)
+    nt.links.new(tc.outputs["Object"], mp2.inputs["Vector"])
+    fine = nt.nodes.new("ShaderNodeTexNoise")
+    fine.inputs["Scale"].default_value = 900.0
+    fine.inputs["Detail"].default_value = 2.0
+    nt.links.new(mp2.outputs["Vector"], fine.inputs["Vector"])
+    mix = nt.nodes.new("ShaderNodeMath")
+    mix.operation = "MULTIPLY_ADD"  # 年輪 × 0.7 ＋ 細い筋 × 0.3 は下で ramp に通す
+    mix.inputs[1].default_value = 0.7
+    nt.links.new(wave.outputs["Fac"], mix.inputs[0])
+    fine_w = nt.nodes.new("ShaderNodeMath")
+    fine_w.operation = "MULTIPLY"
+    fine_w.inputs[1].default_value = 0.3
+    nt.links.new(fine.outputs["Fac"], fine_w.inputs[0])
+    nt.links.new(fine_w.outputs[0], mix.inputs[2])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.35  # 明るい地に、濃い筋が細く入る
+    ramp.color_ramp.elements[0].color = (0.30, 0.17, 0.08, 1)
+    ramp.color_ramp.elements[1].position = 0.75
+    ramp.color_ramp.elements[1].color = (0.17, 0.09, 0.04, 1)
+    nt.links.new(mix.outputs[0], ramp.inputs["Fac"])
+    patch = nt.nodes.new("ShaderNodeTexNoise")  # 板ごとの大きな色むら（10 cm くらい）
+    patch.inputs["Scale"].default_value = 4.0
+    nt.links.new(mp.outputs["Vector"], patch.inputs["Vector"])
+    shade = nt.nodes.new("ShaderNodeMix")
+    shade.data_type = "RGBA"
+    shade.blend_type = "MULTIPLY"
+    shade.inputs["Factor"].default_value = 0.35
+    nt.links.new(ramp.outputs["Color"], shade.inputs[6])
+    nt.links.new(patch.outputs["Color"], shade.inputs[7])
+    nt.links.new(shade.outputs[2], b.inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.04
+    bump.inputs["Distance"].default_value = 0.0002
+    nt.links.new(mix.outputs[0], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
 bpy.ops.mesh.primitive_plane_add(size=3, location=(center.x, center.y, floor_z))
 desk = bpy.context.object
-dm = principled("desk", (0.035, 0.035, 0.038), rough=0.85)
-next(n for n in dm.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0.25
-desk.data.materials.append(dm)
+if ROOM:  # 部屋の木の机
+    desk.data.materials.append(wood("desk oak"))
+else:  # 黒に近いマットな板（白い基板と半透明のカバーが浮かぶように）
+    dm = principled("desk", (0.035, 0.035, 0.038), rough=0.85)
+    next(n for n in dm.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0.25
+    desk.data.materials.append(dm)
 
-# 光: 大きな面光源 2 つ ＋ 弱い環境光
 world = bpy.data.worlds.new("world")
 scene.world = world
 world.use_nodes = True
 bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
-bg.inputs["Color"].default_value = (0.85, 0.87, 0.9, 1)
-bg.inputs["Strength"].default_value = 0.05
 
 
-def area(name, loc, power, size_m, color=(1, 1, 1)):
+def area(name, loc, power, size_m, color=(1, 1, 1), size_y=None):
     l = bpy.data.lights.new(name, "AREA")
     l.energy = power
-    l.size = size_m
+    if size_y:
+        l.shape = "RECTANGLE"
+        l.size, l.size_y = size_m, size_y
+    else:
+        l.size = size_m
     l.color = color
     o = bpy.data.objects.new(name, l)
     o.location = loc
@@ -388,9 +450,24 @@ def area(name, loc, power, size_m, color=(1, 1, 1)):
     scene.collection.objects.link(o)
 
 
-area("key", (center.x - 0.3, center.y + 0.3, floor_z + 0.4), 14, 0.5, (1.0, 0.96, 0.9))
-area("rim", (center.x + 0.2, center.y - 0.4, floor_z + 0.15), 10, 0.3, (0.85, 0.92, 1.0))
-area("top", (center.x, center.y, floor_z + 0.6), 3, 0.8)
+if ROOM:
+    # 光: 左奥の大きな窓 1 つと、部屋の壁から返るやわらかい光。光る面が大きいほど、
+    # カバーやキャップに映る光の点が広く薄くなって、反射が目立たなくなる
+    bg.inputs["Color"].default_value = (0.95, 0.9, 0.82, 1)
+    bg.inputs["Strength"].default_value = 0.3
+    area("window", (center.x - 1.0, center.y - 0.1, floor_z + 0.8), 160, 1.6, (1.0, 0.97, 0.92), size_y=1.2)
+    # 奥の壁（ぼけて写る、明るい生成り色）
+    bpy.ops.mesh.primitive_plane_add(size=3, location=(center.x, center.y - 0.45, floor_z + 1.0),
+                                     rotation=(math.pi / 2, 0, 0))
+    wall_ob = bpy.context.object
+    wall_ob.data.materials.append(principled("wall", (0.75, 0.72, 0.66), rough=0.9))
+else:
+    # 光: 大きな面光源 2 つ ＋ 弱い環境光
+    bg.inputs["Color"].default_value = (0.85, 0.87, 0.9, 1)
+    bg.inputs["Strength"].default_value = 0.05
+    area("key", (center.x - 0.3, center.y + 0.3, floor_z + 0.4), 14, 0.5, (1.0, 0.96, 0.9))
+    area("rim", (center.x + 0.2, center.y - 0.4, floor_z + 0.15), 10, 0.3, (0.85, 0.92, 1.0))
+    area("top", (center.x, center.y, floor_z + 0.6), 3, 0.8)
 
 # カメラ: overview は使う人の側（+Y。y が小さい方が USB-C のある奥）の斜め上から全体を、
 # close は左手の XIAO の角を奥の斜め上から寄って見る（層の筋、XIAO、USB-C が見える）

@@ -1,12 +1,12 @@
 """組み立てた完成図を Blender（Cycles）で写真に近い画像にする。
 
 使い方（Blender を開かずに動く）:
-  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close] [濁り]
+  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close|switch] [濁り]
 3D 表示と同じ build/viewer/ の STL と scene.json（打つときの配置）を読む。先に export_3d.py を動かしておく。
 カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
 側面に 0.2 mm の層の筋、天面にテクスチャー PEI の細かいでこぼこを付ける。
 XIAO・スイッチ・電池は 3D 表示用の箱ではなく、ここで細かい形（基板、シールド、USB-C、端子、リード線など）を作る。
-寸法は parts.json と同じ。色と細部は資料の写真が無いので、よくある見た目で描いた近似。
+XIAO と電池は寸法を parts.json に合わせ、色と細部はよくある見た目で描いた近似。スイッチは Kailh の 3D データ（pg1316s_step_to_stl.py で STL にする）を使う。
 """
 import json
 import math
@@ -126,6 +126,8 @@ MATS = {
     "hole": principled("dark", (0.01, 0.01, 0.01), rough=0.6),
     "chip": principled("chip", (0.04, 0.04, 0.045), rough=0.35),
     "button": principled("button", (0.9, 0.9, 0.88), rough=0.4),
+    "sw_metal": principled("PG1316S metal", (0.80, 0.81, 0.82), rough=0.22, metal=1.0),
+    "sw_clear": principled("PG1316S clear", (0.95, 0.97, 0.98), rough=0.08, trans=1.0, ior=1.5),
     "sw_base": principled("PG1316S base", (0.08, 0.08, 0.085), rough=0.4),
     "sw_stem": principled("PG1316S stem", (0.55, 0.56, 0.58), rough=0.35),
     "pouch": principled("LiPo pouch", (0.80, 0.81, 0.83), rough=0.28, metal=0.9),
@@ -253,7 +255,36 @@ def xiao_mesh():
     return p.mesh()
 
 
+PG1316S_REF = ROOT / "build/ref/pg1316s"  # Kailh の STEP（modulo.industries で配布）を部品ごとの STL にしたもの
+
+
 def switch_mesh():
+    """Kailh PG1316S。Kailh の 3D データがあればそれを使う（金属の板 2 枚・底板・ばね・接点と、透明な本体と軸）。
+    原点は主基板の上面の中心。無いときは箱で近似する。"""
+    parts = [("sw_metal", PG1316S_REF / "pg1316s_metal.stl"), ("sw_clear", PG1316S_REF / "pg1316s_clear.stl")]
+    if all(f.exists() for _, f in parts):
+        bm = bmesh.new()
+        keys = []
+        for key, f in parts:
+            bpy.ops.wm.stl_import(filepath=str(f))
+            ob = bpy.context.selected_objects[0]
+            n0 = len(bm.faces)
+            bm.from_mesh(ob.data)
+            bpy.data.objects.remove(ob)
+            bm.faces.ensure_lookup_table()
+            for fa in bm.faces[n0:]:
+                fa.material_index = len(keys)
+            keys.append(key)
+        me = bpy.data.meshes.new("switch")
+        bm.to_mesh(me)
+        bm.free()
+        for key in keys:
+            me.materials.append(MATS[key])
+        return me
+    return switch_box_mesh()
+
+
+def switch_box_mesh():
     """Kailh PG1316S（13.5 × 13.0、基板から 3.4 mm）。原点は主基板の上面の中心。"""
     w, d, h = 13.5, 13.0, 3.4
     p = Part("switch")
@@ -366,7 +397,17 @@ area("top", (center.x, center.y, floor_z + 0.6), 3, 0.8)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.dof.use_dof = True
-if VIEW == "close":
+if VIEW == "switch":  # 左手のキーキャップを外して、スイッチに寄る
+    for o in [o for o in scene.collection.objects if o.name.startswith("left_keycap")]:
+        bpy.data.objects.remove(o)
+    sws = [o for o in scene.collection.objects if o.name.startswith("left_switch")]
+    mid = sum((o.matrix_world.translation for o in sws), Vector()) / len(sws)
+    sws.sort(key=lambda o: (o.matrix_world.translation - mid).length)
+    target = sws[0].matrix_world.translation + Vector((0.0, 0.0, 0.002))
+    cam.data.lens = 85
+    cam.data.dof.aperture_fstop = 11
+    cam.location = target + Vector((-0.07, 0.10, 0.12))
+elif VIEW == "close":
     xi = next(o for o in scene.collection.objects if o.name.startswith("left_xiao"))
     target = xi.matrix_world.translation + Vector((0.0, 0.004, 0.0))
     cam.data.lens = 90

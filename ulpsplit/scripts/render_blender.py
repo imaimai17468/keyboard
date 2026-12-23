@@ -1,7 +1,7 @@
 """組み立てた完成図を Blender（Cycles）で写真に近い画像にする。
 
 使い方（Blender を開かずに動く）:
-  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close]
+  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close] [濁り]
 3D 表示と同じ build/viewer/ の STL と scene.json（打つときの配置）を読む。先に export_3d.py を動かしておく。
 カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
 側面に 0.2 mm の層の筋、天面にテクスチャー PEI の細かいでこぼこを付ける。
@@ -24,6 +24,7 @@ OUT = Path(argv[0]) if argv else ROOT / "build/render/ulpsplit.png"
 SAMPLES = int(argv[1]) if len(argv) > 1 else 256
 SCALE = float(argv[2]) if len(argv) > 2 else 1.0  # 解像度の倍率（試しに小さく出すとき）
 VIEW = argv[3] if len(argv) > 3 else "overview"  # close は左手の XIAO の角に寄る
+HAZE = float(argv[4]) if len(argv) > 4 else 200.0  # 中の濁りの強さ。60 で弱く、800 でほぼ乳白色
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -97,13 +98,19 @@ def frosted_petg(name, rough, layers=True):
     bump.inputs["Distance"].default_value = 0.00006  # 世界の座標（m）で 0.06 mm
     nt.links.new(h.outputs[0], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    # 中の濁り: 100% 充填でも線と線の境目が光を散らすので、中身を白い霧のように散らす（HAZE は 1 m あたり）
+    vol = nt.nodes.new("ShaderNodeVolumeScatter")
+    vol.inputs["Color"].default_value = (0.95, 0.97, 0.98, 1)
+    vol.inputs["Density"].default_value = HAZE
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    nt.links.new(vol.outputs[0], out.inputs["Volume"])
     return m
 
 
 MATS = {
-    "case": frosted_petg("PETG cover", 0.32),
-    "plate": frosted_petg("PETG plate", 0.38),
-    "keycap": frosted_petg("PETG keycap", 0.28),
+    "case": frosted_petg("PETG cover", 0.45),
+    "plate": frosted_petg("PETG plate", 0.5),
+    "keycap": frosted_petg("PETG keycap", 0.45),
     "pcb": principled("PCB white", (0.88, 0.88, 0.85), rough=0.35, coat=0.3),
     "switch": principled("PG1316S", (0.12, 0.12, 0.13), rough=0.45),
     "xiao": principled("XIAO", (0.55, 0.56, 0.58), rough=0.25, metal=0.9),
@@ -381,6 +388,7 @@ scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 16
 scene.cycles.transmission_bounces = 16
 scene.cycles.transparent_max_bounces = 16
+scene.cycles.volume_bounces = 4
 try:
     prefs = bpy.context.preferences.addons["cycles"].preferences
     prefs.compute_device_type = "METAL"

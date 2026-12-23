@@ -1,15 +1,19 @@
 """組み立てた完成図を Blender（Cycles）で写真に近い画像にする。
 
 使い方（Blender を開かずに動く）:
-  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数]
+  /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close]
 3D 表示と同じ build/viewer/ の STL と scene.json（打つときの配置）を読む。先に export_3d.py を動かしておく。
-カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描く。
+カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
+側面に 0.2 mm の層の筋、天面にテクスチャー PEI の細かいでこぼこを付ける。
+XIAO・スイッチ・電池は 3D 表示用の箱ではなく、ここで細かい形（基板、シールド、USB-C、端子、リード線など）を作る。
+寸法は parts.json と同じ。色と細部は資料の写真が無いので、よくある見た目で描いた近似。
 """
 import json
 import math
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -19,6 +23,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = Path(argv[0]) if argv else ROOT / "build/render/ulpsplit.png"
 SAMPLES = int(argv[1]) if len(argv) > 1 else 256
 SCALE = float(argv[2]) if len(argv) > 2 else 1.0  # 解像度の倍率（試しに小さく出すとき）
+VIEW = argv[3] if len(argv) > 3 else "overview"  # close は左手の XIAO の角に寄る
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -41,10 +46,57 @@ def principled(name, color, rough=0.5, metal=0.0, trans=0.0, ior=1.5, coat=0.0):
     return m
 
 
-def frosted_petg(name, rough):
-    """FDM の透明 PETG: 光は通すが、層の筋で散ってすりガラスのようになる。"""
-    # 0.2 mm の層の筋は画面の 1 画素より細いので、凹凸ではなく粗さで散らす
+def frosted_petg(name, rough, layers=True):
+    """FDM の透明 PETG。光は通すが、層の筋と表面のでこぼこで散って、すりガラスのようになる。
+    物体の座標は mm（STL のまま、配置の行列で m に縮める）なので、テクスチャーの大きさは mm で考える。"""
     m = principled(name, (0.93, 0.97, 0.98), rough=rough, trans=1.0, ior=1.57)
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    # 側面: Z 方向に 0.2 mm ごとの筋（Wave の帯は 1 周期 = 2π / (20 × Scale)）
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "Z"
+    wave.wave_profile = "SIN"
+    wave.inputs["Scale"].default_value = 2 * math.pi / (20 * 0.2)
+    wave.inputs["Distortion"].default_value = 0.0
+    nt.links.new(tc.outputs["Object"], wave.inputs["Vector"])
+    # 天面: テクスチャー PEI を写した 0.3 mm くらいの細かいでこぼこ
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 3.0
+    noise.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Normal"], sep.inputs["Vector"])
+    nz = nt.nodes.new("ShaderNodeMath")
+    nz.operation = "ABSOLUTE"
+    nt.links.new(sep.outputs["Z"], nz.inputs[0])
+    wall = nt.nodes.new("ShaderNodeMath")  # 横を向いた面ほど 1
+    wall.operation = "LESS_THAN"
+    wall.inputs[1].default_value = 0.6
+    nt.links.new(nz.outputs[0], wall.inputs[0])
+    top = nt.nodes.new("ShaderNodeMath")  # 上を向いた面
+    top.operation = "GREATER_THAN"
+    top.inputs[1].default_value = 0.9
+    nt.links.new(sep.outputs["Z"], top.inputs[0])
+    h1 = nt.nodes.new("ShaderNodeMath")
+    h1.operation = "MULTIPLY"
+    nt.links.new(wave.outputs["Color"], h1.inputs[0])
+    nt.links.new(wall.outputs[0], h1.inputs[1])
+    h2 = nt.nodes.new("ShaderNodeMath")
+    h2.operation = "MULTIPLY"
+    nt.links.new(noise.outputs["Fac"], h2.inputs[0])
+    nt.links.new(top.outputs[0], h2.inputs[1])
+    h = nt.nodes.new("ShaderNodeMath")
+    h.operation = "ADD"
+    nt.links.new(h1.outputs[0], h.inputs[0])
+    nt.links.new(h2.outputs[0], h.inputs[1])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 1.0 if layers else 0.0
+    bump.inputs["Distance"].default_value = 0.00006  # 世界の座標（m）で 0.06 mm
+    nt.links.new(h.outputs[0], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
     return m
 
 
@@ -60,6 +112,20 @@ MATS = {
     "magnet": principled("magnet", (0.7, 0.71, 0.72), rough=0.2, metal=1.0),
     "screw": principled("screw black", (0.03, 0.03, 0.03), rough=0.35, metal=0.8),
     "insert": principled("brass", (0.8, 0.6, 0.3), rough=0.3, metal=1.0),
+    "xiao_pcb": principled("XIAO PCB", (0.03, 0.05, 0.14), rough=0.3, coat=0.4),
+    "shield": principled("shield", (0.78, 0.79, 0.80), rough=0.22, metal=1.0),
+    "gold": principled("gold", (0.95, 0.75, 0.35), rough=0.2, metal=1.0),
+    "usb": principled("USB-C shell", (0.85, 0.86, 0.87), rough=0.15, metal=1.0),
+    "hole": principled("dark", (0.01, 0.01, 0.01), rough=0.6),
+    "chip": principled("chip", (0.04, 0.04, 0.045), rough=0.35),
+    "button": principled("button", (0.9, 0.9, 0.88), rough=0.4),
+    "sw_base": principled("PG1316S base", (0.08, 0.08, 0.085), rough=0.4),
+    "sw_stem": principled("PG1316S stem", (0.55, 0.56, 0.58), rough=0.35),
+    "pouch": principled("LiPo pouch", (0.80, 0.81, 0.83), rough=0.28, metal=0.9),
+    "kapton": principled("kapton", (0.95, 0.62, 0.12), rough=0.25, trans=0.3, coat=0.5),
+    "wire_red": principled("wire red", (0.6, 0.03, 0.02), rough=0.35),
+    "wire_black": principled("wire black", (0.02, 0.02, 0.02), rough=0.35),
+    "solder": principled("solder", (0.75, 0.76, 0.78), rough=0.15, metal=1.0),
 }
 
 
@@ -74,6 +140,152 @@ def mat_for(asset):
 
 
 meshes = {}
+
+
+class Part:
+    """bmesh に角を丸めた箱や円柱を足していき、材質ごとに番号を振って 1 つのメッシュにする（座標は mm）。"""
+
+    def __init__(self, name):
+        self.name = name
+        self.bm = bmesh.new()
+        self.mats = []
+
+    def _slot(self, key):
+        if key not in self.mats:
+            self.mats.append(key)
+        return self.mats.index(key)
+
+    def _tag(self, geom, key, smooth=False):
+        idx = self._slot(key)
+        for f in [g for g in geom if isinstance(g, bmesh.types.BMFace)]:
+            f.material_index = idx
+            f.smooth = smooth
+
+    def box(self, key, cx, cy, cz, sx, sy, sz, bevel=0.0):
+        """中心 (cx, cy, cz)、大きさ (sx, sy, sz) の箱。"""
+        tmp = bmesh.new()
+        bmesh.ops.create_cube(tmp, size=1.0)
+        bmesh.ops.scale(tmp, vec=(sx, sy, sz), verts=tmp.verts)
+        if bevel > 0:
+            bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=min(bevel, sx / 2.1, sy / 2.1, sz / 2.1),
+                            segments=3, affect="EDGES", profile=0.5)
+        bmesh.ops.translate(tmp, vec=(cx, cy, cz), verts=tmp.verts)
+        self._merge(tmp, key, smooth=bevel > 0)
+
+    def cyl(self, key, cx, cy, cz, r, h, axis="Z", seg=24):
+        tmp = bmesh.new()
+        bmesh.ops.create_cone(tmp, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=h)
+        if axis == "X":
+            bmesh.ops.rotate(tmp, verts=tmp.verts, matrix=Matrix.Rotation(math.pi / 2, 3, "Y"))
+        elif axis == "Y":
+            bmesh.ops.rotate(tmp, verts=tmp.verts, matrix=Matrix.Rotation(math.pi / 2, 3, "X"))
+        bmesh.ops.translate(tmp, vec=(cx, cy, cz), verts=tmp.verts)
+        self._merge(tmp, key, smooth=True)
+
+    def tube(self, key, pts, r, seg=10):
+        """点の列に沿った丸い線（リード線）。"""
+        tmp = bmesh.new()
+        rings = []
+        for i, p in enumerate(pts):
+            p = Vector(p)
+            d = (Vector(pts[min(i + 1, len(pts) - 1)]) - Vector(pts[max(i - 1, 0)])).normalized()
+            a = d.orthogonal().normalized()
+            c = d.cross(a)
+            rings.append([tmp.verts.new(p + r * (math.cos(t) * a + math.sin(t) * c))
+                          for t in (2 * math.pi * k / seg for k in range(seg))])
+        for r0, r1 in zip(rings, rings[1:]):
+            for k in range(seg):
+                tmp.faces.new((r0[k], r0[(k + 1) % seg], r1[(k + 1) % seg], r1[k]))
+        tmp.faces.new(rings[0][::-1])
+        tmp.faces.new(rings[-1])
+        self._merge(tmp, key, smooth=True)
+
+    def _merge(self, tmp, key, smooth):
+        me = bpy.data.meshes.new("tmp")
+        tmp.to_mesh(me)
+        tmp.free()
+        n0 = len(self.bm.faces)
+        self.bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        self.bm.faces.ensure_lookup_table()
+        self._tag(self.bm.faces[n0:], key, smooth)
+
+    def mesh(self):
+        me = bpy.data.meshes.new(self.name)
+        self.bm.to_mesh(me)
+        self.bm.free()
+        for key in self.mats:
+            me.materials.append(MATS[key])
+        return me
+
+
+def xiao_mesh():
+    """XIAO nRF52840 Plus。長い辺が x、USB-C が +x。原点は基板の裏の中心（ここを主基板の上面に置く）。"""
+    L, W, H = 21.0, 17.8, 4.46
+    p = Part("xiao")
+    p.box("xiao_pcb", 0, 0, 0.5, L, W, 1.0, bevel=0.3)
+    for i in range(7):  # 縁の端子（スルーホールを半分に切った金色の半円）
+        x = (i - 3) * 2.54
+        for sy in (-1, 1):
+            p.cyl("gold", x, sy * (W / 2 - 0.05), 0.5, 0.55, 1.04)
+            p.box("gold", x, sy * (W / 2 - 0.7), 1.005, 1.1, 1.4, 0.02)
+    p.box("shield", -1.5, 0, 1.0 + 1.13, 14.0, 12.0, 2.26, bevel=0.25)  # nRF52840 の金属のふた
+    p.box("shield", -1.5, 0, 3.27, 13.4, 11.4, 0.02)
+    # USB-C（口は +x の端から 1.53 mm 外に出る）
+    ux = L / 2 + 1.53 - 7.35 / 2
+    p.box("usb", ux, 0, 1.0 + 1.63, 7.35, 8.94, 3.26, bevel=1.1)
+    p.box("hole", L / 2 + 1.53 - 0.2, 0, 1.0 + 1.63, 0.5, 8.0, 2.4, bevel=0.9)
+    p.box("chip", ux - 0.5, 0, 2.63, 3.0, 6.6, 0.7)  # 口の奥の舌
+    # リセットとブートのボタン、LED、小さな部品
+    for y in (-6.2, 6.2):
+        p.box("shield", 4.3, y, 1.35, 2.6, 1.6, 0.7, bevel=0.1)
+        p.box("button", 4.3, y, 1.75, 1.2, 0.8, 0.2, bevel=0.05)
+    p.box("button", 7.0, -6.9, 1.2, 1.0, 0.8, 0.4)
+    for x, y in ((6.5, 5.0), (6.8, -5.0), (-9.2, 6.0), (-9.2, -6.0), (5.8, 7.6)):
+        p.box("chip", x, y, 1.2, 1.0, 0.5, 0.4)
+    return p.mesh()
+
+
+def switch_mesh():
+    """Kailh PG1316S（13.5 × 13.0、基板から 3.4 mm）。原点は主基板の上面の中心。"""
+    w, d, h = 13.5, 13.0, 3.4
+    p = Part("switch")
+    p.box("sw_base", 0, 0, 0.2, w, d, 0.4, bevel=0.3)  # 基板に載る薄い台
+    p.box("sw_base", 0, 0, 1.2, w - 1.4, d - 1.4, 1.6, bevel=0.3)  # 箱
+    p.box("sw_base", 0, 0, h - 0.42, w, d * 0.74, 0.85, bevel=0.25)  # キャップをつかむ上の板
+    p.box("sw_stem", 0, 0, h - 0.6, w * 0.5, d * 0.5, 1.2, bevel=0.3)  # 動く軸
+    p.box("hole", 0, 0, h + 0.005, 2.4, 0.9, 0.02)  # 軸の十字の穴
+    p.box("hole", 0, 0, h + 0.005, 0.9, 2.4, 0.02)
+    for sx in (-1, 1):  # 端子（脚）
+        p.box("solder", sx * (w / 2 + 0.25), 3.5 * sx, 0.15, 0.9, 1.6, 0.3)
+    return p.mesh()
+
+
+def battery_mesh(pad_dir):
+    """HXJN 302035（20 × 36 × 3 mm）。原点は電池の真ん中の下（底板の上面に置く）。
+    リード線は奥（-y）の端から出て、主基板の BT1（電池の切り欠きの外 2.5 mm、pad_dir の側）に付ける。"""
+    w, l, t = 20.0, 36.0, 3.0
+    p = Part("battery")
+    p.box("pouch", 0, 2.2, t / 2, w, l - 4.4, t, bevel=0.9)  # アルミのパウチ
+    p.box("pouch", 0, -l / 2 + 3.4, 0.6, w - 0.6, 2.4, 0.25, bevel=0.1)  # 封の耳
+    p.box("kapton", 0, -l / 2 + 1.6, 1.0, w - 3.0, 3.2, 1.8, bevel=0.5)  # 保護基板を巻いたテープ
+    # リード線: 赤（BAT+、BT1 の 1）と黒（GND、2）。パッドは y = 奥の端 + 2.0 と + 4.54、主基板の上面は z = 1.3
+    pz = 1.3
+    px = pad_dir * (w / 2 + 0.5 + 2.5)
+    for key, pad_y, x0 in (("wire_red", -l / 2 + 2.0, pad_dir * 3.0), ("wire_black", -l / 2 + 4.54, pad_dir * 1.0)):
+        pts = [(x0, -l / 2 + 0.2, 1.0), (x0, -l / 2 - 1.2, 1.2), (x0 + pad_dir * 3, -l / 2 - 2.0, 2.0),
+               (px - pad_dir * 3, pad_y - 1.8, pz + 1.1), (px - pad_dir * 0.8, pad_y, pz + 0.8), (px, pad_y, pz + 0.2)]
+        p.tube(key, pts, 0.45)
+        p.cyl("solder", px, pad_y, pz + 0.25, 0.9, 0.5)
+    return p.mesh()
+
+
+def detailed(asset, side):
+    key = f"{asset}_{side}" if asset == "battery" else asset
+    if key not in meshes:
+        meshes[key] = {"xiao": xiao_mesh, "switch": switch_mesh}.get(asset, lambda: battery_mesh(
+            1 if side == "left" else -1))()
+    return meshes[key]
 
 
 def mesh(asset):
@@ -94,7 +306,9 @@ lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
 for side, half in data["halves"].items():
     T = Matrix(half["typing"])
     for i, p in enumerate(half["parts"]):
-        ob = bpy.data.objects.new(f"{side}_{p['asset']}_{i}", mesh(p["asset"]))
+        a = p["asset"]
+        me = detailed(a, side) if a in ("xiao", "switch", "battery") else mesh(a)
+        ob = bpy.data.objects.new(f"{side}_{a}_{i}", me)
         ob.matrix_world = S @ T @ Matrix(p["m"])
         if not ob.data.materials:  # 同じ形の部品は 1 つのメッシュを共有する
             ob.data.materials.append(mat_for(p["asset"]))
@@ -140,16 +354,25 @@ area("key", (center.x - 0.3, center.y + 0.3, floor_z + 0.4), 14, 0.5, (1.0, 0.96
 area("rim", (center.x + 0.2, center.y - 0.4, floor_z + 0.15), 10, 0.3, (0.85, 0.92, 1.0))
 area("top", (center.x, center.y, floor_z + 0.6), 3, 0.8)
 
-# カメラ: 使う人の側（+Y。y が小さい方が USB-C のある奥）の斜め上から
+# カメラ: overview は使う人の側（+Y。y が小さい方が USB-C のある奥）の斜め上から全体を、
+# close は左手の XIAO の角を奥の斜め上から寄って見る（層の筋、XIAO、USB-C が見える）
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
-cam.data.lens = 70
 cam.data.dof.use_dof = True
-cam.data.dof.aperture_fstop = 8
-dist = max(size.x, size.y) * 2.4
-cam.location = center + Vector((-dist * 0.18, dist * 0.8, dist * 0.5))
-cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
-cam.data.dof.focus_distance = (center - cam.location).length
+if VIEW == "close":
+    xi = next(o for o in scene.collection.objects if o.name.startswith("left_xiao"))
+    target = xi.matrix_world.translation + Vector((0.0, 0.004, 0.0))
+    cam.data.lens = 90
+    cam.data.dof.aperture_fstop = 5.6
+    cam.location = target + Vector((-0.09, -0.11, 0.075))
+else:
+    target = center
+    cam.data.lens = 70
+    cam.data.dof.aperture_fstop = 8
+    dist = max(size.x, size.y) * 2.4
+    cam.location = center + Vector((-dist * 0.18, dist * 0.8, dist * 0.5))
+cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+cam.data.dof.focus_distance = (target - cam.location).length
 scene.camera = cam
 
 scene.render.engine = "CYCLES"

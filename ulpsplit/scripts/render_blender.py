@@ -6,7 +6,7 @@
 カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
 側面に 0.2 mm の層の筋、天面にテクスチャー PEI の細かいでこぼこを付ける。
 XIAO・スイッチ・電池は 3D 表示用の箱ではなく、ここで細かい形（基板、シールド、USB-C、端子、リード線など）を作る。
-配置は typing（打つとき）が標準で、carry にすると横につないで iPad mini の画面に載せる（side の画角で厚みが分かる）。
+配置は typing（打つとき）が標準で、carry にすると横につないで iPad mini の画面に載せる（side の画角で厚みが分かる）。iPad mini もここで細かい形を作る。
 背景は room（部屋の木の机と窓の光。反射が目立たない）が標準で、studio にすると前の黒い机と小さな照明になる。
 XIAO と電池は寸法を parts.json に合わせ、色と細部はよくある見た目で描いた近似。スイッチは Kailh の 3D データ（pg1316s_step_to_stl.py で STL にする）を使う。
 """
@@ -213,6 +213,33 @@ class Part:
         tmp.faces.new(rings[-1])
         self._merge(tmp, key, smooth=True)
 
+    def slab(self, key, center, w, h, r, t, edge=0.0, rot=None, seg=16):
+        """角の半径 r の角丸長方形 w × h を厚さ t に伸ばした板。edge > 0 なら上下の縁を丸める。
+        形は XY、厚さは Z（中心が 0）で作り、rot（3×3）で向きを変えてから center に置く。"""
+        tmp = bmesh.new()
+        r = min(r, w / 2, h / 2)
+        pts = []
+        for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90),
+                           (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+            for k in range(seg + 1):
+                a = math.radians(a0 + 90 * k / seg)
+                pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        bot = [tmp.verts.new((x, y, -t / 2)) for x, y in pts]
+        top = [tmp.verts.new((x, y, t / 2)) for x, y in pts]
+        n = len(pts)
+        tmp.faces.new(top)
+        tmp.faces.new(bot[::-1])
+        for k in range(n):
+            tmp.faces.new((bot[k], bot[(k + 1) % n], top[(k + 1) % n], top[k]))
+        bmesh.ops.remove_doubles(tmp, verts=tmp.verts, dist=1e-5)
+        if edge > 0:
+            rims = [e for e in tmp.edges if abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-6]
+            bmesh.ops.bevel(tmp, geom=rims, offset=min(edge, t / 2.05), segments=4, affect="EDGES", profile=0.5)
+        if rot is not None:
+            bmesh.ops.rotate(tmp, verts=tmp.verts, matrix=rot)
+        bmesh.ops.translate(tmp, vec=center, verts=tmp.verts)
+        self._merge(tmp, key, smooth=edge > 0 or r > 0)
+
     def _merge(self, tmp, key, smooth):
         me = bpy.data.meshes.new("tmp")
         tmp.to_mesh(me)
@@ -360,29 +387,48 @@ for side, half in data["halves"].items():
             lo = Vector(map(min, lo, w))
             hi = Vector(map(max, hi, w))
 
-if POSE == "carry":  # iPad mini 第 6 世代（ケースなし、画面にフィルム）。export_3d.py の外形をそのまま使う
-    alu = principled("iPad aluminium", (0.36, 0.37, 0.40), rough=0.45, metal=1.0)  # ブラストしたアルミ
-    glass = principled("iPad glass + film", (0.006, 0.006, 0.008), rough=0.3, coat=0.0)  # 消えた画面。フィルムで反射は鈍い
-    body = bpy.data.objects.new("ipad", mesh("ipad"))
+def ipad_mesh():
+    """iPad mini 第 6 世代（スペースグレイ、ケースなし、画面にフィルム、画面は消えている）。中心が原点、底が z = 0。
+    外形と厚さは parts.json、画面の大きさは 8.3 インチ（2266 × 1488）から出した値。
+    ボタン・スピーカー・USB-C・前のカメラの位置は Apple の写真から読んだ近似。長辺が X で、縦に持つときの上が -X。"""
+    ip = {k: v["value"] for k, v in json.loads((ROOT / "data/parts.json").read_text())["ipad"].items()
+          if isinstance(v, dict) and "value" in v}
+    W, H, R, T = max(ip["w"], ip["h"]), min(ip["w"], ip["h"]), ip["corner_r"], ip["t"]
+    MATS.setdefault("ipad_alu", principled("iPad aluminium", (0.30, 0.30, 0.32), rough=0.38, metal=1.0))
+    # フィルムは反射の少ない（つや消しに近い）ものとして、ガラスの面のつやを落とす
+    MATS.setdefault("ipad_glass", principled("iPad glass + film", (0.004, 0.004, 0.005), rough=0.35))
+    MATS.setdefault("ipad_display", principled("iPad display (off)", (0.010, 0.011, 0.013), rough=0.35))
+    for k in ("ipad_glass", "ipad_display"):
+        next(n for n in MATS[k].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0.25
+    to_x = Matrix(((0, 0, 1), (1, 0, 0), (0, 1, 0)))  # 形の XY を側面の YZ に、厚さを X に向ける
+    pt = Part("ipad")
+    glass_t = 0.7
+    pt.slab("ipad_alu", (0, 0, (T - 0.5) / 2), W, H, R, T - 0.5, edge=1.0)  # アルミの本体: 平らな側面、丸めた縁
+    pt.slab("ipad_glass", (0, 0, T - glass_t / 2), W - 0.6, H - 0.6, R - 0.3, glass_t, edge=0.3)  # 前面のガラス
+    dw = 210.8 * 2266 / math.hypot(2266, 1488)  # 8.3 インチの対角から、画面の幅と高さ
+    dh = dw * 1488 / 2266
+    pt.slab("ipad_display", (0, 0, T + 0.005), dw, dh, 9.0, 0.01)  # 消えた画面（縁より少しだけ明るい黒）
+    pt.cyl("hole", -(dw / 2 + (W - dw) / 4), 0, T + 0.012, 1.1, 0.01)  # 前のカメラ（縦に持つときの上の縁）
+    pt.cyl("chip", -(dw / 2 + (W - dw) / 4), 0, T + 0.01, 1.7, 0.01)
+    zc = (T - 0.5) / 2
+    # 縦に持つときの下（+X）: USB-C とスピーカーの穴
+    pt.slab("usb", (W / 2 + 0.01, 0, zc), 8.9, 3.2, 1.6, 0.3, rot=to_x)
+    pt.slab("hole", (W / 2 + 0.06, 0, zc), 8.2, 2.5, 1.25, 0.3, rot=to_x)
+    for sx in (1, -1):  # スピーカーは上下の短い辺の両方、USB-C（や上のボタン）をはさんで左右に
+        for side in (1, -1):
+            for k in range(7):
+                pt.cyl("hole", sx * (W / 2 + 0.02), side * (22 + 3.0 * k), zc, 0.55, 0.3, axis="X", seg=12)
+    # 縦に持つときの上（-X）: 右の角寄りにトップボタン（Touch ID）、その隣に音量ボタン 2 つ
+    pt.slab("ipad_alu", (-W / 2 - 0.25, H / 2 - 24, zc), 20.0, 2.6, 1.3, 0.7, edge=0.2, rot=to_x)
+    for y in (H / 2 - 44, H / 2 - 57):
+        pt.slab("ipad_alu", (-W / 2 - 0.25, y, zc), 10.0, 2.6, 1.3, 0.7, edge=0.2, rot=to_x)
+    return pt.mesh()
+
+
+if POSE == "carry":  # 横につないだ左右を iPad mini の画面（フィルム）に載せる
+    body = bpy.data.objects.new("ipad", ipad_mesh())
     body.matrix_world = S
-    body.data.materials.append(alu)
-    bv = body.modifiers.new("bevel", "BEVEL")  # 角の面取り 0.6 mm
-    bv.width = 0.6
-    bv.segments = 3
-    bv.limit_method = "ANGLE"
     scene.collection.objects.link(body)
-    # 前面のガラス: 外形から 0.8 mm 内側に縮めた板を天面に重ねる（黒い縁と画面は 1 枚のガラス）
-    ip_lo = Vector(map(min, *[Vector(c) for c in body.bound_box]))
-    ip_hi = Vector(map(max, *[Vector(c) for c in body.bound_box]))
-    bpy.ops.mesh.primitive_cube_add(size=1)
-    front = bpy.context.object
-    front.scale = ((ip_hi.x - ip_lo.x - 1.6) * 0.001, (ip_hi.y - ip_lo.y - 1.6) * 0.001, 0.0002)
-    front.location = ((ip_lo.x + ip_hi.x) / 2 * 0.001, (ip_lo.y + ip_hi.y) / 2 * 0.001, ip_hi.z * 0.001)
-    fb = front.modifiers.new("bevel", "BEVEL")
-    fb.width = 0.004
-    fb.segments = 4
-    fb.affect = "EDGES"
-    front.data.materials.append(glass)
     for c in body.bound_box:
         w = body.matrix_world @ Vector(c)
         lo = Vector(map(min, lo, w))

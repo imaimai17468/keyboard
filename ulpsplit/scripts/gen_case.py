@@ -289,21 +289,27 @@ def make_plate_coupon(parts: dict, items: dict):
     return make_plate("left", parts, items) & box
 
 
-# ゴム足: 底板の丸い窓に市販のゴム足を入れ、基板の裏に貼る。
-# 底板の裏から FOOT_PROUD だけ出て、自重で少しつぶれて滑り止めになる。出し入れする部品は無い。
+# ゴム足: 底板の下から掘ったくぼみに市販のゴム足を貼る（2026-12-24 に基板の裏に貼るのをやめた。使う人が
+# 基板に何も貼りたくないと決めた）。くぼみの上は基板の裏まで盛り上げた輪（FOOT_BOSS_D）で、天井を FOOT_CEIL_T 残す。
+# 底板の裏から foot_proud だけ出て、自重で少しつぶれて滑り止めになる。出し入れする部品は無い。
 # 鉄片は底板の裏とそろうので、iPad では画面とのすき間が FOOT_PROUD しか空かない
-FOOT_D = 7.9  # 3M しっかりつくクッションゴム CS-01（丸形 φ7.9 × 2.2 mm、ポリウレタン、使う人の手元にある）を基板の裏に貼る
+FOOT_D = 7.9  # 3M しっかりつくクッションゴム CS-01（丸形 φ7.9 × 2.2 mm、ポリウレタン、使う人の手元にある）
 RUBBER_T = 2.2
-FOOT_WINDOW_D = 8.3  # 底板の窓。ゴム ＋ 片側 0.2（印刷の誤差、ゴムの径の誤差）
-FOOT_PCB_EDGE = 0.5  # 窓の縁から基板の外周まで（ゴムを基板の裏で受けるため）
-FOOT_PAD_GAP = 0.8  # 窓の縁から基板の裏のパッド・穴まで
+FOOT_WINDOW_D = 8.3  # 底板のくぼみ。ゴム ＋ 片側 0.2（印刷の誤差、ゴムの径の誤差）
+FOOT_CEIL_T = 0.4  # くぼみの天井（0.2 mm の層 2 枚。刷るときは幅 8.3 mm のブリッジになる）
+# くぼみのまわりの輪（壁 0.5 mm）。基板の裏まで立ち、柱を兼ねる。天井の上の面は基板の裏に当たるので、ゴムを押す力は
+# 基板が受け、輪は細くてよい。位置はくぼみの縁で決める（くぼみの縁から基板の外周まで FOOT_PCB_EDGE、パッドまで
+# FOOT_PAD_GAP）。輪の縁は基板の外周いっぱいまで来て、パッド・穴からは 0.3 mm 離れる。基板の裏に貼っていたときと同じ位置
+FOOT_BOSS_D = FOOT_WINDOW_D + 2 * 0.5
+FOOT_PCB_EDGE = 0.5  # くぼみの縁から基板の外周まで（＝輪の壁。輪は基板の内側に収まり、カバーの壁に当たらない）
+FOOT_PAD_GAP = 0.8  # くぼみ・磁石の輪・柱の縁から、基板の裏のパッド・穴まで
 FOOT_LONG_EDGE = 90.0  # これより長い辺は、中ほどにも足を置く
 FOOT_N = 5  # 角と辺の中ほどの候補から選ぶ数（2026-12-21 に 8 個から減らした。市販の分割キーボードと同じくらい）
 
 
 def foot_proud(parts: dict) -> float:
-    """ゴムが底板の裏から出る高さ。"""
-    return RUBBER_T - parts["case"]["floor_t"] - parts["pcb"]["underside_clear"]
+    """ゴムが底板の裏から出る高さ。くぼみの深さは、底板の裏から基板の裏まで − 天井。"""
+    return RUBBER_T - (parts["case"]["floor_t"] + parts["pcb"]["underside_clear"] - FOOT_CEIL_T)
 
 
 def _free_centers(li: dict, parts: dict, r: float, edge_gap: float = FOOT_PCB_EDGE):
@@ -405,16 +411,23 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
     return _to_side(side, parts, [cands[i] for i in sorted(best)])
 
 
-# 底どうしを重ねて持ち歩くための磁石（2026-12-19）。底板の丸い窓に入れて基板の裏に貼る。左右の位置は鏡写しなので、
+# 底どうしを重ねて持ち歩くための磁石（2026-12-19）。底板の丸い穴に押し込み、瞬間接着剤で穴の壁に留める（2026-12-24 に
+# 基板の裏に貼るのをやめた）。穴のまわりは基板の裏まで盛り上げた輪で、磁石の側面を 1.3 mm つかむ。上の面は基板に触れるが貼らない。
+# 左右の位置は鏡写しなので、
 # 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。底板の裏から出るのは
 # 磁石の厚さ − 窓の深さで、ゴム足より低くする（机に当たらない）。磁石は横につなぐ用と同じ品（parts.json の magnet）
 STACK_MAGNET_N = 6  # φ3 × 1.5 mm は 1 組の力が小さいので数で補う（面どうし 1.4 mm で 1 組約 60 gf、計算値）
-STACK_MAGNET_CLEAR = 0.2  # 窓と磁石のすき間（片側）
-STACK_MAGNET_FOOT_GAP = 2.0  # ゴム足の窓との間に残す底板の幅
+STACK_MAGNET_CLEAR = 0.05  # 穴と磁石のすき間（片側）。CAD で φ3.1 の押し込み。FDM の穴は小さく出来るので、試し片で合わせる
+STACK_MAGNET_BOSS_WALL = 0.8  # 穴のまわりの輪の壁
+STACK_MAGNET_FOOT_GAP = 2.0  # ゴム足のくぼみとの間に残す底板の幅
 
 
 def stack_magnet_window_d(parts: dict) -> float:
     return parts["magnet"]["d"] + 2 * STACK_MAGNET_CLEAR
+
+
+def stack_magnet_boss_d(parts: dict) -> float:
+    return stack_magnet_window_d(parts) + 2 * STACK_MAGNET_BOSS_WALL
 
 
 def stack_magnet_proud(parts: dict) -> float:
@@ -428,15 +441,16 @@ def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[fl
 
     li = _left_items(side, items, parts)
     r = stack_magnet_window_d(parts) / 2
-    free, shp = _free_centers(li, parts, r)
+    rb = stack_magnet_boss_d(parts) / 2
+    free, shp = _free_centers(li, parts, rb)
     bx0, by0, bx1, by1 = li["battery"]
-    free = free[~((free[:, 0] > bx0 - r - 1) & (free[:, 0] < bx1 + r + 1) & (free[:, 1] > by0 - r - 1) & (free[:, 1] < by1 + r + 1))]
+    free = free[~((free[:, 0] > bx0 - rb - 1) & (free[:, 0] < bx1 + rb + 1) & (free[:, 1] > by0 - rb - 1) & (free[:, 1] < by1 + rb + 1))]
     left_feet = np.array(_to_side("left", parts, foot_positions("left", parts, li)))
     d_feet = np.min(np.hypot(free[:, None, 0] - left_feet[None, :, 0], free[:, None, 1] - left_feet[None, :, 1]), axis=1)
-    free = free[d_feet >= FOOT_WINDOW_D / 2 + r + STACK_MAGNET_FOOT_GAP]
+    free = free[d_feet >= max(FOOT_WINDOW_D / 2 + r + STACK_MAGNET_FOOT_GAP, FOOT_BOSS_D / 2 + rb + 1.0)]
     sx, sy = zip(*[(a, b) for a, b in _screws_left(li, parts, shp)])
     d_screw = np.min(np.hypot(free[:, None, 0] - np.array(sx)[None], free[:, None, 1] - np.array(sy)[None]), axis=1)
-    free = free[d_screw >= r + 4.0]
+    free = free[d_screw >= rb + 4.0]
     c = shp["pcb"].center()
     mags = [free[np.argmin(np.hypot(free[:, 0] - c.X, free[:, 1] - c.Y))]]
     while len(mags) < STACK_MAGNET_N:
@@ -451,7 +465,7 @@ def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[fl
 FLOOR_POST_D = 3.0
 FLOOR_POST_EDGE_PITCH = 14.0  # 縁の柱の間隔（これより近くに置かない）
 FLOOR_POST_INNER_GAP = 16.0  # 内側で、これより広く空いている所に柱を足す
-FLOOR_POST_WINDOW_GAP = 1.0  # ゴム足・磁石の窓の縁から
+FLOOR_POST_WINDOW_GAP = 1.0  # ゴム足・磁石の輪の縁から
 FLOOR_POST_SCREW_GAP = 3.0  # ネジの中心から柱の縁まで
 
 
@@ -496,8 +510,8 @@ def floor_post_positions(side: str, parts: dict, items: dict) -> list[tuple[floa
 
     feet = np.array(_to_side("left", parts, foot_positions("left", parts, li)))
     mags = np.array(_to_side("left", parts, stack_magnet_positions("left", parts, li)))
-    free = away(free, feet, FOOT_WINDOW_D / 2 + r + FLOOR_POST_WINDOW_GAP)
-    free = away(free, mags, stack_magnet_window_d(parts) / 2 + r + FLOOR_POST_WINDOW_GAP)
+    free = away(free, feet, FOOT_BOSS_D / 2 + r + FLOOR_POST_WINDOW_GAP)
+    free = away(free, mags, stack_magnet_boss_d(parts) / 2 + r + FLOOR_POST_WINDOW_GAP)
     free = away(free, _screws_left(li, parts, shp), r + FLOOR_POST_SCREW_GAP)
     edge_d = np.min(np.stack([_dist_to_poly(free[:, 0], free[:, 1], polygon_points(f, 0.5)) for f in shp["pcb"].faces()]), axis=0)
     edge = free[edge_d <= edge_d.min() + 0.3]
@@ -530,7 +544,7 @@ def stack_magnet_windows(side: str, parts: dict, items: dict):
 
 
 def foot_windows(side: str, parts: dict, items: dict):
-    """底板のゴム足の窓（side の座標）。"""
+    """底板のゴム足のくぼみの外形（side の座標）。素通しではなく、上に天井が残る。"""
     return _union_faces([Pos(x, y) * Circle(FOOT_WINDOW_D / 2) for x, y in foot_positions(side, parts, items)])
 
 
@@ -559,11 +573,11 @@ def _hull_points(pts):
 
 
 def plate_face(side: str, parts: dict, items: dict):
-    """上面カバーの外周と同じ外形の底板。開口はネジ穴、重ねる磁石の窓、ゴム足の窓だけ。"""
+    """上面カバーの外周と同じ外形の底板。素通しの開口はネジ穴と重ねる磁石の穴だけ（ゴム足のくぼみは make_plate で掘る）。"""
     from contour import contour, screw_positions
 
     shp = contour(items, parts, side)
-    face = cover_outline(side, parts, items) - stack_magnet_windows(side, parts, items) - foot_windows(side, parts, items)
+    face = cover_outline(side, parts, items) - stack_magnet_windows(side, parts, items)
     for sx, sy in screw_positions(items, parts, shp):
         face = face - Pos(sx, sy) * Circle((PLATE_HOLE_D + FDM_HOLE_COMP) / 2)
     return face
@@ -578,6 +592,16 @@ def make_plate(side: str, parts: dict, items: dict):
     h = z["pcb_z0"] - z["plate_t"]
     for x, y in floor_post_positions(side, parts, items):
         p = p + Pos(x, y, z["plate_t"] + h / 2 - 0.005) * Cylinder(FLOOR_POST_D / 2, h + 0.01)
+    # 磁石の穴とゴム足のくぼみのまわりの輪（基板の裏まで立つ）
+    mags = stack_magnet_positions(side, parts, items)
+    feet = foot_positions(side, parts, items)
+    for (x, y), d in [(m, stack_magnet_boss_d(parts)) for m in mags] + [(f, FOOT_BOSS_D) for f in feet]:
+        p = p + Pos(x, y, z["plate_t"] + h / 2 - 0.005) * Cylinder(d / 2, h + 0.01)
+    for x, y in mags:  # 輪の中も素通し
+        p = p - Pos(x, y, z["pcb_z0"] / 2) * Cylinder(stack_magnet_window_d(parts) / 2, z["pcb_z0"] + 2)
+    depth = z["pcb_z0"] - FOOT_CEIL_T
+    for x, y in feet:  # 下から掘るくぼみ。天井は基板の裏から FOOT_CEIL_T
+        p = p - Pos(x, y, (depth - 1) / 2) * Cylinder(FOOT_WINDOW_D / 2, depth + 1)
     return p
 
 

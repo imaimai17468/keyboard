@@ -159,12 +159,17 @@ def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
         rod = Pos(sx, sy, 0.4) * Box(1.4, 1.4, 2.0)  # 角までの半径 0.99 mm（穴は φ2.2）
         hit = p & rod
         assert hit is None or hit.volume < 1e-6  # 穴が開いている
-    from gen_case import FDM_HOLE_COMP, FLOOR_POST_D, floor_post_positions, foot_windows
+    from gen_case import (FDM_HOLE_COMP, FLOOR_POST_D, FOOT_BOSS_D, FOOT_CEIL_T, FOOT_WINDOW_D, floor_post_positions,
+                          stack_magnet_boss_d, stack_magnet_window_d)
     outer_area = cover_outline(side, PARTS, it).area
     hole_area = len(screws) * math.pi * ((PLATE_HOLE_D + FDM_HOLE_COMP) / 2) ** 2  # FDM の穴は小さく出来るので大きめに切る
-    window_area = stack_magnet_windows(side, PARTS, it).area + foot_windows(side, PARTS, it).area
-    posts = len(floor_post_positions(side, PARTS, it)) * math.pi * (FLOOR_POST_D / 2) ** 2 * (Z["pcb_z0"] - Z["plate_t"])
-    assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"] + posts, abs=2e-2)
+    window_area = stack_magnet_windows(side, PARTS, it).area
+    h = Z["pcb_z0"] - Z["plate_t"]
+    posts = len(floor_post_positions(side, PARTS, it)) * math.pi * (FLOOR_POST_D / 2) ** 2 * h
+    n_mag, n_feet = len(stack_magnet_positions(side, PARTS, it)), len(foot_positions(side, PARTS, it))
+    rings = n_mag * math.pi * ((stack_magnet_boss_d(PARTS) / 2) ** 2 - (stack_magnet_window_d(PARTS) / 2) ** 2) * h
+    feet = n_feet * math.pi * ((FOOT_BOSS_D / 2) ** 2 * h - (FOOT_WINDOW_D / 2) ** 2 * (Z["pcb_z0"] - FOOT_CEIL_T))
+    assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"] + posts + rings + feet, abs=3e-2)
     bx0, by0, bx1, by1 = it["battery"]
     under = Pos((bx0 + bx1) / 2, (by0 + by1) / 2, 0.4) * Box(bx1 - bx0 - 1, by1 - by0 - 1, 0.6)
     assert (p & under).volume == pytest.approx(under.volume, rel=1e-3)  # 電池の下は塞ぐ
@@ -180,15 +185,16 @@ def test_plate_follows_the_cover_outline(shells, plates, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
-    """ゴム足は底板の丸い窓に入り、基板の裏の空いている所で受ける。底板の裏から少しだけ出る。
-    重ねる磁石の窓・ネジの頭・電池の下には掛からず、足が囲む範囲に底板の重心が入る。"""
+def test_rubber_feet_sit_in_plate_pockets_without_touching_the_pcb(plates, side):
+    """ゴム足は底板の下から掘ったくぼみの天井に貼り、基板には貼らない。くぼみのまわりの輪は基板の裏まで立ち、
+    基板の裏の空いている所に触れる。重ねる磁石・ネジの頭・電池の下には掛からず、足が囲む範囲に底板の重心が入る。"""
     import numpy as np
 
-    from gen_case import FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, RUBBER_T, _hull_points, foot_proud
+    from gen_case import (FOOT_BOSS_D, FOOT_CEIL_T, FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, RUBBER_T, _hull_points,
+                          foot_proud)
     from netlist import switch_locator_holes
 
-    assert 0.8 <= foot_proud(PARTS) <= 1.0  # 3M CS-01（高さ 2.2）で 0.9
+    assert foot_proud(PARTS) == pytest.approx(1.3)  # 3M CS-01（高さ 2.2）、くぼみの深さ 0.9
     it = board_items(side, LEFT, PARTS)
     feet = foot_positions(side, PARTS, it)
     assert len(feet) == 5
@@ -203,17 +209,24 @@ def test_rubber_feet_sit_in_plate_windows_backed_by_the_pcb(plates, side):
     bx0, by0, bx1, by1 = it["battery"]
     for fx, fy in feet:
         hole = Pos(fx, fy) * Circle(FOOT_WINDOW_D / 2)
-        rod = Pos(fx, fy, Z["plate_t"] / 2) * Cylinder(FOOT_WINDOW_D / 2 - 0.05, Z["plate_t"] - 0.02)
-        assert (plates[side] & rod).volume < 1e-6  # 底板に窓がある
-        assert (hole - offset(pcb, -(FOOT_PCB_EDGE - 0.01), kind=Kind.ARC)).area < 1e-3  # 上は基板が受ける
-        assert (hole & win).area < 1e-6
+        depth = Z["pcb_z0"] - FOOT_CEIL_T
+        assert depth + foot_proud(PARTS) == pytest.approx(RUBBER_T)
+        rod = Pos(fx, fy, depth / 2) * Cylinder(FOOT_WINDOW_D / 2 - 0.05, depth - 0.02)
+        hit = plates[side] & rod
+        assert hit is None or hit.volume < 1e-6  # 下からくぼみがある
+        ceil = Pos(fx, fy, depth + FOOT_CEIL_T / 2) * Cylinder(FOOT_BOSS_D / 2 - 0.05, FOOT_CEIL_T - 0.02)
+        assert (plates[side] & ceil).volume == pytest.approx(ceil.volume, rel=1e-3)  # 天井と輪が基板の裏まである
+        boss = Pos(fx, fy) * Circle(FOOT_BOSS_D / 2)
+        assert (hole - offset(pcb, -(FOOT_PCB_EDGE - 0.01), kind=Kind.ARC)).area < 1e-3
+        assert (boss - offset(pcb, 0.01, kind=Kind.ARC)).area < 1e-3  # 輪は基板の内側（外周いっぱいまで）
+        assert (boss & win).area < 1e-6
         assert not (bx0 - 4 < fx < bx1 + 4 and by0 - 4 < fy < by1 + 4)
         for sx, sy in screw_positions(it, PARTS, _shp(side)):
             assert math.hypot(fx - sx, fy - sy) > FOOT_WINDOW_D / 2 + 3.0
         for s in it["switches"]:
             for pad in switch_locator_holes(s):
                 gap = poly_gap(rect_poly(fx, fy, 0.01, 0.01, 0.0), pad)
-                assert gap >= FOOT_WINDOW_D / 2 + FOOT_PAD_GAP - 0.02
+                assert gap >= FOOT_WINDOW_D / 2 + FOOT_PAD_GAP - 0.02  # 輪の縁からは 0.3 mm
     hull = _hull_points(np.array(feet))
     c = plates[side].center()
     n = len(hull)
@@ -335,11 +348,11 @@ def test_joined_halves_fit_on_the_ipad(shells, plates, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_stack_magnets_sit_in_plate_windows_below_the_feet(plates, side):
-    """重ねる磁石は底板の窓に入り、基板の裏に貼る。底から出る量はゴム足より少なく、ゴム足・ネジ・電池・
-    基板の裏のパッドから離れている。"""
-    from gen_case import (FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, STACK_MAGNET_N, foot_proud, stack_magnet_proud,
-                          stack_magnet_window_d)
+def test_stack_magnets_press_into_plate_holes_below_the_feet(plates, side):
+    """重ねる磁石は底板の穴（押し込み）に入り、基板には貼らない。穴のまわりの輪が基板の裏まで立ち、磁石の側面を
+    底板の裏から基板の裏までつかむ。底から出る量はゴム足より少なく、ゴム足・ネジ・電池・基板の裏のパッドから離れている。"""
+    from gen_case import (FOOT_BOSS_D, FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, STACK_MAGNET_N, foot_proud,
+                          stack_magnet_boss_d, stack_magnet_proud, stack_magnet_window_d)
     from netlist import switch_locator_holes
 
     assert 0 < stack_magnet_proud(PARTS) < foot_proud(PARTS) - 0.3
@@ -347,22 +360,27 @@ def test_stack_magnets_sit_in_plate_windows_below_the_feet(plates, side):
     mags = stack_magnet_positions(side, PARTS, it)
     assert len(mags) == STACK_MAGNET_N
     r = stack_magnet_window_d(PARTS) / 2
+    rb = stack_magnet_boss_d(PARTS) / 2
+    assert 2 * r - PARTS["magnet"]["d"] == pytest.approx(0.1)  # 押し込み
     pcb = _shp(side)["pcb"]
     bx0, by0, bx1, by1 = it["battery"]
     for mx, my in mags:
-        rod = Pos(mx, my, Z["plate_t"] / 2) * Cylinder(r - 0.05, Z["plate_t"] - 0.02)
+        rod = Pos(mx, my, Z["pcb_z0"] / 2) * Cylinder(r - 0.05, Z["pcb_z0"] - 0.02)
         hit = plates[side] & rod
-        assert hit is None or hit.volume < 1e-6  # 底板に窓がある
-        hole = Pos(mx, my) * Circle(r)
-        assert (hole - offset(pcb, -(FOOT_PCB_EDGE - 0.01), kind=Kind.ARC)).area < 1e-3  # 上は基板が受ける
-        assert not (bx0 - r < mx < bx1 + r and by0 - r < my < by1 + r)
+        assert hit is None or hit.volume < 1e-6  # 穴は基板の裏まで素通し
+        ring = Pos(mx, my, Z["pcb_z0"] / 2) * (Cylinder(rb - 0.05, Z["pcb_z0"] - 0.02) - Cylinder(r + 0.05, Z["pcb_z0"]))
+        assert (plates[side] & ring).volume == pytest.approx(ring.volume, rel=1e-3)  # 側面を 1.3 mm つかむ
+        boss = Pos(mx, my) * Circle(rb)
+        assert (boss - offset(pcb, -(FOOT_PCB_EDGE - 0.01), kind=Kind.ARC)).area < 1e-3  # 輪の上は基板
+        assert not (bx0 - rb < mx < bx1 + rb and by0 - rb < my < by1 + rb)
         for fx, fy in foot_positions(side, PARTS, it):
             assert math.hypot(mx - fx, my - fy) > FOOT_WINDOW_D / 2 + r + 1.9
+            assert math.hypot(mx - fx, my - fy) > FOOT_BOSS_D / 2 + rb + 0.9
         for sx, sy in screw_positions(it, PARTS, _shp(side)):
-            assert math.hypot(mx - sx, my - sy) > r + 3.9
+            assert math.hypot(mx - sx, my - sy) > rb + 3.9
         for s in it["switches"]:
             for pad in switch_locator_holes(s):
-                assert poly_gap(rect_poly(mx, my, 0.01, 0.01, 0.0), pad) >= r + FOOT_PAD_GAP - 0.02
+                assert poly_gap(rect_poly(mx, my, 0.01, 0.01, 0.0), pad) >= rb + FOOT_PAD_GAP - 0.02
 
 
 def test_stacked_magnets_and_feet_face_each_other():
@@ -381,7 +399,7 @@ def test_stacked_magnets_and_feet_face_each_other():
 def test_floor_posts_carry_the_pcb_under_the_lip(shells, plates, side):
     """底板の柱（クッション材の代わり）は基板の裏の高さまで立ち、基板の裏のパッド・穴、電池、ゴム足と磁石の窓、
     ネジを避ける。縁の柱はカバーの縁の真下にあり、基板の縁を縁と柱ではさむ。"""
-    from gen_case import (FLOOR_POST_D, FOOT_PAD_GAP, FOOT_WINDOW_D, floor_post_positions, stack_magnet_window_d)
+    from gen_case import (FLOOR_POST_D, FOOT_BOSS_D, FOOT_PAD_GAP, floor_post_positions, stack_magnet_boss_d)
     from netlist import switch_locator_holes
 
     it = board_items(side, LEFT, PARTS)
@@ -393,7 +411,7 @@ def test_floor_posts_carry_the_pcb_under_the_lip(shells, plates, side):
     bx0, by0, bx1, by1 = it["battery"]
     feet = foot_positions(side, PARTS, it)
     mags = stack_magnet_positions(side, PARTS, it)
-    rm = stack_magnet_window_d(PARTS) / 2
+    rm = stack_magnet_boss_d(PARTS) / 2
     under_lip = 0
     lip_zone = Pos(0, 0, Z["pcb_top"] - 0.05) * extrude(pcb, 0.05)
     for x, y in posts:
@@ -402,7 +420,7 @@ def test_floor_posts_carry_the_pcb_under_the_lip(shells, plates, side):
         assert (Pos(x, y) * Circle(r) - pcb).area < 1e-3  # 基板の内側（縁の柱は外周いっぱいまで）
         assert not (bx0 - r < x < bx1 + r and by0 - r < y < by1 + r)
         for fx, fy in feet:
-            assert math.hypot(x - fx, y - fy) >= FOOT_WINDOW_D / 2 + r + 0.95
+            assert math.hypot(x - fx, y - fy) >= FOOT_BOSS_D / 2 + r + 0.95
         for mx, my in mags:
             assert math.hypot(x - mx, y - my) >= rm + r + 0.95
         for sx, sy in screw_positions(it, PARTS, _shp(side)):

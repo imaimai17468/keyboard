@@ -98,7 +98,17 @@ def _min_z(model: str, files: dict, oid: str) -> float:
     return low
 
 
-PAUSE_LAYER = '<layer top_z="{z}" type="1" extruder="1" color="" extra="" gcode="M400 U1"/>\n'
+# 止める間、ノズルは 250 °C のままで PETG が垂れる（2026-12-24、試し片で垂れた樹脂がノズルのまわりに固まった）。
+# 止める前に（樹脂は Bambu Studio が層の終わりに引き戻し済み）ノズルを PARK_LIFT 上げ、どの 3MF の印刷物
+# （台の上で y 225 mm まで）からも離れた奥の PARK_XY へ動かしてから止める。再開すると、Bambu Studio の次の層の
+# 移動が、印刷物の上 0.4 mm の高さで次の刷り始めへ戻し、引き戻した分を押し出してから刷る
+PARK_LIFT = 10.0
+PARK_XY = (128.0, 250.0)
+PAUSE_GCODE = (f"; PARK_FOR_PAUSE\nG91\nG1 Z{PARK_LIFT:g} F900\nG90\nG1 X{PARK_XY[0]:g} Y{PARK_XY[1]:g} F12000\n"
+               "M400\nM400 U1\n; PARK_END")
+# 自前の G-code の層（type 4）は、中身を extra に書く（gcode に書くと Bambu Studio が読み捨てる）
+PAUSE_LAYER = ('<layer top_z="{z}" type="4" extruder="1" color="" extra="'
+               + PAUSE_GCODE.replace("\n", "&#10;") + '" gcode="custom"/>\n')
 
 
 def cover_fine_to(fine_to):
@@ -161,6 +171,8 @@ def check_pause(path, zs, plate_z=None, steps=None, cover_room=None, fine_to=Non
         assert before and abs(float(before[-1]) - z) < 1e-6, f"{path.name}: 止まった所の層 {before[-1:]}"  # この層を刷る前に止まる
         # 前の層の上の端が部屋の上の端（底板 0.1、カバー 0.2 mm 下）
         assert abs(float(before[-2]) - (z - steps[z])) < 1e-6, f"{path.name}: {z} の前の層 {before[-2]}"
+        park = g.rfind("; PARK_FOR_PAUSE", 0, at)
+        assert park > g.rfind("; Z_HEIGHT:", 0, at) and g[park:at].count("\nG1 ") == 2, f"{path.name}: 止める前にノズルを逃がしていない"
     if plate_z is not None:
         z3 = zipfile.ZipFile(path)
         objs = [n for _, n in sorted(re.findall(r'<object id="(\d+)">\s*<metadata key="name" value="([^"]*)"',

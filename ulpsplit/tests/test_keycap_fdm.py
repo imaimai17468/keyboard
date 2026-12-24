@@ -12,7 +12,7 @@ def plain():
 
 
 def test_outer_size_matches_the_kailh_keycap(plain):
-    """外形と高さは純正と同じ（カバーの 17 mm の穴と、本体の厚さを変えない）。"""
+    """外形と高さは純正と同じ（トップケースの 17 mm の穴と、本体の厚さを変えない）。"""
     bb = plain.bounding_box()
     assert (bb.size.X, bb.size.Y, bb.size.Z) == pytest.approx((KEYCAP_W, KEYCAP_W, KEYCAP_H), abs=0.01)
     assert bb.max.Z == pytest.approx(0.0, abs=1e-6)

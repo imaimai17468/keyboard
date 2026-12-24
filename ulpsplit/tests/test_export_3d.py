@@ -84,7 +84,7 @@ def test_stack_is_a_rotation_not_a_mirror(side):
 
 
 def test_stack_puts_bottoms_together_with_the_feet_gap():
-    """左はキーが上、右はキーが下。底板の下面どうしの間はゴム足 2 つ分。"""
+    """左はキーが上、右はキーが下。ボトムプレートの下面どうしの間はゴム足 2 つ分。"""
     lz = _apply(stack_matrix("left", PARTS), (0, 0, 0))[2]
     rz = _apply(stack_matrix("right", PARTS), (0, 0, 0))[2]
     assert lz - rz == pytest.approx(2 * foot_proud(PARTS))

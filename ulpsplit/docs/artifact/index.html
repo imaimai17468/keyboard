@@ -139,7 +139,7 @@ a { color: var(--pcb); }
     <p class="lede">36 キーの分割キーボード。打つときは左右を離し、持ち歩くときは横につなぐか、底どうしを重ねる。</p>
     <dl class="spec">
       <div><dt>厚さ</dt><dd>約 8.25 mm</dd></div>
-      <div><dt>ケース・底板・基板</dt><dd>約 80 g</dd></div>
+      <div><dt>トップケース・ボトムプレート・基板</dt><dd>約 80 g</dd></div>
       <div><dt>つないだ外形</dt><dd>192.8 × 124.6 mm</dd></div>
       <div><dt>キー</dt><dd>18 × 2</dd></div>
     </dl>
@@ -156,8 +156,8 @@ a { color: var(--pcb); }
           <button type="button" id="mode-under">裏から</button>
         </div>
         <div class="toggles" role="group" aria-label="表示">
-          <label><input type="checkbox" id="show-case" checked> カバー</label>
-          <label><input type="checkbox" id="show-plate" checked> 底板・ゴム足・磁石</label>
+          <label><input type="checkbox" id="show-case" checked> トップケース</label>
+          <label><input type="checkbox" id="show-plate" checked> ボトムプレート・ゴム足・磁石</label>
           <label><input type="checkbox" id="show-screw" checked> ネジ・インサート</label>
           <label><input type="checkbox" id="show-pcb" checked> 基板・部品</label>
           <label><input type="checkbox" id="show-keys" checked> キーキャップ</label>
@@ -168,7 +168,7 @@ a { color: var(--pcb); }
     </div>
     <p class="note">ドラッグで回転、ピンチで拡大。チェックを外すと中が見える。</p>
     <figure class="section-fig">
-      <svg viewBox="0 0 980 312" role="img" aria-label="ネジのまわりの断面図。カバーの外側の壁と一体の柱にインサートを接着し、底板の穴から入れたネジをインサートに締める。基板は柱のまわりを切り欠く。ネジの頭は底板の裏から出るが、ゴム足より低い">
+      <svg viewBox="0 0 980 312" role="img" aria-label="ネジのまわりの断面図。トップケースの外側の壁と一体の柱にインサートを接着し、ボトムプレートの穴から入れたネジをインサートに締める。基板は柱のまわりを切り欠く。ネジの頭はボトムプレートの裏から出るが、ゴム足より低い">
         <style>
           .sf-t { font: 13px var(--font-body); fill: var(--ink); }
           .sf-s { font: 12px var(--font-body); fill: var(--muted); }
@@ -188,16 +188,16 @@ a { color: var(--pcb); }
         <rect x="518" y="192" width="142" height="80" rx="3" fill="var(--amber)" fill-opacity=".8"/>
         <line x1="140" y1="272" x2="680" y2="272" stroke="var(--ink)" stroke-width="2"/>
         <line x1="140" y1="244" x2="170" y2="244" stroke="var(--red)" stroke-width="1" stroke-dasharray="4 3"/>
-        <path class="sf-l" d="M664 60 H700"/><text class="sf-t" x="706" y="64">カバー（樹脂）の上面 1.0 mm</text>
+        <path class="sf-l" d="M664 60 H700"/><text class="sf-t" x="706" y="64">トップケース（樹脂）の上面 1.0 mm</text>
         <path class="sf-l" d="M384 120 H700"/><text class="sf-t" x="706" y="124">外側の壁と一体の柱 φ6（入口は面取り）</text>
         <path class="sf-l" d="M324 100 H352 V140 H700"/><text class="sf-t" x="706" y="144">M2 インサート φ3 × 3（エポキシで接着）</text>
         <path class="sf-l" d="M304 72 H340 V96 H700" /><text class="sf-t" x="706" y="100">穴の奥の段（インサートがここで止まる）</text>
         <path class="sf-l" d="M664 176 H700"/><text class="sf-t" x="706" y="180">基板 0.8 mm（柱のまわりを切り欠く）</text>
-        <path class="sf-l" d="M480 202 H500 V214 H700"/><text class="sf-t" x="706" y="218">基板の下 0.5 mm（底板の柱で受ける）</text>
-        <path class="sf-l" d="M480 228 H500 V236 H700"/><text class="sf-t" x="706" y="240">底板 PETG 0.8 mm（φ2.2 の穴）</text>
+        <path class="sf-l" d="M480 202 H500 V214 H700"/><text class="sf-t" x="706" y="218">基板の下 0.5 mm（ボトムプレートの柱で受ける）</text>
+        <path class="sf-l" d="M480 228 H500 V236 H700"/><text class="sf-t" x="706" y="240">ボトムプレート PETG 0.8 mm（φ2.2 の穴）</text>
         <path class="sf-l" d="M664 260 H700"/><text class="sf-t" x="706" y="264">ゴム足 φ7.9 × 2.2（0.9 mm 出る）</text>
         <text class="sf-t" x="706" y="296">机</text>
-        <text class="sf-s" x="20" y="64">カバーの外面</text>
+        <text class="sf-s" x="20" y="64">トップケースの外面</text>
         <path class="sf-l" d="M100 70 V90 H160"/>
         <path class="sf-l" d="M184 262 H120"/><text class="sf-s" x="12" y="266">スリムヘッド M2 × 4</text>
         <text class="sf-s" x="12" y="284">頭は裏の面（赤い点線）から約 0.6 mm 出る（未確認）。ゴム足より低い</text>
@@ -214,11 +214,11 @@ a { color: var(--pcb); }
       <div class="part"><dt>キーキャップ</dt><dd class="v">透明 PETG を自分で印刷</dd><dd class="s">16 × 16 × 2.25 mm（純正と同じ外形）。F・J は天面に溝</dd></div>
       <div class="part"><dt>マイコン</dt><dd class="v">XIAO nRF52840 Plus × 2</dd><dd class="s">ZMK の無線分割。窓から見える</dd></div>
       <div class="part"><dt>電池</dt><dd class="v">LiPo 200 mAh × 2</dd><dd class="s">HXJN 302035（20 × 36 × 3 mm）。電源スイッチなし</dd></div>
-      <div class="part"><dt>カバー</dt><dd class="v">PETG（自分で印刷）</dd><dd class="s">Bambu Lab P2S。天面 1.0 mm。キーごとに穴</dd></div>
-      <div class="part"><dt>底板</dt><dd class="v">PETG 0.8 mm（自分で印刷）</dd><dd class="s">上に高さ 1.1 mm の柱 25 本と、ゴム足・磁石のまわりの輪を一体で刷り、基板を受ける。基板には何も貼らない。重ねる磁石は刷る途中で中に埋める。下に出るのはゴム足とネジの頭</dd></div>
+      <div class="part"><dt>トップケース</dt><dd class="v">PETG（自分で印刷）</dd><dd class="s">Bambu Lab P2S。天面 1.0 mm。キーごとに穴</dd></div>
+      <div class="part"><dt>ボトムプレート</dt><dd class="v">PETG 0.8 mm（自分で印刷）</dd><dd class="s">上に高さ 1.1 mm の柱 25 本と、ゴム足・磁石のまわりの輪を一体で刷り、基板を受ける。基板には何も貼らない。重ねる磁石は刷る途中で中に埋める。下に出るのはゴム足とネジの頭</dd></div>
       <div class="part"><dt>ネジ</dt><dd class="v">M2 × 4 スリムヘッド × 4</dd><dd class="s">外側の壁の柱へ。遊舎工房の頭の低いネジ</dd></div>
-      <div class="part"><dt>ゴム足</dt><dd class="v">φ7.9 × 5 か所</dd><dd class="s">手元の 3M しっかりつくクッションゴム CS-01（φ7.9 × 2.2）を底板の下のくぼみの天井に貼り、0.9 mm 出る</dd></div>
-      <div class="part"><dt>磁石</dt><dd class="v">φ3 × 1.5 mm（N52）× 16</dd><dd class="s">横につなぐ用が片側 2 個（カバーを刷る途中で奥の壁の中に埋める、1 組約 60 gf）、底どうしを重ねる用が片側 6 個（底板を刷る途中で中に埋める、重ねる力は計算で約 175 gf）。横につなぐ用は左が N、右が S を外へ向ける。重ねたときも左右で引き合い、反発しない</dd></div>
+      <div class="part"><dt>ゴム足</dt><dd class="v">φ7.9 × 5 か所</dd><dd class="s">手元の 3M しっかりつくクッションゴム CS-01（φ7.9 × 2.2）をボトムプレートの下のくぼみの天井に貼り、0.9 mm 出る</dd></div>
+      <div class="part"><dt>磁石</dt><dd class="v">φ3 × 1.5 mm（N52）× 16</dd><dd class="s">横につなぐ用が片側 2 個（トップケースを刷る途中で奥の壁の中に埋める、1 組約 60 gf）、底どうしを重ねる用が片側 6 個（ボトムプレートを刷る途中で中に埋める、重ねる力は計算で約 175 gf）。横につなぐ用は左が N、右が S を外へ向ける。重ねたときも左右で引き合い、反発しない</dd></div>
     </dl>
   </section>
 
@@ -244,8 +244,8 @@ a { color: var(--pcb); }
       <tr><td>PG1316S 25gf（CPG1316S01D02-01）<span class="sub"><a href="https://shop.beekeeb.com/products/pg1316s-25gf" target="_blank" rel="noopener">beekeeb</a> 5 個 $3.30 × 8 = $26.40（2026-12-19）。基板の部品と同じ型番。LCSC には無い</span></td><td class="num">40</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
       <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。先に内側の寸法を 0.05 mm ずつ変えた試し片 7 個 <span class="path">build/keycaps_fdm/coupon.stl</span> を刷り、スイッチにはめて決める</span></td><td class="num">40</td><td><span class="chip warn">スイッチ待ち</span></td></tr>
       <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
-      <tr><td>上面カバー（透明 PETG）<span class="sub">自分の Bambu Lab P2S で、キーキャップと同じ透明 PETG で印刷（12/20 に決定。左右で約 27 g）。先に角の試し片 <span class="path">build/case/case_left_coupon.stl</span> を刷って測る（横につなぐ磁石の部屋 1 つ入り。止まったら磁石を立てて入れる）</span></td><td class="num">各 1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
-      <tr><td>底板（透明 PETG）<span class="sub">自分の P2S で、カバーと同じ透明 PETG で印刷（12/20 に決定。左右で約 21 g）。柱付きの角の試し片 <span class="path">build/case/plate_left_coupon.stl</span> をカバーの試し片と重ね、基板をはさんで確かめる</span></td><td class="num">各 1</td><td><span class="chip warn">試し片から</span></td></tr>
+      <tr><td>トップケース（透明 PETG）<span class="sub">自分の Bambu Lab P2S で、キーキャップと同じ透明 PETG で印刷（12/20 に決定。左右で約 27 g）。先に角の試し片 <span class="path">build/case/case_left_coupon.stl</span> を刷って測る（横につなぐ磁石の部屋 1 つ入り。止まったら磁石を立てて入れる）</span></td><td class="num">各 1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
+      <tr><td>ボトムプレート（透明 PETG）<span class="sub">自分の P2S で、トップケースと同じ透明 PETG で印刷（12/20 に決定。左右で約 21 g）。柱付きの角の試し片 <span class="path">build/case/plate_left_coupon.stl</span> をトップケースの試し片と重ね、基板をはさんで確かめる</span></td><td class="num">各 1</td><td><span class="chip warn">試し片から</span></td></tr>
       <tr><td>XIAO nRF52840 Plus<span class="sub"><a href="https://shop.yushakobo.jp/products/10946" target="_blank" rel="noopener">遊舎工房</a> ¥2,200 × 2 = ¥4,400。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
       <tr><td>電池 HXJN 302035<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CKRC99K6" target="_blank" rel="noopener">Amazon</a> ¥1,880（1 個）× 2 = ¥3,760。保護基板付き。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
       <tr><td>ネオジム磁石 N52 φ3 × 1.5 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B003JTGZNU" target="_blank" rel="noopener">Amazon</a> ハイキューパーツ MGN3015 10 個入り ¥446 × 2 = ¥892。公差とメッキはページに無い。横につなぐ用 4 ＋ 重ねる用 12</span></td><td class="num">16</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
@@ -263,28 +263,28 @@ a { color: var(--pcb); }
     <h2>はまる所</h2>
     <div class="table"><table>
       <tr><th>はまる所</th><th>すき間</th><th>判定</th></tr>
-      <tr><td>基板 ↔ カバーの壁</td><td class="num">0.6 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
-      <tr><td>基板 ↔ カバーの縁・底板の柱</td><td class="num">縁が 0.1 食い込む</td><td><span class="chip warn">試し片で確認</span></td></tr>
-      <tr><td>キーキャップ ↔ カバーの穴</td><td class="num">0.5 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>基板 ↔ トップケースの壁</td><td class="num">0.6 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>基板 ↔ トップケースの縁・ボトムプレートの柱</td><td class="num">縁が 0.1 食い込む</td><td><span class="chip warn">試し片で確認</span></td></tr>
+      <tr><td>キーキャップ ↔ トップケースの穴</td><td class="num">0.5 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>キーキャップ ↔ 隣・壁</td><td class="num">2.0 / 3.0</td><td><span class="chip ok">足りる</span></td></tr>
-      <tr><td>XIAO ↔ カバーの窓</td><td class="num">0.8</td><td><span class="chip ok">足りる</span></td></tr>
+      <tr><td>XIAO ↔ トップケースの窓</td><td class="num">0.8</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>USB-C のプラグ ↔ 奥の壁</td><td class="num">0.63 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
-      <tr><td>インサート ↔ カバーの穴</td><td class="num">φ3.0 / φ3.2（CAD φ3.4）</td><td><span class="chip warn">試し片で確認</span></td></tr>
+      <tr><td>インサート ↔ トップケースの穴</td><td class="num">φ3.0 / φ3.2（CAD φ3.4）</td><td><span class="chip warn">試し片で確認</span></td></tr>
       <tr><td>基板の切り欠き ↔ 柱</td><td class="num">0.6</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>左右の合わせ目</td><td class="num">0.4 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>ネジの頭 ↔ 机</td><td class="num">ゴム足より約 0.3 低い</td><td><span class="chip warn">頭の高さを測る</span></td></tr>
-      <tr><td>ゴム足 ↔ 底板の窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
-      <tr><td>重ねる磁石 ↔ 底板の部屋</td><td class="num">0.15 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
-      <tr><td>横につなぐ磁石 ↔ カバーの奥の壁の部屋</td><td class="num">0.15 / 片側、皮 0.5</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>ゴム足 ↔ ボトムプレートの窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>重ねる磁石 ↔ ボトムプレートの部屋</td><td class="num">0.15 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>横につなぐ磁石 ↔ トップケースの奥の壁の部屋</td><td class="num">0.15 / 片側、皮 0.5</td><td><span class="chip warn">届いたら確認</span></td></tr>
       <tr><td>キーキャップ ↔ スイッチ</td><td class="num">試し片 7 種</td><td><span class="chip warn">スイッチが届いたら選ぶ</span></td></tr>
-      <tr><td>電池 ↔ 切り欠き・カバー</td><td class="num">0.5 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>電池 ↔ 切り欠き・トップケース</td><td class="num">0.5 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
     </table></div>
   </section>
 
   <section>
     <h2>残っていること</h2>
     <ul class="todo">
-            <li>プリンターが届いたら、カバーの試し片を PETG で刷って測る</li>
+            <li>プリンターが届いたら、トップケースの試し片を PETG で刷って測る</li>
       <li>マウス層を macjis で試し、速さを調整する</li>
       <li>基板が届いたら、ダイオードとスイッチを同じステンシルで塗り、ホットプレートで付ける（ダイオードは帯の側を 1 番パッドへ）</li>
       <li>届いたら測る: スイッチとキーキャップの高さ、電池、XIAO、フィルムの厚さ、ネジの頭の高さ（ゴム足の 0.9 mm より低いか）</li>
@@ -420,7 +420,7 @@ function cadNode(name, geom) {
   if (!materials[name]) {
     const [r, g, b] = data.colors[name];
     materials[name] = new THREE.MeshStandardMaterial({ color: new THREE.Color(r, g, b), roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
-    // 透明 PETG のカバーは半透明で描く（scene.json の opacity）
+    // 透明 PETG のトップケースは半透明で描く（scene.json の opacity）
     const opacity = (data.opacity || {})[name];
     if (opacity !== undefined) Object.assign(materials[name], { transparent: true, opacity, depthWrite: false });
   }

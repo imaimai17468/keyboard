@@ -5,7 +5,7 @@
 原点は打つときの奥・左の内側の角、x は右、y は手前、単位 mm。奥の辺が左右の合わせ目。
 - キーはキーキャップの囲みの左奥を、壁から case.joint_clear 離して置く
 - XIAO nRF52840 Plus は主のキーの内側に表向きで置き、USB-C を左右とも奥の壁に向ける
-- 電池は XIAO の手前、底板に直接置く。基板は電池の逃げを切り欠き、線は隣のパッド BT1 に付ける
+- 電池は XIAO の手前、ボトムプレートに直接置く。基板は電池の逃げを切り欠き、線は隣のパッド BT1 に付ける
 - ダイオードは主のキーでは手前、親指のキーでは奥に表向きで置く
 - col2row: スイッチのパッド 1 = 列、パッド 2 = ダイオードの陽極（2）、ダイオードの陰極（1）= 行
 """
@@ -32,7 +32,7 @@ NOTCH_CLEAR_MM = 0.5  # 電池と基板の切り欠きのすき間
 BAT_PAD_FROM_NOTCH_MM = 2.5
 BACK_CORNER_R_MM = 1.0
 KEY_TO_BATTERY_MM = 0.6
-KEY_TO_XIAO_MM = 3.0  # キーキャップと XIAO 基板の端の間。窓の間にカバーを残す
+KEY_TO_XIAO_MM = 3.0  # キーキャップと XIAO 基板の端の間。窓の間にトップケースを残す
 ANTENNA_KEEPOUT_MM = 7.0  # XIAO のアンテナの先に部品と配線を置かない長さ（macjis と同じ）
 COPPER_EDGE_MM = 0.5  # 銅箔と基板の端の距離（.kicad_pro の min_copper_edge_clearance と同じ）
 XIAO_COPPER_HALF_Y = 8.255 + 2.032 / 2  # XIAO の中心から端子のパッドの外側まで（y）

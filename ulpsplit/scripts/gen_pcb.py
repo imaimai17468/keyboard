@@ -108,7 +108,7 @@ def main() -> None:
             p1["x_mm"], p1["y_mm"], 0.0, pads=pads["BT1"])
 
     outline = json.loads(CONTOUR.read_text())[side]
-    # ネジはカバーの外側の壁にあり、基板は通らない（柱のまわりは contour が切り欠く）
+    # ネジはトップケースの外側の壁にあり、基板は通らない（柱のまわりは contour が切り欠く）
     pts = outline["pcb"]
     _outline(b, pts)
     _edge_keepout(b, pts, EDGE_KEEPOUT_MM)

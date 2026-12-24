@@ -24,7 +24,7 @@ from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
 TYPING_GAP_MM = 50.0  # 「打つとき」の左右のケース内側どうしの距離
 WHITE_SOLDER_MASK = (0.92, 0.92, 0.90)  # 白レジスト（2026-12-19 に使う人が選んだ）
-CLEAR_PETG = (0.84, 0.88, 0.90)  # 透明 PETG のカバーと底板（2026-12-20 に使う人が選んだ）
+CLEAR_PETG = (0.84, 0.88, 0.90)  # 透明 PETG のトップケースとボトムプレート（2026-12-20 に使う人が選んだ）
 CLEAR_PETG_OPACITY = 0.35
 
 
@@ -46,7 +46,7 @@ def carry_matrix(side: str, parts: dict, y_offset: float = 0.0) -> list[list[flo
 def stack_matrix(side: str, parts: dict) -> list[list[float]]:
     """底どうしを合わせて重ねる。左はキーが上、右は Y 軸まわりに 180° 回してキーが下。
     右の (x, y, z) → (W − x, y, −z) で左の外形と重なる（W は鏡写しの軸の 2 倍、foot_positions と同じ）。
-    ゴム足どうしが当たるので、底板どうしの間は 2 × ゴム足の出。下の右のキーの天面が Z ≈ 0 に来るよう持ち上げる。"""
+    ゴム足どうしが当たるので、ボトムプレートどうしの間は 2 × ゴム足の出。下の右のキーの天面が Z ≈ 0 に来るよう持ち上げる。"""
     iw, _ = inner_area(parts, "rotated")
     fp = foot_proud(parts)
     dz = STACK_LIFT_MM
@@ -148,15 +148,15 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
         items = board_items(side, left_keys, parts)
         shp = contour(items, parts, side)
         shell = make_case(side, parts, items)
-        # カバーは透明 PETG（2026-12-20 に使う人が決めた）。FDM では層の筋ですりガラスのようになるので、半透明で表示する
+        # トップケースは透明 PETG（2026-12-20 に使う人が決めた）。FDM では層の筋ですりガラスのようになるので、半透明で表示する
         save(shell, f"case_{side}", CLEAR_PETG)
         scene["opacity"][f"case_{side}"] = CLEAR_PETG_OPACITY
-        save(make_plate(side, parts, items), f"plate_{side}", CLEAR_PETG)  # 底板も透明 PETG（2026-12-20）
+        save(make_plate(side, parts, items), f"plate_{side}", CLEAR_PETG)  # ボトムプレートも透明 PETG（2026-12-20）
         scene["opacity"][f"plate_{side}"] = CLEAR_PETG_OPACITY
         save(Pos(0, 0, pcb_top - pcb_t) * extrude(shp["pcb"], pcb_t), f"pcb_{side}", WHITE_SOLDER_MASK)
         inst = [{"asset": f"case_{side}", "m": _place(0, 0, 0)}, {"asset": f"plate_{side}", "m": _place(0, 0, 0)},
                 {"asset": f"pcb_{side}", "m": _place(0, 0, 0)}]
-        # 頭の座面は底板の裏の面
+        # 頭の座面はボトムプレートの裏の面
         for sx, sy in screw_positions(items, parts, shp):
             inst.append({"asset": "screw", "m": _place(sx, sy, 0)})
             inst.append({"asset": "screw_insert", "m": _place(sx, sy, INSERT_Z0)})

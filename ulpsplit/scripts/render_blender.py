@@ -3,7 +3,7 @@
 使い方（Blender を開かずに動く）:
   /Applications/Blender.app/Contents/MacOS/Blender -b -P ulpsplit/scripts/render_blender.py -- [出力.png] [サンプル数] [解像度の倍率] [overview|close|switch|side] [濁り] [room|studio] [typing|carry] [clear|black]
 3D 表示と同じ build/viewer/ の STL と scene.json（打つときの配置）を読む。先に export_3d.py を動かしておく。
-カバー・底板・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
+トップケース・ボトムプレート・キーキャップは透明 PETG を FDM で刷ったもの（すりガラスのような半透明）として描き、
 側面に 0.2 mm の層の筋、天面にテクスチャー PEI の細かいでこぼこを付ける。
 XIAO・スイッチ・電池は 3D 表示用の箱ではなく、ここで細かい形（基板、シールド、USB-C、端子、リード線など）を作る。
 配置は typing（打つとき）が標準で、carry にすると横につないで iPad mini の画面に載せる（side の画角で厚みが分かる）。iPad mini もここで細かい形を作る。
@@ -29,7 +29,7 @@ VIEW = argv[3] if len(argv) > 3 else "overview"  # close は左手の XIAO の�
 HAZE = float(argv[4]) if len(argv) > 4 else 200.0  # 中の濁りの強さ。60 で弱く、800 でほぼ乳白色
 ROOM = (argv[5] if len(argv) > 5 else "room") == "room"  # room: 部屋の木の机と窓の光。studio: 黒い机と小さな照明
 POSE = argv[6] if len(argv) > 6 else "typing"  # typing: 打つときの配置。carry: 横につないで iPad mini の画面に載せる
-FIL = argv[7] if len(argv) > 7 else "clear"  # clear: 透明 PETG。black: カバー・底板・キーキャップを黒 PETG にする
+FIL = argv[7] if len(argv) > 7 else "clear"  # clear: 透明 PETG。black: トップケース・ボトムプレート・キーキャップを黒 PETG にする
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -337,7 +337,7 @@ def switch_box_mesh():
 
 
 def battery_mesh(pad_dir):
-    """HXJN 302035（20 × 36 × 3 mm）。原点は電池の真ん中の下（底板の上面に置く）。
+    """HXJN 302035（20 × 36 × 3 mm）。原点は電池の真ん中の下（ボトムプレートの上面に置く）。
     リード線は奥（-y）の端から出て、主基板の BT1（電池の切り欠きの外 2.5 mm、pad_dir の側）に付ける。"""
     w, l, t = 20.0, 36.0, 3.0
     p = Part("battery")
@@ -505,7 +505,7 @@ bpy.ops.mesh.primitive_plane_add(size=3, location=(center.x, center.y, floor_z))
 desk = bpy.context.object
 if ROOM:  # 部屋の木の机
     desk.data.materials.append(wood("desk oak"))
-else:  # 黒に近いマットな板（白い基板と半透明のカバーが浮かぶように）
+else:  # 黒に近いマットな板（白い基板と半透明のトップケースが浮かぶように）
     dm = principled("desk", (0.035, 0.035, 0.038), rough=0.85)
     next(n for n in dm.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0.25
     desk.data.materials.append(dm)
@@ -534,7 +534,7 @@ def area(name, loc, power, size_m, color=(1, 1, 1), size_y=None):
 
 if ROOM:
     # 光: 左奥の大きな窓 1 つと、部屋の壁から返るやわらかい光。光る面が大きいほど、
-    # カバーやキャップに映る光の点が広く薄くなって、反射が目立たなくなる
+    # トップケースやキャップに映る光の点が広く薄くなって、反射が目立たなくなる
     bg.inputs["Color"].default_value = (0.95, 0.9, 0.82, 1)
     bg.inputs["Strength"].default_value = 0.3
     area("window", (center.x - 1.0, center.y - 0.1, floor_z + 0.8), 160, 1.6, (1.0, 0.97, 0.92), size_y=1.2)

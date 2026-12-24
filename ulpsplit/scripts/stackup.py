@@ -19,7 +19,7 @@ BATTERY_ALLOWANCE_MM = 0.3  # 電池の下の絶縁テープと膨らみの分
 
 
 def stackup(p: dict[str, dict[str, float]]) -> dict[str, float]:
-    # 基板と底板の間には裏面部品と絶縁材の逃げがある。電池は底板に直接置く
+    # 基板とボトムプレートの間には裏面部品と絶縁材の逃げがある。電池はボトムプレートに直接置く
     board = p["pcb"]["underside_clear"] + p["pcb"]["t"]
     key = board + p["ulp"]["height_above_pcb"] + p["keycap"]["top_above_switch"] + p["keycap"]["homing_bump_h"]
     xiao = board + p["xiao"]["h_total"]

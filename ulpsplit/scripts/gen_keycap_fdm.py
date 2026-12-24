@@ -2,7 +2,7 @@
 """Kailh PG1316S 用のキーキャップを、自分の FDM プリンター（Bambu Lab P2S、0.4 mm ノズル、透明 PETG）で刷る形にする。
 
 2026-12-19 に使う人が、市販品（holykeebs）を買わずに自分で印刷すると決めた。外形と高さは純正
-（Kailh BSPG1316S-06003、https://docs.holykeebs.com/datasheets/PG1316_1U.pdf）と同じにして、カバーの穴と
+（Kailh BSPG1316S-06003、https://docs.holykeebs.com/datasheets/PG1316_1U.pdf）と同じにして、トップケースの穴と
 本体の厚さを変えない。純正がスイッチをつかむ細い突起（厚さ約 0.2 mm）は 0.4 mm のノズルでは刷れないので、
 突起は付けず、内側の壁でスイッチの上の板を直接つかむ。
 

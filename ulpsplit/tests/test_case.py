@@ -38,7 +38,7 @@ def _shp(side):
 
 def test_zlevels_stack_up():
     assert Z["plate_t"] == pytest.approx(0.8)
-    assert Z["pcb_top"] == pytest.approx(0.8 + 1.1 + 0.8)  # 底板 ＋ 柱（磁石を埋める高さ）＋ 基板
+    assert Z["pcb_top"] == pytest.approx(0.8 + 1.1 + 0.8)  # ボトムプレート ＋ 柱（磁石を埋める高さ）＋ 基板
     assert Z["deck_bot"] >= 0.8 + PARTS["battery"]["t"] + 0.3 - 1e-9  # 電池の上にふくらみの分
     assert Z["deck_top"] == pytest.approx(Z["deck_bot"] + 1.0)
 
@@ -55,7 +55,7 @@ def test_size_within_ipad_half(shells):
         limit_y = max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + (TONGUE[2] if side == "left" else 0.0)
         assert bb.size.Y <= limit_y + 0.01
         assert bb.max.Z == pytest.approx(Z["deck_top"])
-        assert bb.min.Z == pytest.approx(Z["plate_t"])  # カバーは底板の上に載り、下へは回り込まない
+        assert bb.min.Z == pytest.approx(Z["plate_t"])  # トップケースはボトムプレートの上に載り、下へは回り込まない
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
@@ -87,11 +87,11 @@ def test_battery_and_xiao_clear(shells, side):
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_keycaps_move_freely(shells, side):
-    """キーキャップのスカートが全ストローク下がっても、上面カバーに当たらない。"""
+    """キーキャップのスカートが全ストローク下がっても、トップケースに当たらない。"""
     from contour import face_from_points
 
     k, switch = PARTS["keycap"], PARTS["ulp"]
-    # 16.15 mm の最大寸法に、カバーと基板の相対ずれ・開口の縮み 0.4 mm/辺を加える。
+    # 16.15 mm の最大寸法に、トップケースと基板の相対ずれ・開口の縮み 0.4 mm/辺を加える。
     width = k["w"] + k["size_tolerance"] + 0.8
     depth = k["d"] + k["size_tolerance"] + 0.8
     pressed_bottom = (Z["pcb_top"] + switch["height_above_pcb"] + k["top_above_switch"]
@@ -109,7 +109,7 @@ def test_keycaps_move_freely(shells, side):
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_usb_plug_reaches_receptacle(shells, plates, side):
-    """ケーブルの根元が、底板を取り付けた状態でコネクタの入口まで通る。"""
+    """ケーブルの根元が、ボトムプレートを取り付けた状態でコネクタの入口まで通る。"""
     x = board_items(side, LEFT, PARTS)["xiao"]
     zc = Z["pcb_top"] + PARTS["xiao"]["h_total"] - USB_H / 2
     # 樹脂の造形誤差 0.2 mm と XIAO のはんだ付けずれ 0.3 mm を見込む。
@@ -127,7 +127,7 @@ def test_usb_plug_reaches_receptacle(shells, plates, side):
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_usb_notch_leaves_no_thin_strip_below(shells, side):
-    """USB-C の切り欠きの下に、刷れない薄い壁を残さない（底板の上面まで切り抜く）。"""
+    """USB-C の切り欠きの下に、刷れない薄い壁を残さない（ボトムプレートの上面まで切り抜く）。"""
     x = board_items(side, LEFT, PARTS)["xiao"]
     zc = Z["pcb_top"] + PARTS["xiao"]["h_total"] - USB_H / 2
     plug_bottom = zc - 6.5 / 2
@@ -178,7 +178,7 @@ def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_plate_follows_the_cover_outline(shells, plates, side):
-    """裏から見て、カバーの外周まで底板が届く（合わせ目の凸を除く）。"""
+    """裏から見て、トップケースの外周までボトムプレートが届く（合わせ目の凸を除く）。"""
     c, p = shells[side].bounding_box(), plates[side].bounding_box()
     assert p.min.X == pytest.approx(c.min.X, abs=0.01)
     assert p.max.X == pytest.approx(c.max.X, abs=0.01)
@@ -187,8 +187,8 @@ def test_plate_follows_the_cover_outline(shells, plates, side):
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_rubber_feet_sit_in_plate_pockets_without_touching_the_pcb(plates, side):
-    """ゴム足は底板の下から掘ったくぼみの天井に貼り、基板には貼らない。くぼみのまわりの輪は基板の裏まで立ち、
-    基板の裏の空いている所に触れる。重ねる磁石・ネジの頭・電池の下には掛からず、足が囲む範囲に底板の重心が入る。"""
+    """ゴム足はボトムプレートの下から掘ったくぼみの天井に貼り、基板には貼らない。くぼみのまわりの輪は基板の裏まで立ち、
+    基板の裏の空いている所に触れる。重ねる磁石・ネジの頭・電池の下には掛からず、足が囲む範囲にボトムプレートの重心が入る。"""
     import numpy as np
 
     from gen_case import (FOOT_BOSS_D, FOOT_CEIL_T, FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, RUBBER_T, _hull_points,
@@ -238,7 +238,7 @@ def test_rubber_feet_sit_in_plate_pockets_without_touching_the_pcb(plates, side)
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_screw_heads_rest_on_the_plate_below_the_feet(plates, side):
-    """スリムヘッドの頭は底板の裏に当たる（座面が窓や縁に掛からない）。頭はゴム足より低く、机と画面に触れない。"""
+    """スリムヘッドの頭はボトムプレートの裏に当たる（座面が窓や縁に掛からない）。頭はゴム足より低く、机と画面に触れない。"""
     from gen_case import FDM_HOLE_COMP, SCREW_HEAD_D, SCREW_HEAD_H, foot_proud, plate_face
 
     assert SCREW_HEAD_H < foot_proud(PARTS) - 0.05
@@ -275,7 +275,7 @@ def test_shell_has_insert_holes(shells, side):
         assert (shells[side] & mouth).volume < 1e-9
         skin = Pos(sx, sy, Z["deck_top"] - INSERT_TOP_SKIN / 2) * Box(1.0, 1.0, INSERT_TOP_SKIN - 0.02)
         assert (shells[side] & skin).volume == pytest.approx(skin.volume)  # 上面に穴が抜けない
-        # M2 × 4 のスリムヘッド: 座面は底板の裏。先は穴の中に収まり、インサートに 2 mm 以上かかる
+        # M2 × 4 のスリムヘッド: 座面はボトムプレートの裏。先は穴の中に収まり、インサートに 2 mm 以上かかる
         tip = SCREW_L
         assert tip < Z["deck_top"] - INSERT_TOP_SKIN
         assert tip - INSERT_Z0 >= 2.0
@@ -328,7 +328,7 @@ def test_side_magnets_are_sealed_inside_the_back_wall(shells, side):
         assert vol(Pos(x, ym, zm) * Box(w - 0.02, y1 - y0 - 0.02, z1 - z0 - 0.02) & shells[side]) < 1e-6  # 部屋は空
         assert solid(Pos(x, (-back_t + y0) / 2, zm) * Box(w, SIDE_MAGNET_SKIN - 0.02, z1 - z0))  # 皮
         assert solid(Pos(x, y1 + 0.5, zm) * Box(w, 0.98, z1 - z0))  # 内側
-        assert solid(Pos(x, ym, z0 - 0.25) * Box(w, y1 - y0, 0.48))  # 刷るときのふた（カバーの下の端の側）
+        assert solid(Pos(x, ym, z0 - 0.25) * Box(w, y1 - y0, 0.48))  # 刷るときのふた（トップケースの下の端の側）
         assert solid(Pos(x, ym, z1 + 0.25) * Box(w, y1 - y0, 0.48))  # 刷るときの床（天面の側）
         assert solid(Pos(x - w / 2 - 0.5, ym, zm) * Box(0.98, y1 - y0, z1 - z0))
         assert solid(Pos(x + w / 2 + 0.5, ym, zm) * Box(0.98, y1 - y0, z1 - z0))
@@ -339,7 +339,7 @@ def test_side_magnets_are_sealed_inside_the_back_wall(shells, side):
 
 
 def test_cover_coupon_contains_one_side_magnet_room():
-    """カバーの試し片は横につなぐ磁石の部屋を 1 つ、まるごと含み、底板の試し片と同じ範囲で切る。"""
+    """トップケースの試し片は横につなぐ磁石の部屋を 1 つ、まるごと含み、ボトムプレートの試し片と同じ範囲で切る。"""
     from gen_case import make_coupon, make_plate_coupon, side_magnet_positions, side_magnet_room
 
     items = board_items("left", LEFT, PARTS)
@@ -379,7 +379,7 @@ def test_joined_halves_fit_on_the_ipad(shells, plates, side):
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_stack_magnets_are_sealed_inside_the_plate(plates, side):
-    """重ねる磁石は底板の中の閉じた部屋に入り（刷る途中で止めて入れる）、基板には貼らない。部屋の下に床、上にふたがあり、
+    """重ねる磁石はボトムプレートの中の閉じた部屋に入り（刷る途中で止めて入れる）、基板には貼らない。部屋の下に床、上にふたがあり、
     ふたの上の面は基板の裏の高さ。ゴム足・ネジ・電池・基板の裏のパッドから離れている。"""
     from gen_case import (FOOT_BOSS_D, FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, STACK_MAGNET_CAP, STACK_MAGNET_FLOOR,
                           STACK_MAGNET_N, stack_magnet_boss_d, stack_magnet_pause_z, stack_magnet_proud,
@@ -431,8 +431,8 @@ def test_stacked_magnets_and_feet_face_each_other():
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_floor_posts_carry_the_pcb_under_the_lip(shells, plates, side):
-    """底板の柱（クッション材の代わり）は基板の裏の高さまで立ち、基板の裏のパッド・穴、電池、ゴム足と磁石の窓、
-    ネジを避ける。縁の柱はカバーの縁の真下にあり、基板の縁を縁と柱ではさむ。"""
+    """ボトムプレートの柱（クッション材の代わり）は基板の裏の高さまで立ち、基板の裏のパッド・穴、電池、ゴム足と磁石の窓、
+    ネジを避ける。縁の柱はトップケースの縁の真下にあり、基板の縁を縁と柱ではさむ。"""
     from gen_case import (FLOOR_POST_D, FOOT_BOSS_D, FOOT_PAD_GAP, floor_post_positions, stack_magnet_boss_d)
     from netlist import switch_locator_holes
 

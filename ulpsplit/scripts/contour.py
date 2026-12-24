@@ -29,7 +29,7 @@ KEY_OPEN_CLEAR = 0.5  # 上面の開口とキーキャップのすき間
 XIAO_WINDOW_CLEAR = 0.8  # 上面の XIAO の窓と XIAO のすき間
 BOSS_D = 6.0  # ネジの柱。M2 のインサート（外径 3 × 長さ 3 mm、macjis の残り）を φ3.2 の穴にエポキシで接着する
 INSERT_HOLE_D = 3.2
-HOLE_WALL = 0.8  # インサートの穴とカバーの外面の間に残す肉
+HOLE_WALL = 0.8  # インサートの穴とトップケースの外面の間に残す肉
 BACK_BOSS_CLEAR = 0.6  # 柱（壁から内側へふくらむ）と基板の切り欠きのすき間
 PART_CLEAR = 0.3  # 基板の切り欠きと部品（スイッチ・ダイオード・XIAO・電池）の距離
 DIODE_PAD = (4.6, 1.4)
@@ -141,7 +141,7 @@ def _left(items: dict, parts: dict) -> dict:
     outer = outer_with_back(case_profile, parts)
     d = {"cavity": cavity, "pcb": pcb, "outer": outer, "profile": case_profile,
          "opening": opening, "screw_keepout": screw_keepout}
-    # ネジはすべてカバーの外側の壁に置き、柱を内側へふくらませる。基板は柱のまわりを切り欠く
+    # ネジはすべてトップケースの外側の壁に置き、柱を内側へふくらませる。基板は柱のまわりを切り欠く
     d["screws"] = _find_screws(items, parts, d)
     for sx, sy in d["screws"]:
         pcb = _fuse((pcb - Pos(sx, sy) * Circle(BOSS_D / 2 + BACK_BOSS_CLEAR)).faces())
@@ -216,14 +216,14 @@ def _dist_to_poly(px, py, poly):
 
 
 def screw_positions(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:
-    """上面カバーと底板を留めるネジ（contour が決めた位置）。"""
+    """トップケースとボトムプレートを留めるネジ（contour が決めた位置）。"""
     return list(shp["screws"])
 
 
 def _find_screws(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:
     """左手側の座標で、ネジ 4 本の位置を決める。キーの間には置かない（柱が入らず、ドライバーも通らない）。
     - 奥の壁に 2 本（左右の角にいちばん近い所）
-    - 手前の左右に 1 本ずつ: カバーの外周の内側で、インサートの穴の外に HOLE_WALL の肉が残り、
+    - 手前の左右に 1 本ずつ: トップケースの外周の内側で、インサートの穴の外に HOLE_WALL の肉が残り、
       柱がキーの開口・部品・鉄片の窓から離れる所のうち、左手前・右手前の角にいちばん近い所
     柱は外側の壁と一体にし、内側へふくらんだ分は基板を切り欠く。"""
     import numpy as np
@@ -271,7 +271,7 @@ def _find_screws(items: dict, parts: dict, shp: dict) -> list[tuple[float, float
            max((q for q in back if q[0] > mid), key=lambda q: q[0])]
     ok &= py >= (cb.min.Y + cb.max.Y) / 2
     cand = list(zip(px[ok], py[ok]))
-    # 左は左手前の角、右は右手前の角にいちばん近い所（底板の四隅を押さえる）
+    # 左は左手前の角、右は右手前の角にいちばん近い所（ボトムプレートの四隅を押さえる）
     left = [q for q in cand if q[0] <= mid]
     right = [q for q in cand if q[0] > mid]
     if left:

@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""左右のケース（上面カバー ＋ 底板）を作る。2026-11-29 に、使う人と決めた構造（案 A）。
+"""左右のケース（トップケース ＋ ボトムプレート）を作る。2026-11-29 に、使う人と決めた構造（案 A）。
 
-- 上面カバー（PETG、自分の Bambu Lab P2S で FDM 印刷。2026-11-30 に JLC3DP の樹脂から変更）: 壁と上面が一体。上面にはキーごとの開口と XIAO の窓を設け、
+- トップケース（PETG、自分の Bambu Lab P2S で FDM 印刷。2026-11-30 に JLC3DP の樹脂から変更）: 壁と上面が一体。上面にはキーごとの開口と XIAO の窓を設け、
   キーの間と電池の上を覆う。壁の内側の縁の出っ張り（LIP）で基板の縁を上から押さえる
-- 底板（PETG 0.8 mm、自分の P2S で FDM 印刷。2026-12-19 に JLCPCB の FR-4 から変更）: 外形は上面カバーの外周と同じ
+- ボトムプレート（PETG 0.8 mm、自分の P2S で FDM 印刷。2026-12-19 に JLCPCB の FR-4 から変更）: 外形はトップケースの外周と同じ
   （iPad 側の広い縁の下まで）。ネジ穴とゴム足・重ねる磁石の窓以外は閉じ、基板と電池の裏を覆う。上面に高さ 0.5 mm の
   柱（FLOOR_POST）を一体で刷り、基板をその上に載せる（2026-12-19 にクッション材をやめた。0.5 mm のシートが
-  遊舎工房・ふもっふに無く、使う人が底板側の柱を選んだ）。柱の間の 0.5 mm のすき間に、基板の裏のはんだの盛り上がりを逃がす
-- 基板は、底板の柱と上面カバーの縁の出っ張りではさむ。縁は LIP_PRESS だけ低く作り、ネジを締めると縁がたわんで
+  遊舎工房・ふもっふに無く、使う人がボトムプレート側の柱を選んだ）。柱の間の 0.5 mm のすき間に、基板の裏のはんだの盛り上がりを逃がす
+- 基板は、ボトムプレートの柱とトップケースの縁の出っ張りではさむ。縁は LIP_PRESS だけ低く作り、ネジを締めると縁がたわんで
   基板を柱に押し付ける（硬い柱は FDM の高さのずれを吸わないため）
-- ネジ（M2 タッピング）は底板の下から上面カバーへ。奥の厚い壁に 2 本、手前は部品を避けた所に 1〜2 本（contour.screw_positions）。
+- ネジ（M2 タッピング）はボトムプレートの下からトップケースへ。奥の厚い壁に 2 本、手前は部品を避けた所に 1〜2 本（contour.screw_positions）。
   手前のネジは基板の穴も通る
-- 電池は基板の切り欠きから底板の上に直接置く。上面は電池の上にふくらみの分（BAT_SWELL）を空ける
-- USB-C は奥の壁（合わせ目の側）。上も下も開いた切り欠き（下は底板がふさぐ）
+- 電池は基板の切り欠きからボトムプレートの上に直接置く。上面は電池の上にふくらみの分（BAT_SWELL）を空ける
+- USB-C は奥の壁（合わせ目の側）。上も下も開いた切り欠き（下はボトムプレートがふさぐ）
 - 合わせ目: 左の奥の面に凸（TONGUE）、右に凹（凸 ＋ すき間 JOINT_CLEAR）。凸凹と磁石の位置は左手側で決め、右は鏡写し。
   持ち歩くときは左右を 90° 回して奥の辺どうしを合わせる（右から見ると左を 180° 回した向き）
-- iPad 側の固定: 片方の長辺にある画面側の磁石に、鉄片を吸着させる。鉄片は底板の窓に入れてカバーの下面に貼り、
-  下面を底板の下面にそろえる（画面に最も近い所に置く）。磁石ではなく鉄にするのは、iPad の磁石と極の向きを
-  合わせる必要がなく、カバーの開閉を検知するセンサーを磁石で反応させないため
+- iPad 側の固定: 片方の長辺にある画面側の磁石に、鉄片を吸着させる。鉄片はボトムプレートの窓に入れてトップケースの下面に貼り、
+  下面をボトムプレートの下面にそろえる（画面に最も近い所に置く）。磁石ではなく鉄にするのは、iPad の磁石と極の向きを
+  合わせる必要がなく、トップケースの開閉を検知するセンサーを磁石で反応させないため
 
-座標は ulpsplit/scripts/netlist.py と同じ（上から見て x 右、y 手前、z 上、mm。z = 0 が底板の下面）。
+座標は ulpsplit/scripts/netlist.py と同じ（上から見て x 右、y 手前、z 上、mm。z = 0 がボトムプレートの下面）。
 書き出すときだけ physical() で y を反転して、実物の向き（右手系）にする（そのままだと鏡像）。
 
 usage: .venv/bin/python ulpsplit/scripts/gen_case.py ulpsplit/data/parts.json ulpsplit/data/layout_params.json ulpsplit/build/case
@@ -37,8 +37,8 @@ from build123d import Box, Circle, Cone, Cylinder, Kind, Plane, Pos, RectangleRo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
 
-PCB_FIT_ALLOWANCE = 0.2  # カバー側を片側 0.2 mm 広げ、基板外形には手を加えない
-# FDM の丸穴は小さく出来やすい。カバーに開ける丸穴（インサート、ネジの先の逃げ）だけ直径をこれだけ大きく切る。
+PCB_FIT_ALLOWANCE = 0.2  # トップケース側を片側 0.2 mm 広げ、基板外形には手を加えない
+# FDM の丸穴は小さく出来やすい。トップケースに開ける丸穴（インサート、ネジの先の逃げ）だけ直径をこれだけ大きく切る。
 # 試し片（case_left_coupon）を印刷して測り、合わせ直す
 FDM_HOLE_COMP = 0.2
 BAT_SWELL = 0.3  # 電池のふくらみに空ける分
@@ -53,22 +53,22 @@ USB_RELIEF_MM = 1.6  # 壁の内面から奥へ削り込み、プラグの樹脂
 TONGUE = (8.0, 33.0, JOINT_DEPTH_MM, 2.0)  # 1 つ目の凸の x の範囲（空洞の左端から）、出っ張り、高さ
 TONGUE_2 = (40.0, 65.0)  # 2 つ目の凸
 # 横につなぐ磁石: 奥の壁の中の部屋に閉じ込める（2026-12-24 に接着の穴から変更。使う人が皮 0.4 で決めた）。
-# カバーは天面を台に付けて刷るので、奥の面は縦に立つ。部屋の上の端まで刷ったところで止め、磁石を立てて落とし込む
+# トップケースは天面を台に付けて刷るので、奥の面は縦に立つ。部屋の上の端まで刷ったところで止め、磁石を立てて落とし込む
 SIDE_MAGNET_SKIN = 0.5  # 磁石と奥の面の間に残す皮。0.4 は線の幅 0.42 より細く、Bambu Studio が壁を作らず部屋が外に開いた（2026-12-24）。磁石の面どうし 1.4 mm で 1 組約 60 gf（計算）
 SIDE_MAGNET_CLEAR = 0.15  # 部屋と磁石のすき間（幅・奥行きは片側。上はこれ以上で層の境まで）
-COVER_LAYER = 0.2  # カバーの層の厚さ。部屋の下と上の端を層の境にそろえる
-# M2 のインサート（真鍮、外径 3 × 長さ 3 mm、macjis の残り）。カバーの柱の φ3.2 の穴に 5 分硬化エポキシで接着する。
+COVER_LAYER = 0.2  # トップケースの層の厚さ。部屋の下と上の端を層の境にそろえる
+# M2 のインサート（真鍮、外径 3 × 長さ 3 mm、macjis の残り）。トップケースの柱の φ3.2 の穴に 5 分硬化エポキシで接着する。
 # PETG なら熱圧入もできるが、使う人の判断で接着のままにした（2026-11-30）。穴は contour.INSERT_HOLE_D（φ3.2）に FDM_HOLE_COMP を足して切る。ネジは M2 × 4 の低頭皿小ねじ（MISUMI 0 番 1 種、頭 φ3.0 × 0.6）
 INSERT_D = 3.0
 INSERT_L = 3.0
-INSERT_Z0 = 1.0  # インサートの下の端（底板の下面から）。底板の上面から 0.2 mm 上
+INSERT_Z0 = 1.0  # インサートの下の端（ボトムプレートの下面から）。ボトムプレートの上面から 0.2 mm 上
 INSERT_TOP_SKIN = 0.5  # 穴の上に残す上面の厚さ
 TIP_RELIEF_D = 2.2  # インサートの上の段より奥の、ネジの先の逃げ。段（幅 0.5）でインサートが止まる
 INSERT_CHAMFER = 0.3  # 穴の入口の面取り（インサートを入れやすく）
 SCREW_L = 4.0
-PLATE_HOLE_D = 2.2  # 底板のネジ穴の仕上がり。FDM なので CAD では FDM_HOLE_COMP を足して切る
+PLATE_HOLE_D = 2.2  # ボトムプレートのネジ穴の仕上がり。FDM なので CAD では FDM_HOLE_COMP を足して切る
 # 遊舎工房のスリムヘッド小ねじ M2 × 4 黒（2026-12-19 に使う人が選んだ。遊舎工房に皿ねじが無いため）。
-# 底板は素通しの穴で、頭は底板の裏に当たって下に出る。頭の寸法は店のページに無く未確認なので、
+# ボトムプレートは素通しの穴で、頭はボトムプレートの裏に当たって下に出る。頭の寸法は店のページに無く未確認なので、
 # 一般的なスリムヘッドの値を仮に置き、届いたら測って直す。頭がゴム足（FOOT_PROUD）より低ければ、机と画面に触れない
 SCREW_HEAD_D = 3.8
 SCREW_HEAD_H = 0.6
@@ -77,7 +77,7 @@ SCREW_HEAD_H = 0.6
 # https://developer.apple.com/download/files/accessories/dimensional-drawings/ipad-mini-6th-generation.pdf
 IPAD_FRONT_MAGNETS = {"left": (130.52, 56.09, 12.0), "right": (130.80, 133.45, 5.0)}
 IPAD_EDGE_END_Y = 61.0  # 側縁の直線部分が親指側の斜辺につながる位置
-IPAD_WINDOW_W = 3.6  # 底板の鉄片の窓の幅。鉄片は片側 0.2 mm 小さく（3.2 mm 幅、長さは窓 − 0.4 mm、厚さ 0.8 mm）
+IPAD_WINDOW_W = 3.6  # ボトムプレートの鉄片の窓の幅。鉄片は片側 0.2 mm 小さく（3.2 mm 幅、長さは窓 − 0.4 mm、厚さ 0.8 mm）
 
 
 def zlevels(parts: dict) -> dict:
@@ -129,7 +129,7 @@ def side_magnet_room(parts: dict) -> dict:
 
 
 def side_magnet_pause_z(parts: dict) -> float:
-    """カバーを刷るとき、ここ（台からの高さ）まで刷って止まる。部屋の上の端。"""
+    """トップケースを刷るとき、ここ（台からの高さ）まで刷って止まる。部屋の上の端。"""
     return side_magnet_room(parts)["print_z"][1]
 
 
@@ -168,7 +168,7 @@ def _shell_left(side: str, parts: dict, li: dict):
         lip = lip - Pos(p["x_mm"], p["y_mm"], 0) * Box(4.0, 4.0, 20)
     shell = shell + lip
     # XIAO の窓の左右の角で、縁の上から天面の下までを埋める。窓で切った縁の端が空中に出て、刷ると糸を引いたため
-    # （2026-12-20、左のカバーで窓の右の角に糸が出た）。埋めると端は天面から下へ続く柱になり、裏返して刷っても宙に浮かない
+    # （2026-12-20、左のトップケースで窓の右の角に糸が出た）。埋めると端は天面から下へ続く柱になり、裏返して刷っても宙に浮かない
     x = li["xiao"]
     w2 = XIAO_W / 2 + XIAO_WINDOW_CLEAR
     back_lip = PCB_FIT_ALLOWANCE + c + LIP_W  # 奥の縁の幅（空洞の奥の辺から手前へ）
@@ -176,7 +176,7 @@ def _shell_left(side: str, parts: dict, li: dict):
         _rect(x["x_mm"] + w2, -2.0, x["x_mm"] + w2 + LIP_FILL_W, back_lip)
     fill_h = z["deck_bot"] - (z["pcb_top"] - LIP_PRESS) + 0.01
     shell = shell + Pos(0, 0, z["pcb_top"] - LIP_PRESS) * extrude(lip_outline & corners, fill_h)
-    # ネジの柱とインサートの穴。柱は外側の壁と一体で、底板から上面まで。外周からはみ出す分は削る
+    # ネジの柱とインサートの穴。柱は外側の壁と一体で、ボトムプレートから上面まで。外周からはみ出す分は削る
     top = z["deck_top"] - INSERT_TOP_SKIN
     for sx, sy in screw_positions(li, parts, shp):
         boss = Pos(sx, sy, (z["plate_t"] + z["deck_bot"]) / 2 + 0.01) * Cylinder(BOSS_D / 2, z["deck_bot"] - z["plate_t"] + 0.02)
@@ -192,8 +192,8 @@ def _shell_left(side: str, parts: dict, li: dict):
     x = li["xiao"]
     zc = z["pcb_top"] + parts["xiao"]["h_total"] - USB_H / 2
     back_t = wall + JOINT_DEPTH_MM + c
-    # 下も底板まで切り抜く。プラグの下に残る壁は 0.36 mm で 2 層より薄く、刷るとぺらぺらの帯になるため（2026-12-20）。
-    # 下は底板がふさぐ
+    # 下もボトムプレートまで切り抜く。プラグの下に残る壁は 0.36 mm で 2 層より薄く、刷るとぺらぺらの帯になるため（2026-12-20）。
+    # 下はボトムプレートがふさぐ
     z_lo = z["plate_t"] - 1.0
     y_out, y_in = -back_t - 1.0, USB_RELIEF_MM
     z_hi = z["deck_top"] + 1.0
@@ -223,7 +223,7 @@ def _cover_outer(parts: dict, shp: dict):
 
 
 def _ipad_window(side: str, parts: dict, core_outline):
-    # 合体時はケースの奥辺が iPad の長手方向の中央に来る。右カバーの形は後で x 方向に反転する。
+    # 合体時はケースの奥辺が iPad の長手方向の中央に来る。右トップケースの形は後で x 方向に反転する。
     bb = core_outline.bounding_box()
     magnet_x, magnet_y, length = IPAD_FRONT_MAGNETS[side]
     x = (bb.min.X + bb.max.X) / 2 + magnet_x - parts["ipad"]["w"] / 2
@@ -237,7 +237,7 @@ def _in_side(side: str, parts: dict, face):
 
 
 def cover_outline(side: str, parts: dict, items: dict):
-    """上面カバーの外周（合わせ目の凸を除く）。底板の外形もこれ。"""
+    """トップケースの外周（合わせ目の凸を除く）。ボトムプレートの外形もこれ。"""
     from contour import contour
 
     li = _left_items(side, items, parts)
@@ -245,7 +245,7 @@ def cover_outline(side: str, parts: dict, items: dict):
 
 
 def ipad_windows(side: str, parts: dict, items: dict):
-    """底板の鉄片の窓（side の座標）。"""
+    """ボトムプレートの鉄片の窓（side の座標）。"""
     from contour import contour
 
     li = _left_items(side, items, parts)
@@ -253,7 +253,7 @@ def ipad_windows(side: str, parts: dict, items: dict):
 
 
 def make_case(side: str, parts: dict, items: dict):
-    """上面カバー（side の座標）。"""
+    """トップケース（side の座標）。"""
     z = zlevels(parts)
     li = _left_items(side, items, parts)
     shell = _shell_left(side, parts, li)
@@ -278,7 +278,7 @@ COUPON_MARGIN = 4.0  # 試し片を切り出す範囲の余白
 
 def _coupon_box(parts: dict, items: dict):
     """試し片を切り出す範囲（左手側の座標）。XIAO の窓・USB-C の穴・奥のネジの柱 1 本・隣の主キーの開口に加え、
-    横につなぐ磁石の部屋 1 つを含む（2026-12-24 に使う人が入れると決めた）。カバーと底板で同じ範囲。"""
+    横につなぐ磁石の部屋 1 つを含む（2026-12-24 に使う人が入れると決めた）。トップケースとボトムプレートで同じ範囲。"""
     from contour import contour, screw_positions
 
     z = zlevels(parts)
@@ -295,38 +295,38 @@ def _coupon_box(parts: dict, items: dict):
 
 
 def make_coupon(parts: dict, items: dict):
-    """左のカバーから、XIAO の窓・USB-C の穴・奥のネジの柱 1 本・隣の主キーの開口・横につなぐ磁石の部屋 1 つを含む
-    角を切り出した試し片。カバー全体を印刷する前に、インサート・ネジ・ケーブル・キーキャップ・基板の角・
+    """左のトップケースから、XIAO の窓・USB-C の穴・奥のネジの柱 1 本・隣の主キーの開口・横につなぐ磁石の部屋 1 つを含む
+    角を切り出した試し片。トップケース全体を印刷する前に、インサート・ネジ・ケーブル・キーキャップ・基板の角・
     磁石の落とし込みと皮が合うかを確かめる。"""
     return make_case("left", parts, items) & _coupon_box(parts, items)
 
 
 def make_plate_coupon(parts: dict, items: dict):
-    """カバーの試し片と同じ範囲の、柱付きの底板の角。重ねてネジを締め、基板の切れ端（または基板）をはさんで、
+    """トップケースの試し片と同じ範囲の、柱付きのボトムプレートの角。重ねてネジを締め、基板の切れ端（または基板）をはさんで、
     縁が基板を柱に押し付けるか（LIP_PRESS）を確かめる。"""
     return make_plate("left", parts, items) & _coupon_box(parts, items)
 
 
-# ゴム足: 底板の下から掘ったくぼみに市販のゴム足を貼る（2026-12-24 に基板の裏に貼るのをやめた。使う人が
+# ゴム足: ボトムプレートの下から掘ったくぼみに市販のゴム足を貼る（2026-12-24 に基板の裏に貼るのをやめた。使う人が
 # 基板に何も貼りたくないと決めた）。くぼみの上は基板の裏まで盛り上げた輪（FOOT_BOSS_D）で、天井を FOOT_CEIL_T 残す。
-# 底板の裏から foot_proud だけ出て、自重で少しつぶれて滑り止めになる。出し入れする部品は無い。
-# 鉄片は底板の裏とそろうので、iPad では画面とのすき間が FOOT_PROUD しか空かない
+# ボトムプレートの裏から foot_proud だけ出て、自重で少しつぶれて滑り止めになる。出し入れする部品は無い。
+# 鉄片はボトムプレートの裏とそろうので、iPad では画面とのすき間が FOOT_PROUD しか空かない
 FOOT_D = 7.9  # 3M しっかりつくクッションゴム CS-01（丸形 φ7.9 × 2.2 mm、ポリウレタン、使う人の手元にある）
 RUBBER_T = 2.2
-FOOT_WINDOW_D = 8.3  # 底板のくぼみ。ゴム ＋ 片側 0.2（印刷の誤差、ゴムの径の誤差）
+FOOT_WINDOW_D = 8.3  # ボトムプレートのくぼみ。ゴム ＋ 片側 0.2（印刷の誤差、ゴムの径の誤差）
 FOOT_CEIL_T = 0.6  # くぼみの天井（刷るときは幅 8.3 mm のブリッジになる）。2026-12-24 に基板の下を 1.1 にしたとき、ゴムの出を 0.9 にそろえて 0.4 から厚くした
 # くぼみのまわりの輪（壁 0.5 mm）。基板の裏まで立ち、柱を兼ねる。天井の上の面は基板の裏に当たるので、ゴムを押す力は
 # 基板が受け、輪は細くてよい。位置はくぼみの縁で決める（くぼみの縁から基板の外周まで FOOT_PCB_EDGE、パッドまで
 # FOOT_PAD_GAP）。輪の縁は基板の外周いっぱいまで来て、パッド・穴からは 0.3 mm 離れる。基板の裏に貼っていたときと同じ位置
 FOOT_BOSS_D = FOOT_WINDOW_D + 2 * 0.5
-FOOT_PCB_EDGE = 0.5  # くぼみの縁から基板の外周まで（＝輪の壁。輪は基板の内側に収まり、カバーの壁に当たらない）
+FOOT_PCB_EDGE = 0.5  # くぼみの縁から基板の外周まで（＝輪の壁。輪は基板の内側に収まり、トップケースの壁に当たらない）
 FOOT_PAD_GAP = 0.8  # くぼみ・磁石の輪・柱の縁から、基板の裏のパッド・穴まで
 FOOT_LONG_EDGE = 90.0  # これより長い辺は、中ほどにも足を置く
 FOOT_N = 5  # 角と辺の中ほどの候補から選ぶ数（2026-12-21 に 8 個から減らした。市販の分割キーボードと同じくらい）
 
 
 def foot_proud(parts: dict) -> float:
-    """ゴムが底板の裏から出る高さ。くぼみの深さは、底板の裏から基板の裏まで − 天井。"""
+    """ゴムがボトムプレートの裏から出る高さ。くぼみの深さは、ボトムプレートの裏から基板の裏まで − 天井。"""
     return RUBBER_T - (parts["case"]["floor_t"] + parts["pcb"]["underside_clear"] - FOOT_CEIL_T)
 
 
@@ -429,18 +429,18 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
     return _to_side(side, parts, [cands[i] for i in sorted(best)])
 
 
-# 底どうしを重ねて持ち歩くための磁石（2026-12-19）。底板の中に閉じ込める（2026-12-24 に基板の裏に貼るのをやめた）。
-# 底板を刷る途中、磁石の部屋が開いた所で止め、磁石を入れてから続きを刷る（床 STACK_MAGNET_FLOOR、ふた STACK_MAGNET_CAP）。
+# 底どうしを重ねて持ち歩くための磁石（2026-12-19）。ボトムプレートの中に閉じ込める（2026-12-24 に基板の裏に貼るのをやめた）。
+# ボトムプレートを刷る途中、磁石の部屋が開いた所で止め、磁石を入れてから続きを刷る（床 STACK_MAGNET_FLOOR、ふた STACK_MAGNET_CAP）。
 # 部屋のまわりは基板の裏まで盛り上げた輪。接着剤は要らない。
 # 左右の位置は鏡写しなので、
-# 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。磁石は底板の裏から床の厚さだけ奥にある。
+# 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。磁石はボトムプレートの裏から床の厚さだけ奥にある。
 # 磁石は横につなぐ用と同じ品（parts.json の magnet）
 STACK_MAGNET_N = 6  # φ3 × 1.5 mm は 1 組の力が小さいので数で補う（面どうし 1.4 mm で 1 組約 60 gf、計算値）
 STACK_MAGNET_CLEAR = 0.15  # 部屋と磁石のすき間（片側）。止めたときに指で落とし込める（FDM の穴は小さく出来る）
 STACK_MAGNET_FLOOR = 0.2  # 磁石の下の床（層 1 枚）
 STACK_MAGNET_CAP = 0.2  # 磁石の上のふた（0.1 mm の層 2 枚）
 STACK_MAGNET_BOSS_WALL = 0.8  # 穴のまわりの輪の壁
-STACK_MAGNET_FOOT_GAP = 2.0  # ゴム足のくぼみとの間に残す底板の幅
+STACK_MAGNET_FOOT_GAP = 2.0  # ゴム足のくぼみとの間に残すボトムプレートの幅
 
 
 def stack_magnet_window_d(parts: dict) -> float:
@@ -452,7 +452,7 @@ def stack_magnet_boss_d(parts: dict) -> float:
 
 
 def stack_magnet_proud(parts: dict) -> float:
-    """磁石の下の面が底板の裏から出る高さ。埋め込むので、床の厚さだけ負になる。"""
+    """磁石の下の面がボトムプレートの裏から出る高さ。埋め込むので、床の厚さだけ負になる。"""
     return -STACK_MAGNET_FLOOR
 
 
@@ -463,7 +463,7 @@ def stack_magnet_pause_z(parts: dict) -> float:
 
 def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
     """重ねる磁石の中心（side の座標）。置ける所のうち、電池の下を避け、ゴム足の窓から離して、
-    底板の重心のまわりに散らす（最初は重心に一番近い所、次からは既に置いた磁石から一番遠い所）。"""
+    ボトムプレートの重心のまわりに散らす（最初は重心に一番近い所、次からは既に置いた磁石から一番遠い所）。"""
     import numpy as np
 
     li = _left_items(side, items, parts)
@@ -486,8 +486,8 @@ def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[fl
     return _to_side(side, parts, mags)
 
 
-# 底板の柱（2026-12-19）: 基板と底板の間（pcb.underside_clear、1.1 mm）を、底板と一体で刷った柱で受ける。
-# 縁の柱はカバーの縁の出っ張りがある所の真下に並べて、基板の縁を縁と柱ではさむ（キーの開口などで縁を切った所には置かない）。内側の柱は、柱・ゴム足・磁石から遠い所を埋める。
+# ボトムプレートの柱（2026-12-19）: 基板とボトムプレートの間（pcb.underside_clear、1.1 mm）を、ボトムプレートと一体で刷った柱で受ける。
+# 縁の柱はトップケースの縁の出っ張りがある所の真下に並べて、基板の縁を縁と柱ではさむ（キーの開口などで縁を切った所には置かない）。内側の柱は、柱・ゴム足・磁石から遠い所を埋める。
 # どれも基板の裏のパッドと穴（_free_centers）、電池、ゴム足と磁石の窓、ネジを避ける。左手側で決めて右は鏡写し
 FLOOR_POST_D = 3.0
 FLOOR_POST_EDGE_PITCH = 14.0  # 縁の柱の間隔（これより近くに置かない）
@@ -497,7 +497,7 @@ FLOOR_POST_SCREW_GAP = 3.0  # ネジの中心から柱の縁まで
 
 
 def _under_lip(li: dict, shp: dict, pts):
-    """縁の柱の候補のうち、真上にカバーの縁の出っ張りがあるもの。柱の中で基板の外周から 0.3 mm の点
+    """縁の柱の候補のうち、真上にトップケースの縁の出っ張りがあるもの。柱の中で基板の外周から 0.3 mm の点
     （縁の出っ張りの帯の中）が、キーの開口・XIAO の窓・電池と電池の線のパッドのまわり（縁を切った所）に入らないか見る。"""
     import numpy as np
 
@@ -518,7 +518,7 @@ def _under_lip(li: dict, shp: dict, pts):
 
 
 def floor_post_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
-    """底板の柱の中心（side の座標）。縁の柱が先、内側の柱が後。"""
+    """ボトムプレートの柱の中心（side の座標）。縁の柱が先、内側の柱が後。"""
     import numpy as np
 
     from contour import _dist_to_poly, polygon_points
@@ -565,13 +565,13 @@ def _screws_left(li: dict, parts: dict, shp: dict):
 
 
 def stack_magnet_windows(side: str, parts: dict, items: dict):
-    """底板の重ねる磁石の窓（side の座標）。"""
+    """ボトムプレートの重ねる磁石の窓（side の座標）。"""
     d = stack_magnet_window_d(parts)
     return _union_faces([Pos(x, y) * Circle(d / 2) for x, y in stack_magnet_positions(side, parts, items)])
 
 
 def foot_windows(side: str, parts: dict, items: dict):
-    """底板のゴム足のくぼみの外形（side の座標）。素通しではなく、上に天井が残る。"""
+    """ボトムプレートのゴム足のくぼみの外形（side の座標）。素通しではなく、上に天井が残る。"""
     return _union_faces([Pos(x, y) * Circle(FOOT_WINDOW_D / 2) for x, y in foot_positions(side, parts, items)])
 
 
@@ -600,7 +600,7 @@ def _hull_points(pts):
 
 
 def plate_face(side: str, parts: dict, items: dict):
-    """上面カバーの外周と同じ外形の底板。素通しの開口はネジ穴だけ（ゴム足のくぼみと磁石の部屋は make_plate で作る）。"""
+    """トップケースの外周と同じ外形のボトムプレート。素通しの開口はネジ穴だけ（ゴム足のくぼみと磁石の部屋は make_plate で作る）。"""
     from contour import contour, screw_positions
 
     shp = contour(items, parts, side)

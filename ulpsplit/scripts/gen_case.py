@@ -27,6 +27,7 @@ usage: .venv/bin/python ulpsplit/scripts/gen_case.py ulpsplit/data/parts.json ul
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -51,8 +52,11 @@ USB_H = 3.2
 USB_RELIEF_MM = 1.6  # 壁の内面から奥へ削り込み、プラグの樹脂部を通す
 TONGUE = (8.0, 33.0, JOINT_DEPTH_MM, 2.0)  # 1 つ目の凸の x の範囲（空洞の左端から）、出っ張り、高さ
 TONGUE_2 = (40.0, 65.0)  # 2 つ目の凸
-MAGNET_POCKET_CLEAR = 0.3  # 横につなぐ磁石の穴の直径に足す分
-SIDE_MAGNET_RECESS = 0.2  # 横につなぐ磁石の面を奥の面から下げる量。穴の深さは磁石の厚さ＋これ
+# 横につなぐ磁石: 奥の壁の中の部屋に閉じ込める（2026-12-24 に接着の穴から変更。使う人が皮 0.4 で決めた）。
+# カバーは天面を台に付けて刷るので、奥の面は縦に立つ。部屋の上の端まで刷ったところで止め、磁石を立てて落とし込む
+SIDE_MAGNET_SKIN = 0.5  # 磁石と奥の面の間に残す皮。0.4 は線の幅 0.42 より細く、Bambu Studio が壁を作らず部屋が外に開いた（2026-12-24）。磁石の面どうし 1.4 mm で 1 組約 60 gf（計算）
+SIDE_MAGNET_CLEAR = 0.15  # 部屋と磁石のすき間（幅・奥行きは片側。上はこれ以上で層の境まで）
+COVER_LAYER = 0.2  # カバーの層の厚さ。部屋の下と上の端を層の境にそろえる
 # M2 のインサート（真鍮、外径 3 × 長さ 3 mm、macjis の残り）。カバーの柱の φ3.2 の穴に 5 分硬化エポキシで接着する。
 # PETG なら熱圧入もできるが、使う人の判断で接着のままにした（2026-11-30）。穴は contour.INSERT_HOLE_D（φ3.2）に FDM_HOLE_COMP を足して切る。ネジは M2 × 4 の低頭皿小ねじ（MISUMI 0 番 1 種、頭 φ3.0 × 0.6）
 INSERT_D = 3.0
@@ -99,15 +103,34 @@ def joint_layout(parts: dict, left_items: dict) -> dict:
 
 
 def side_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float, float]]:
-    """横につなぐ磁石の中心（side の座標、軸は y）。奥の面の穴の底に貼り、面から SIDE_MAGNET_RECESS 下がる。"""
+    """横につなぐ磁石の中心（side の座標、軸は y）。部屋の中で、刷るときの下（天面の側）の端に立ち、
+    相手の磁石に引かれて皮に当たった位置。"""
     z = zlevels(parts)
     back_t = parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
-    y = -back_t + SIDE_MAGNET_RECESS + parts["magnet"]["t"] / 2
-    zm = (z["plate_t"] + z["deck_top"]) / 2
+    y = -back_t + SIDE_MAGNET_SKIN + parts["magnet"]["t"] / 2
+    zm = z["deck_top"] - side_magnet_room(parts)["print_z"][0] - parts["magnet"]["d"] / 2
     xs = joint_layout(parts, _left_items(side, items, parts))["magnets"]
     if side == "right":
         xs = [inner_area(parts, "rotated")[0] - mx for mx in xs]
     return [(mx, y, zm) for mx in xs]
+
+
+def side_magnet_room(parts: dict) -> dict:
+    """横につなぐ磁石の部屋。y は奥の面の側から、print_z は刷るときの台からの高さ（下の端、上の端）。"""
+    z = zlevels(parts)
+    d, t = parts["magnet"]["d"], parts["magnet"]["t"]
+    back_t = parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
+    center = z["deck_top"] - (z["plate_t"] + z["deck_top"]) / 2  # 壁の高さの中ほど
+    lo = round((center - d / 2) / COVER_LAYER) * COVER_LAYER
+    hi = lo + math.ceil((d + SIDE_MAGNET_CLEAR) / COVER_LAYER - 1e-9) * COVER_LAYER  # 磁石の上に層の境まで空ける
+    y0 = -back_t + SIDE_MAGNET_SKIN
+    return {"w": d + 2 * SIDE_MAGNET_CLEAR, "y": (y0, y0 + t + 2 * SIDE_MAGNET_CLEAR),
+            "print_z": (round(lo, 3), round(hi, 3)), "z": (z["deck_top"] - hi, z["deck_top"] - lo)}
+
+
+def side_magnet_pause_z(parts: dict) -> float:
+    """カバーを刷るとき、ここ（台からの高さ）まで刷って止まる。部屋の上の端。"""
+    return side_magnet_room(parts)["print_z"][1]
 
 
 def _left_items(side: str, items: dict, parts: dict) -> dict:
@@ -178,12 +201,11 @@ def _shell_left(side: str, parts: dict, li: dict):
         USB_HOLE[0], y_in - y_out, z_hi - z_lo,
     )
     shell = shell - plug_relief
-    # 左右を引き付ける磁石の穴（奥の面）
-    md = parts["magnet"]["d"] + MAGNET_POCKET_CLEAR
-    mt = parts["magnet"]["t"] + SIDE_MAGNET_RECESS
-    zm = (z["plate_t"] + z["deck_top"]) / 2
+    # 左右を引き付ける磁石の部屋（奥の壁の中に閉じた箱）
+    room = side_magnet_room(parts)
+    (ry0, ry1), (rz0, rz1) = room["y"], room["z"]
     for mx in joint_layout(parts, li)["magnets"]:
-        shell = shell - Pos(mx, -back_t + mt / 2 - 0.01, zm) * (Rot(90, 0, 0) * Cylinder(md / 2, mt + 0.02))
+        shell = shell - Pos(mx, (ry0 + ry1) / 2, (rz0 + rz1) / 2) * Box(room["w"], ry1 - ry0, rz1 - rz0)
     return shell
 
 
@@ -254,39 +276,35 @@ def make_case(side: str, parts: dict, items: dict):
 COUPON_MARGIN = 4.0  # 試し片を切り出す範囲の余白
 
 
-def make_coupon(parts: dict, items: dict):
-    """左のカバーから、XIAO の窓・USB-C の穴・奥のネジの柱 1 本・隣の主キーの開口を含む角を切り出した試し片。
-    カバー全体を印刷する前に、インサート・ネジ・ケーブル・キーキャップ・基板の角が合うかを確かめる。"""
+def _coupon_box(parts: dict, items: dict):
+    """試し片を切り出す範囲（左手側の座標）。XIAO の窓・USB-C の穴・奥のネジの柱 1 本・隣の主キーの開口に加え、
+    横につなぐ磁石の部屋 1 つを含む（2026-12-24 に使う人が入れると決めた）。カバーと底板で同じ範囲。"""
     from contour import contour, screw_positions
 
     z = zlevels(parts)
     li = _left_items("left", items, parts)
-    case = make_case("left", parts, items)
     xiao = li["xiao"]
     screws = screw_positions(li, parts, contour(li, parts, "left"))
     sx, sy = min((p for p in screws if p[1] < 10), key=lambda p: abs(p[0] - xiao["x_mm"]))
-    x0 = min(xiao["x_mm"] - 26.0, sx) - COUPON_MARGIN  # 左へ主キー 1 列分（18 mm ＋ キャップ半分）
-    x1 = max(xiao["x_mm"] + 12.0, sx) + COUPON_MARGIN
+    mags = joint_layout(parts, li)["magnets"]
+    mx = min(mags, key=lambda m: abs(m - xiao["x_mm"]))  # XIAO にいちばん近い磁石
+    x0 = min(xiao["x_mm"] - 26.0, sx, mx - side_magnet_room(parts)["w"] / 2) - COUPON_MARGIN  # 左へ主キー 1 列分（18 mm ＋ キャップ半分）
+    x1 = max(xiao["x_mm"] + 12.0, sx, mx + side_magnet_room(parts)["w"] / 2) + COUPON_MARGIN
     y0, y1 = -20.0, 30.0
-    box = Pos((x0 + x1) / 2, (y0 + y1) / 2, z["deck_top"] / 2) * Box(x1 - x0, y1 - y0, z["deck_top"] + 2)
-    return case & box
+    return Pos((x0 + x1) / 2, (y0 + y1) / 2, z["deck_top"] / 2) * Box(x1 - x0, y1 - y0, z["deck_top"] + 2)
+
+
+def make_coupon(parts: dict, items: dict):
+    """左のカバーから、XIAO の窓・USB-C の穴・奥のネジの柱 1 本・隣の主キーの開口・横につなぐ磁石の部屋 1 つを含む
+    角を切り出した試し片。カバー全体を印刷する前に、インサート・ネジ・ケーブル・キーキャップ・基板の角・
+    磁石の落とし込みと皮が合うかを確かめる。"""
+    return make_case("left", parts, items) & _coupon_box(parts, items)
 
 
 def make_plate_coupon(parts: dict, items: dict):
     """カバーの試し片と同じ範囲の、柱付きの底板の角。重ねてネジを締め、基板の切れ端（または基板）をはさんで、
     縁が基板を柱に押し付けるか（LIP_PRESS）を確かめる。"""
-    from contour import contour, screw_positions
-
-    z = zlevels(parts)
-    li = _left_items("left", items, parts)
-    xiao = li["xiao"]
-    screws = screw_positions(li, parts, contour(li, parts, "left"))
-    sx, sy = min((p for p in screws if p[1] < 10), key=lambda p: abs(p[0] - xiao["x_mm"]))
-    x0 = min(xiao["x_mm"] - 26.0, sx) - COUPON_MARGIN
-    x1 = max(xiao["x_mm"] + 12.0, sx) + COUPON_MARGIN
-    y0, y1 = -20.0, 30.0
-    box = Pos((x0 + x1) / 2, (y0 + y1) / 2, z["deck_top"] / 2) * Box(x1 - x0, y1 - y0, z["deck_top"] + 2)
-    return make_plate("left", parts, items) & box
+    return make_plate("left", parts, items) & _coupon_box(parts, items)
 
 
 # ゴム足: 底板の下から掘ったくぼみに市販のゴム足を貼る（2026-12-24 に基板の裏に貼るのをやめた。使う人が

@@ -11,8 +11,11 @@
 底板（2026-12-24）: 重ねる磁石を底板に埋め込むので、FINE_FROM より上だけ層を 0.1 mm にして（ゴム足のくぼみの天井 1.3 mm、
 磁石の部屋の上の端 1.7 mm、ふたの上 1.9 mm を層の境にそろえる。下の本体は 0.2 mm のままにして時間を延ばさない）、
 部屋の上の端で印刷を止める（Bambu Studio の「一時停止」を 3MF に入れる）。止まったら磁石を入れ（左は N、右は S を下）、再開する。
+カバー（2026-12-24）: 横につなぐ磁石も奥の壁の中に埋め込むので、部屋の上の端（台から side_magnet_pause_z）で止める。
+磁石を立てて入れ（左は N、右は S を奥の面の外に向ける）、再開する。角の試し片の 3MF は、底板とカバーで 2 回止まる。
 """
 import json
+import math
 import re
 import shutil
 import sys
@@ -73,8 +76,7 @@ PAUSE_XML = """<?xml version="1.0" encoding="utf-8"?>
 <custom_gcodes_per_layer>
 <plate>
 <plate_info id="1"/>
-<layer top_z="{z}" type="1" extruder="1" color="" extra="" gcode="M400 U1"/>
-<mode value="SingleExtruder"/>
+{layers}<mode value="SingleExtruder"/>
 </plate>
 </custom_gcodes_per_layer>
 """
@@ -96,7 +98,15 @@ def _min_z(model: str, files: dict, oid: str) -> float:
     return low
 
 
-def add_pause(src, dst, z, fine_to=None):
+PAUSE_LAYER = '<layer top_z="{z}" type="1" extruder="1" color="" extra="" gcode="M400 U1"/>\n'
+
+
+def cover_fine_to(fine_to):
+    """底板と一緒に刷るカバーの 0.1 mm の範囲の上の端。底板の上の端の上の、0.2 mm の層の境。"""
+    return round(math.ceil(fine_to / 0.2 - 1e-9) * 0.2, 3)
+
+
+def add_pause(src, dst, zs, fine_to=None):
     """3MF に「この高さの層の前で一時停止」（Metadata/custom_gcode_per_layer.xml）と、
     物ごとの高さの範囲の層の厚さ（Metadata/layer_config_ranges.xml、Bambu Studio の「高さ範囲」）を書き込む。"""
     with zipfile.ZipFile(src) as zin:
@@ -104,49 +114,75 @@ def add_pause(src, dst, z, fine_to=None):
     settings = next((d.decode() for it, d in items if it.filename == "Metadata/model_settings.config"), "")
     objs = re.findall(r'<object id="(\d+)">\s*<metadata key="name" value="([^"]*)"', settings)
     plate_ids = [oid for oid, name in objs if name.startswith("plate_")]  # 底板だけ
-    # layer_config_ranges.xml の object id は、model_settings.config に並ぶ順番（1 から）で数える（id の値ではない）
-    plate_nums = [str(k + 1) for k, (oid, name) in enumerate(objs) if name.startswith("plate_")]
+    cover_ids = [oid for oid, name in objs if name.startswith("case_")]
+    # layer_config_ranges.xml の object id は、id の値が小さい順に数えた番号（1 から）。model_settings.config に
+    # 並ぶ順とは違うことがある（2026-12-24、底板とカバーを並べた試し片で、範囲が入れ替わって掛かった）
+    order = sorted(objs, key=lambda o: int(o[0]))
+    plate_nums = [str(k + 1) for k, (oid, name) in enumerate(order) if name.startswith("plate_")]
+    # 同じ台の物は層の高さを共有する。カバーを一緒に刷るときは、カバーにも 0.2 mm の境（cover_to）まで 0.1 mm の範囲を
+    # 掛け、底板の 0.1 mm の層のあとでカバーの層が 0.2 mm の境からずれないようにする（部屋の上下の端を層の境に保つ）
+    cover_nums = [str(k + 1) for k, (oid, name) in enumerate(order) if name.startswith("case_")]
+    cover_to = cover_fine_to(fine_to) if fine_to else None
     skip = {"Metadata/custom_gcode_per_layer.xml", "Metadata/layer_config_ranges.xml"}
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
         for item, data in items:
             if fine_to and item.filename == "3D/3dmodel.model":
                 # 1 個だけのときは置く高さが 0 のままで、形の下の端が台より下にあると、高さの範囲が物の外に出て捨てられる。
                 # 底板の形のいちばん低い点を読み、その分だけ置く高さを上げて台に載せる
-                for oid in plate_ids:
+                for oid in plate_ids + cover_ids:
                     lift = -_min_z(data.decode(), dict((it.filename, d) for it, d in items), oid)
                     if lift > 1e-6:
                         data = re.sub(rb'(<item objectid="' + oid.encode() + rb'"[^>]*transform="(?:[-\d.e]+ ){11})0(")',
                                       lambda m: m.group(1) + f"{lift:.6f}".encode() + m.group(2), data)
             if item.filename not in skip:
                 zout.writestr(item, data)
-        zout.writestr("Metadata/custom_gcode_per_layer.xml", PAUSE_XML.format(z=z))
+        zout.writestr("Metadata/custom_gcode_per_layer.xml",
+                      PAUSE_XML.format(layers="".join(PAUSE_LAYER.format(z=z) for z in sorted(zs))))
         if fine_to:
             ranges = "".join(f'<object id="{i}">\n<range min_z="{FINE_FROM}" max_z="{fine_to}">\n'
                              f'<option opt_key="extruder">0</option>\n<option opt_key="layer_height">0.1</option>\n'
                              f'</range>\n</object>\n' for i in plate_nums)
+            ranges += "".join(f'<object id="{i}">\n<range min_z="{FINE_FROM}" max_z="{cover_to}">\n'
+                              f'<option opt_key="extruder">0</option>\n<option opt_key="layer_height">0.1</option>\n'
+                              f'</range>\n</object>\n' for i in cover_nums)
             zout.writestr("Metadata/layer_config_ranges.xml",
                           f'<?xml version="1.0" encoding="utf-8"?>\n<objects>\n{ranges}</objects>\n')
 
 
-def check_pause(path, z):
-    """切った G-code に一時停止（M400 U1）が 1 回だけあり、部屋の上の端の次の層を刷る前に止まるか確かめる。"""
+def check_pause(path, zs, plate_z=None, steps=None, cover_room=None, fine_to=None):
+    """切った G-code に一時停止（M400 U1）が zs の数だけあり、それぞれ部屋の上の端の次の層（zs）を刷る前に止まるか
+    確かめる。底板があれば（plate_z、その止まる層）、0.1 mm の層が底板だけに掛かり、層の境がそろうかも確かめる。
+    止まるまでの分（刷り始めから）を返す。"""
     g = zipfile.ZipFile(path).read("Metadata/plate_1.gcode").decode()
     pos = [m.start() for m in re.finditer(r"^M400 U1", g, re.M)]
-    assert len(pos) == 1, f"{path.name}: 一時停止が {len(pos)} 回"
-    zs = re.findall(r"^; Z_HEIGHT: ([\d.]+)", g[:pos[0]], re.M)
-    assert zs and abs(float(zs[-1]) - z) < 1e-6, f"{path.name}: 止まった所の層 {zs[-1:]}"  # この層を刷る前に止まる
-    z3 = zipfile.ZipFile(path)
-    objs = re.findall(r'<object id="\d+">\s*<metadata key="name" value="([^"]*)"', z3.read("Metadata/model_settings.config").decode())
-    ranged = re.findall(r'<object id="(\d+)">', z3.read("Metadata/layer_config_ranges.xml").decode())
-    assert sorted(objs[int(k) - 1] for k in ranged) == sorted(n for n in objs if n.startswith("plate_")), \
-        f"{path.name}: 0.1 mm の層が底板だけに掛かっていない {ranged} {objs}"
-    every = [round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)]
-    need = {1.2, 1.3, round(z - 0.1, 3), z}  # 本体の上の端、くぼみの天井の下、部屋の上の端、ふたの 1 層目
-    assert need <= set(every), f"{path.name}: 層の境 {sorted(need - set(every))} が無い"
-    total = float(re.search(r"model printing time: (?:(\d+)h )?(\d+)m", g).group(1) or 0) * 60 + \
-        float(re.search(r"model printing time: (?:(\d+)h )?(\d+)m", g).group(2))
-    left = re.findall(r"^M73 P\d+ R(\d+)", g[:pos[0]], re.M)
-    return round(total - float(left[-1])) if left else None
+    assert len(pos) == len(zs), f"{path.name}: 一時停止が {len(pos)} 回"
+    for at, z in zip(pos, sorted(zs)):
+        before = re.findall(r"^; Z_HEIGHT: ([\d.]+)", g[:at], re.M)
+        assert before and abs(float(before[-1]) - z) < 1e-6, f"{path.name}: 止まった所の層 {before[-1:]}"  # この層を刷る前に止まる
+        # 前の層の上の端が部屋の上の端（底板 0.1、カバー 0.2 mm 下）
+        assert abs(float(before[-2]) - (z - steps[z])) < 1e-6, f"{path.name}: {z} の前の層 {before[-2]}"
+    if plate_z is not None:
+        z3 = zipfile.ZipFile(path)
+        objs = [n for _, n in sorted(re.findall(r'<object id="(\d+)">\s*<metadata key="name" value="([^"]*)"',
+                                                z3.read("Metadata/model_settings.config").decode()), key=lambda o: int(o[0]))]
+        ranges = re.findall(r'<object id="(\d+)">\s*<range min_z="[\d.]+" max_z="([\d.]+)"',
+                            z3.read("Metadata/layer_config_ranges.xml").decode())
+        got = {objs[int(k) - 1]: round(float(top), 3) for k, top in ranges}
+        want = {n: (fine_to if n.startswith("plate_") else cover_fine_to(fine_to)) for n in objs}  # 底板は上の端まで
+        assert got == want, f"{path.name}: 0.1 mm の範囲 {got}（{want} のはず）"
+        every = [round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)]
+        need = {1.2, 1.3, round(plate_z - 0.1, 3), plate_z}  # 本体の上の端、くぼみの天井の下、部屋の上の端、ふたの 1 層目
+        assert need <= set(every), f"{path.name}: 層の境 {sorted(need - set(every))} が無い"
+    if cover_room:  # カバーの磁石の部屋の下と上の端が層の境にある
+        every = {round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)}
+        assert set(cover_room) <= every, f"{path.name}: 部屋の端 {cover_room} が層の境に無い"
+    m = re.search(r"model printing time: (?:(\d+)h )?(\d+)m", g)
+    total = float(m.group(1) or 0) * 60 + float(m.group(2))
+    out = []
+    for at in pos:
+        left = re.findall(r"^M73 P\d+ R(\d+)", g[:at], re.M)
+        out.append(round(total - float(left[-1])) if left else None)
+    return out
 
 
 def main():
@@ -176,12 +212,13 @@ def main():
     })
     for name, d in (("machine", machine), ("process", process), ("filament", filament)):
         json.dump(d, open(tmp / f"{name}.json", "w"))
-    from gen_case import stack_magnet_pause_z
+    from gen_case import COVER_LAYER, side_magnet_pause_z, side_magnet_room, stack_magnet_pause_z, zlevels
     from parts import load_parts
-    pause_z = stack_magnet_pause_z(load_parts(CASE.parent.parent / "data/parts.json"))
-    layer_after_pause = round(pause_z + 0.1, 3)
-    from gen_case import zlevels
-    top_z = zlevels(load_parts(CASE.parent.parent / "data/parts.json"))["pcb_z0"]  # 底板の上の端  # この層を刷る前に止める（部屋の上の端までの層は刷り終わっている）
+    parts = load_parts(CASE.parent.parent / "data/parts.json")
+    # どちらも、部屋の上の端まで刷り終えて、次の層を刷る前に止める
+    plate_pause = round(stack_magnet_pause_z(parts) + 0.1, 3)  # 底板（上は 0.1 mm の層）
+    cover_pause = round(side_magnet_pause_z(parts) + COVER_LAYER, 3)  # カバー（天面を台に付けて刷る）
+    top_z = zlevels(parts)["pcb_z0"]  # 底板の上の端
     for s in ("case_left_coupon", "case_left", "case_right"):
         flip_x180(CASE / f"{s}.stl", tmp / f"{s}_flipped.stl")
     jobs = {
@@ -203,20 +240,22 @@ def main():
     for job, models in jobs.items():
         name = f"ulpsplit-{job}-clear.3mf"
         plate = any("plate_" in m.name for m in models)
+        cover = any("case_" in m.name for m in models)
+        zs = [plate_pause] * plate + [cover_pause] * cover
         settings = ["--load-settings", f"{tmp}/machine.json;{tmp}/process.json"]
-        if not plate:
-            print(name, run([*settings, "--arrange", "1", "--orient", "0", "--slice", "0", "--export-3mf", name,
-                             *map(str, models)]))
-            continue
-        # 底板: 並べただけの 3MF に一時停止を書き込み、それを読み直して切る
+        # 並べただけの 3MF に一時停止（と底板の 0.1 mm の層）を書き込み、それを読み直して切る
         raw = f"raw-{name}"
         run([*settings, "--arrange", "1", "--orient", "0", "--ensure-on-bed", "--export-3mf", raw, *map(str, models)])
-        add_pause(CASE / raw, tmp / raw, layer_after_pause, fine_to=round(top_z, 3))
+        add_pause(CASE / raw, tmp / raw, zs, fine_to=round(top_z, 3) if plate else None)
         (CASE / raw).unlink()
-        print(name, run([*settings, "--slice", "0", "--export-3mf", name, str(tmp / raw)]),
-              f"（{pause_z:.1f} mm まで刷って止まる）")
-        at = check_pause(CASE / name, layer_after_pause)
-        print(f"  磁石を入れる: 刷り始めから約 {at} 分（台の加熱などの準備の時間は含まない）")
+        print(name, run([*settings, "--slice", "0", "--export-3mf", name, str(tmp / raw)]))
+        ats = check_pause(CASE / name, zs, plate_z=plate_pause if plate else None,
+                          steps={plate_pause: 0.1, cover_pause: COVER_LAYER},
+                          cover_room=side_magnet_room(parts)["print_z"] if cover else None, fine_to=round(top_z, 3))
+        for z, at in zip(sorted(zs), ats):
+            what = "底板の磁石（下に向けて置く）" if z == plate_pause else "カバーの磁石（立てて入れる）"
+            print(f"  {z - (0.1 if z == plate_pause else COVER_LAYER):.1f} mm まで刷って止まる → {what}: 刷り始めから約 {at} 分"
+                  "（台の加熱などの準備の時間は含まない）")
     for left in ("result.json", "plate_1.gcode"):  # CLI が出力先に残す途中のファイル
         (CASE / left).unlink(missing_ok=True)
     shutil.rmtree(tmp)

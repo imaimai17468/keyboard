@@ -300,32 +300,61 @@ def test_joint_features_avoid_usb():
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_side_magnets_sit_in_back_pockets(shells, side):
-    """横につなぐ磁石は奥の面の穴に収まり、面から SIDE_MAGNET_RECESS 下がる。穴のまわりと底は材料で囲まれ、
-    右の位置は左の鏡写し。"""
+def test_side_magnets_are_sealed_inside_the_back_wall(shells, side):
+    """横につなぐ磁石は奥の壁の中の閉じた部屋に入る。奥の面との間に皮 SIDE_MAGNET_SKIN、部屋の内側・上下にも
+    材料が残り、部屋の上下の端は層の境にそろう。右の位置は左の鏡写し。"""
     from outline import JOINT_DEPTH_MM
-    from gen_case import MAGNET_POCKET_CLEAR, SIDE_MAGNET_RECESS, side_magnet_positions
+    from gen_case import COVER_LAYER, SIDE_MAGNET_SKIN, side_magnet_positions, side_magnet_room
 
     def vol(a):
         return 0.0 if a is None else a.volume
 
+    def solid(box):
+        return vol(box & shells[side]) == pytest.approx(box.volume, rel=1e-3)
+
     d, t = PARTS["magnet"]["d"], PARTS["magnet"]["t"]
     back_t = PARTS["case"]["wall_t"] + JOINT_DEPTH_MM + PARTS["case"]["joint_clear"]
-    pr = (d + MAGNET_POCKET_CLEAR) / 2
+    room = side_magnet_room(PARTS)
+    (y0, y1), (z0, z1), w = room["y"], room["z"], room["w"]
+    for v in room["print_z"]:
+        assert v / COVER_LAYER == pytest.approx(round(v / COVER_LAYER))
     pts = side_magnet_positions(side, PARTS, board_items(side, LEFT, PARTS))
     assert len(pts) == 2
     for x, y, zc in pts:
-        axis = Rot(90, 0, 0)
-        assert y - t / 2 == pytest.approx(-back_t + SIDE_MAGNET_RECESS)
-        assert vol(Pos(x, y, zc) * (axis * Cylinder(d / 2, t)) & shells[side]) < 1e-6
-        ring = Pos(x, y, zc) * (axis * (Cylinder(pr + 0.3, t) - Cylinder(pr + 0.01, t)))
-        assert vol(ring & shells[side]) == pytest.approx(ring.volume, rel=1e-3)
-        floor = Pos(x, y + t / 2 + 0.25, zc) * (axis * Cylinder(d / 2, 0.3))
-        assert vol(floor & shells[side]) == pytest.approx(floor.volume, rel=1e-3)
+        assert y - t / 2 == pytest.approx(-back_t + SIDE_MAGNET_SKIN)
+        assert y0 <= y - t / 2 and y + t / 2 <= y1 and z0 <= zc - d / 2 and zc + d / 2 <= z1
+        assert vol(Pos(x, y, zc) * (Rot(90, 0, 0) * Cylinder(d / 2, t)) & shells[side]) < 1e-6
+        ym, zm = (y0 + y1) / 2, (z0 + z1) / 2
+        assert vol(Pos(x, ym, zm) * Box(w - 0.02, y1 - y0 - 0.02, z1 - z0 - 0.02) & shells[side]) < 1e-6  # 部屋は空
+        assert solid(Pos(x, (-back_t + y0) / 2, zm) * Box(w, SIDE_MAGNET_SKIN - 0.02, z1 - z0))  # 皮
+        assert solid(Pos(x, y1 + 0.5, zm) * Box(w, 0.98, z1 - z0))  # 内側
+        assert solid(Pos(x, ym, z0 - 0.25) * Box(w, y1 - y0, 0.48))  # 刷るときのふた（カバーの下の端の側）
+        assert solid(Pos(x, ym, z1 + 0.25) * Box(w, y1 - y0, 0.48))  # 刷るときの床（天面の側）
+        assert solid(Pos(x - w / 2 - 0.5, ym, zm) * Box(0.98, y1 - y0, z1 - z0))
+        assert solid(Pos(x + w / 2 + 0.5, ym, zm) * Box(0.98, y1 - y0, z1 - z0))
     if side == "right":
         left = side_magnet_positions("left", PARTS, board_items("left", LEFT, PARTS))
         w = inner_area(PARTS, "rotated")[0]
         assert sorted(round(w - p[0], 6) for p in left) == sorted(round(p[0], 6) for p in pts)
+
+
+def test_cover_coupon_contains_one_side_magnet_room():
+    """カバーの試し片は横につなぐ磁石の部屋を 1 つ、まるごと含み、底板の試し片と同じ範囲で切る。"""
+    from gen_case import make_coupon, make_plate_coupon, side_magnet_positions, side_magnet_room
+
+    items = board_items("left", LEFT, PARTS)
+    coupon = make_coupon(PARTS, items)
+    room = side_magnet_room(PARTS)
+    (y0, y1), (z0, z1), w = room["y"], room["z"], room["w"]
+    bb = coupon.bounding_box()
+    inside = [x for x, _, _ in side_magnet_positions("left", PARTS, items) if bb.min.X + 2 < x - w / 2 and x + w / 2 < bb.max.X - 2]
+    assert len(inside) == 1
+    x = inside[0]
+    shell = Pos(x, (y0 + y1) / 2, (z0 + z1) / 2) * Box(w + 1.0, y1 - y0 + 0.6, z1 - z0 + 0.8)
+    cavity = Pos(x, (y0 + y1) / 2, (z0 + z1) / 2) * Box(w, y1 - y0, z1 - z0)
+    assert (coupon & shell).volume == pytest.approx(shell.volume - cavity.volume, rel=1e-3)
+    pb = make_plate_coupon(PARTS, items).bounding_box()
+    assert (pb.min.X, pb.max.X) == pytest.approx((bb.min.X, bb.max.X), abs=0.01)
 
 
 def test_physical_case_is_right_handed(shells):

@@ -296,7 +296,7 @@ def make_plate_coupon(parts: dict, items: dict):
 FOOT_D = 7.9  # 3M しっかりつくクッションゴム CS-01（丸形 φ7.9 × 2.2 mm、ポリウレタン、使う人の手元にある）
 RUBBER_T = 2.2
 FOOT_WINDOW_D = 8.3  # 底板のくぼみ。ゴム ＋ 片側 0.2（印刷の誤差、ゴムの径の誤差）
-FOOT_CEIL_T = 0.4  # くぼみの天井（0.2 mm の層 2 枚。刷るときは幅 8.3 mm のブリッジになる）
+FOOT_CEIL_T = 0.6  # くぼみの天井（刷るときは幅 8.3 mm のブリッジになる）。2026-12-24 に基板の下を 1.1 にしたとき、ゴムの出を 0.9 にそろえて 0.4 から厚くした
 # くぼみのまわりの輪（壁 0.5 mm）。基板の裏まで立ち、柱を兼ねる。天井の上の面は基板の裏に当たるので、ゴムを押す力は
 # 基板が受け、輪は細くてよい。位置はくぼみの縁で決める（くぼみの縁から基板の外周まで FOOT_PCB_EDGE、パッドまで
 # FOOT_PAD_GAP）。輪の縁は基板の外周いっぱいまで来て、パッド・穴からは 0.3 mm 離れる。基板の裏に貼っていたときと同じ位置
@@ -411,13 +411,16 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
     return _to_side(side, parts, [cands[i] for i in sorted(best)])
 
 
-# 底どうしを重ねて持ち歩くための磁石（2026-12-19）。底板の丸い穴に押し込み、瞬間接着剤で穴の壁に留める（2026-12-24 に
-# 基板の裏に貼るのをやめた）。穴のまわりは基板の裏まで盛り上げた輪で、磁石の側面を 1.3 mm つかむ。上の面は基板に触れるが貼らない。
+# 底どうしを重ねて持ち歩くための磁石（2026-12-19）。底板の中に閉じ込める（2026-12-24 に基板の裏に貼るのをやめた）。
+# 底板を刷る途中、磁石の部屋が開いた所で止め、磁石を入れてから続きを刷る（床 STACK_MAGNET_FLOOR、ふた STACK_MAGNET_CAP）。
+# 部屋のまわりは基板の裏まで盛り上げた輪。接着剤は要らない。
 # 左右の位置は鏡写しなので、
-# 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。底板の裏から出るのは
-# 磁石の厚さ − 窓の深さで、ゴム足より低くする（机に当たらない）。磁石は横につなぐ用と同じ品（parts.json の magnet）
+# 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。磁石は底板の裏から床の厚さだけ奥にある。
+# 磁石は横につなぐ用と同じ品（parts.json の magnet）
 STACK_MAGNET_N = 6  # φ3 × 1.5 mm は 1 組の力が小さいので数で補う（面どうし 1.4 mm で 1 組約 60 gf、計算値）
-STACK_MAGNET_CLEAR = 0.05  # 穴と磁石のすき間（片側）。CAD で φ3.1 の押し込み。FDM の穴は小さく出来るので、試し片で合わせる
+STACK_MAGNET_CLEAR = 0.15  # 部屋と磁石のすき間（片側）。止めたときに指で落とし込める（FDM の穴は小さく出来る）
+STACK_MAGNET_FLOOR = 0.2  # 磁石の下の床（層 1 枚）
+STACK_MAGNET_CAP = 0.2  # 磁石の上のふた（0.1 mm の層 2 枚）
 STACK_MAGNET_BOSS_WALL = 0.8  # 穴のまわりの輪の壁
 STACK_MAGNET_FOOT_GAP = 2.0  # ゴム足のくぼみとの間に残す底板の幅
 
@@ -431,7 +434,13 @@ def stack_magnet_boss_d(parts: dict) -> float:
 
 
 def stack_magnet_proud(parts: dict) -> float:
-    return parts["magnet"]["t"] - parts["case"]["floor_t"] - parts["pcb"]["underside_clear"]
+    """磁石の下の面が底板の裏から出る高さ。埋め込むので、床の厚さだけ負になる。"""
+    return -STACK_MAGNET_FLOOR
+
+
+def stack_magnet_pause_z(parts: dict) -> float:
+    """磁石を入れるために印刷を止める高さ（部屋の上の端。ここから上がふた）。"""
+    return STACK_MAGNET_FLOOR + parts["magnet"]["t"]
 
 
 def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
@@ -459,7 +468,7 @@ def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[fl
     return _to_side(side, parts, mags)
 
 
-# 底板の柱（2026-12-19）: 基板と底板の間の 0.5 mm（pcb.underside_clear）を、底板と一体で刷った柱で受ける。
+# 底板の柱（2026-12-19）: 基板と底板の間（pcb.underside_clear、1.1 mm）を、底板と一体で刷った柱で受ける。
 # 縁の柱はカバーの縁の出っ張りがある所の真下に並べて、基板の縁を縁と柱ではさむ（キーの開口などで縁を切った所には置かない）。内側の柱は、柱・ゴム足・磁石から遠い所を埋める。
 # どれも基板の裏のパッドと穴（_free_centers）、電池、ゴム足と磁石の窓、ネジを避ける。左手側で決めて右は鏡写し
 FLOOR_POST_D = 3.0
@@ -573,11 +582,11 @@ def _hull_points(pts):
 
 
 def plate_face(side: str, parts: dict, items: dict):
-    """上面カバーの外周と同じ外形の底板。素通しの開口はネジ穴と重ねる磁石の穴だけ（ゴム足のくぼみは make_plate で掘る）。"""
+    """上面カバーの外周と同じ外形の底板。素通しの開口はネジ穴だけ（ゴム足のくぼみと磁石の部屋は make_plate で作る）。"""
     from contour import contour, screw_positions
 
     shp = contour(items, parts, side)
-    face = cover_outline(side, parts, items) - stack_magnet_windows(side, parts, items)
+    face = cover_outline(side, parts, items)
     for sx, sy in screw_positions(items, parts, shp):
         face = face - Pos(sx, sy) * Circle((PLATE_HOLE_D + FDM_HOLE_COMP) / 2)
     return face
@@ -597,8 +606,10 @@ def make_plate(side: str, parts: dict, items: dict):
     feet = foot_positions(side, parts, items)
     for (x, y), d in [(m, stack_magnet_boss_d(parts)) for m in mags] + [(f, FOOT_BOSS_D) for f in feet]:
         p = p + Pos(x, y, z["plate_t"] + h / 2 - 0.005) * Cylinder(d / 2, h + 0.01)
-    for x, y in mags:  # 輪の中も素通し
-        p = p - Pos(x, y, z["pcb_z0"] / 2) * Cylinder(stack_magnet_window_d(parts) / 2, z["pcb_z0"] + 2)
+    room_h = stack_magnet_pause_z(parts) - STACK_MAGNET_FLOOR
+    assert stack_magnet_pause_z(parts) + STACK_MAGNET_CAP <= z["pcb_z0"] + 1e-9, "磁石の部屋とふたが基板の下に収まらない"
+    for x, y in mags:  # 閉じた部屋（床とふたの間）
+        p = p - Pos(x, y, STACK_MAGNET_FLOOR + room_h / 2) * Cylinder(stack_magnet_window_d(parts) / 2, room_h)
     depth = z["pcb_z0"] - FOOT_CEIL_T
     for x, y in feet:  # 下から掘るくぼみ。天井は基板の裏から FOOT_CEIL_T
         p = p - Pos(x, y, (depth - 1) / 2) * Cylinder(FOOT_WINDOW_D / 2, depth + 1)

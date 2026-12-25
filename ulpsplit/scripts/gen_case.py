@@ -438,7 +438,7 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
 STACK_MAGNET_N = 6  # φ3 × 1.5 mm は 1 組の力が小さいので数で補う（面どうし 1.4 mm で 1 組約 60 gf、計算値）
 STACK_MAGNET_CLEAR = 0.15  # 部屋と磁石のすき間（片側）。止めたときに指で落とし込める（FDM の穴は小さく出来る）
 STACK_MAGNET_FLOOR = 0.2  # 磁石の下の床（層 1 枚）
-STACK_MAGNET_CAP = 0.2  # 磁石の上のふた（0.1 mm の層 2 枚）
+STACK_MAGNET_CAP = 0.2  # 磁石の上のふた（0.2 mm の層 1 枚。0.1 mm × 2 層では線が磁石の上に載らない所があった、2026-12-26）
 STACK_MAGNET_BOSS_WALL = 0.8  # 穴のまわりの輪の壁
 STACK_MAGNET_FOOT_GAP = 2.0  # ゴム足のくぼみとの間に残すボトムプレートの幅
 

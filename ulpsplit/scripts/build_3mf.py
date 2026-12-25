@@ -9,7 +9,7 @@
   - 流量比を 1.0（元の 0.95 から上げる）にして、線の間のすき間を埋める
 元の設定は Bambu Studio の「0.20mm Standard @BBL P2S」と「Bambu PETG Translucent @BBL P2S 0.4 nozzle」。
 ボトムプレート（2026-12-24）: 重ねる磁石をボトムプレートに埋め込むので、FINE_FROM より上だけ層を 0.1 mm にして（ゴム足のくぼみの天井 1.3 mm、
-磁石の部屋の上の端 1.7 mm、ふたの上 1.9 mm を層の境にそろえる。下の本体は 0.2 mm のままにして時間を延ばさない）、
+磁石の部屋の上の端 1.7 mm、ふたの上 1.9 mm を層の境にそろえる。ふたは 0.2 mm の層 1 枚、2026-12-26。下の本体は 0.2 mm のままにして時間を延ばさない）、
 部屋の上の端で印刷を止める（Bambu Studio の「一時停止」を 3MF に入れる）。止まったら磁石を入れ（左は N、右は S を下）、再開する。
 トップケース（2026-12-24）: 横につなぐ磁石も奥の壁の中に埋め込むので、部屋の上の端（台から side_magnet_pause_z）で止める。
 磁石を立てて入れ（左は N、右は S を奥の面の外に向ける）、再開する。角の試し片の 3MF は、ボトムプレートとトップケースで 2 回止まる。
@@ -86,11 +86,14 @@ FINE_FROM = 1.2  # これより上を 0.1 mm の層にする（0.2 mm の層の�
 # 範囲の上の端はボトムプレートの上の端（基板の裏の高さ）にそろえる。物より高い範囲は Bambu Studio が捨てる。
 # くぼみの天井の下（1.3）から部屋の上の端（1.7）までは境が要らないので 0.2 mm に戻し、柱の範囲の層を減らす。
 # 柱・輪の小さな島を移るたびに引き戻すので、層が多いと同じフィラメントがノズルの中を何度も行き来する（2026-12-25）
+# 磁石の上のふた（部屋の上の端から上の端まで）は 0.2 mm の層 1 枚で刷る。0.1 mm × 2 層では、1 層目が厚さ 0.1 mm の細いブリッジに
+# なり、磁石の上面との間も 0.1 mm しかなく、線が磁石の上に載らない所があった（2026-12-26。ノズルは焼き入れ鋼で磁石が付く）
+CAP_LAYER = 0.2
 
 
 def fine_ranges(ceil_z, room_top, fine_to):
     """ボトムプレートの層の厚さの範囲 [(下, 上, 厚さ)]。"""
-    return [(FINE_FROM, ceil_z, 0.1), (ceil_z, room_top, 0.2), (room_top, fine_to, 0.1)]
+    return [(FINE_FROM, ceil_z, 0.1), (ceil_z, room_top, 0.2), (room_top, fine_to, CAP_LAYER)]
 
 
 def _min_z(model: str, files: dict, oid: str) -> float:
@@ -166,7 +169,7 @@ def add_pause(src, dst, zs, fine=None):
                 return (f'<object id="{i}">\n' + "".join(
                     f'<range min_z="{lo:g}" max_z="{hi:g}">\n<option opt_key="extruder">0</option>\n'
                     f'<option opt_key="layer_height">{h:g}</option>\n</range>\n' for lo, hi, h in rs) + '</object>\n')
-            cover_rs = fine[:-1] + [(fine[-1][0], cover_to, 0.1)]  # トップケースは 0.2 mm の境まで
+            cover_rs = fine + [(fine_to, cover_to, 0.1)]  # トップケースは 0.2 mm の境まで（ボトムプレートの上の端から 0.1 mm で戻す）
             ranges = "".join(obj(i, fine) for i in plate_nums) + "".join(obj(i, cover_rs) for i in cover_nums)
             zout.writestr("Metadata/layer_config_ranges.xml",
                           f'<?xml version="1.0" encoding="utf-8"?>\n<objects>\n{ranges}</objects>\n')
@@ -182,7 +185,7 @@ def check_pause(path, zs, plate_z=None, steps=None, cover_room=None, fine_to=Non
     for at, z in zip(pos, sorted(zs)):
         before = re.findall(r"^; Z_HEIGHT: ([\d.]+)", g[:at], re.M)
         assert before and abs(float(before[-1]) - z) < 1e-6, f"{path.name}: 止まった所の層 {before[-1:]}"  # この層を刷る前に止まる
-        # 前の層の上の端が部屋の上の端（ボトムプレート 0.1、トップケース 0.2 mm 下）
+        # 前の層の上の端が部屋の上の端（ボトムプレートは CAP_LAYER、トップケースは COVER_LAYER 下）
         assert abs(float(before[-2]) - (z - steps[z])) < 1e-6, f"{path.name}: {z} の前の層 {before[-2]}"
         park = g.rfind("; PARK_FOR_PAUSE", 0, at)
         assert park > g.rfind("; Z_HEIGHT:", 0, at) and g[park:at].count("\nG1 ") == 2, f"{path.name}: 止める前にノズルを逃がしていない"
@@ -199,8 +202,10 @@ def check_pause(path, zs, plate_z=None, steps=None, cover_room=None, fine_to=Non
         want = {n: (fine_to if n.startswith("plate_") else cover_fine_to(fine_to)) for n in objs}  # ボトムプレートは上の端まで
         assert got == want, f"{path.name}: 0.1 mm の範囲 {got}（{want} のはず）"
         every = [round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)]
-        need = {1.2, 1.3, round(plate_z - 0.1, 3), plate_z}  # 本体の上の端、くぼみの天井の下、部屋の上の端、ふたの 1 層目
-        mid = {round(z, 3) for z in every if 1.3 < z < plate_z - 0.1}
+        need = {1.2, 1.3, round(plate_z - CAP_LAYER, 3), plate_z}  # 本体の上の端、くぼみの天井の下、部屋の上の端、ふた
+        mid = {round(z, 3) for z in every if 1.3 < z < plate_z - CAP_LAYER}
+        cap = {round(z, 3) for z in every if plate_z - CAP_LAYER < z < plate_z}
+        assert not cap, f"{path.name}: 磁石のふたが 1 層でない（間の層 {sorted(cap)}）"
         assert mid == {1.5}, f"{path.name}: くぼみの天井と部屋の上の端の間の層 {sorted(mid)}（0.2 mm で 1.5 だけのはず）"
         assert need <= set(every), f"{path.name}: 層の境 {sorted(need - set(every))} が無い"
     if cover_room:  # トップケースの磁石の部屋の下と上の端が層の境にある
@@ -248,7 +253,7 @@ def main():
     from parts import load_parts
     parts = load_parts(CASE.parent.parent / "data/parts.json")
     # どちらも、部屋の上の端まで刷り終えて、次の層を刷る前に止める
-    plate_pause = round(stack_magnet_pause_z(parts) + 0.1, 3)  # ボトムプレート（上は 0.1 mm の層）
+    plate_pause = round(stack_magnet_pause_z(parts) + CAP_LAYER, 3)  # ボトムプレート（ふたは CAP_LAYER の層 1 枚）
     cover_pause = round(side_magnet_pause_z(parts) + COVER_LAYER, 3)  # トップケース（天面を台に付けて刷る）
     top_z = zlevels(parts)["pcb_z0"]  # ボトムプレートの上の端
     fine = fine_ranges(round(top_z - FOOT_CEIL_T, 3), round(stack_magnet_pause_z(parts), 3), round(top_z, 3))
@@ -283,11 +288,11 @@ def main():
         (CASE / raw).unlink()
         print(name, run([*settings, "--slice", "0", "--export-3mf", name, str(tmp / raw)]))
         ats = check_pause(CASE / name, zs, plate_z=plate_pause if plate else None,
-                          steps={plate_pause: 0.1, cover_pause: COVER_LAYER},
+                          steps={plate_pause: CAP_LAYER, cover_pause: COVER_LAYER},
                           cover_room=side_magnet_room(parts)["print_z"] if cover else None, fine_to=round(top_z, 3))
         for z, at in zip(sorted(zs), ats):
             what = "ボトムプレートの磁石（下に向けて置く）" if z == plate_pause else "トップケースの磁石（立てて入れる）"
-            print(f"  {z - (0.1 if z == plate_pause else COVER_LAYER):.1f} mm まで刷って止まる → {what}: 刷り始めから約 {at} 分"
+            print(f"  {z - (CAP_LAYER if z == plate_pause else COVER_LAYER):.1f} mm まで刷って止まる → {what}: 刷り始めから約 {at} 分"
                   "（台の加熱などの準備の時間は含まない）")
     for left in ("result.json", "plate_1.gcode"):  # CLI が出力先に残す途中のファイル
         (CASE / left).unlink(missing_ok=True)

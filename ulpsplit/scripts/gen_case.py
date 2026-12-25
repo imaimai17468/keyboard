@@ -435,7 +435,8 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
 # 左右の位置は鏡写しなので、
 # 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。磁石はボトムプレートの裏から床の厚さだけ奥にある。
 # 磁石は横につなぐ用と同じ品（parts.json の magnet）
-STACK_MAGNET_N = 6  # φ3 × 1.5 mm は 1 組の力が小さいので数で補う（面どうし 1.4 mm で 1 組約 60 gf、計算値）
+STACK_MAGNET_N = 4  # ネジ 1 本に 1 個（面どうし 2.2 mm で 1 組約 29 gf、4 組で約 116 gf、計算値）。2026-12-26 に 6 個から減らした。
+# 重心のまわりに散らした 6 個では、ネジから遠い磁石が厚さ 0.8 mm のボトムプレートを引き、重ねて引き離すとネジの間が開いた
 STACK_MAGNET_CLEAR = 0.15  # 部屋と磁石のすき間（片側）。止めたときに指で落とし込める（FDM の穴は小さく出来る）
 STACK_MAGNET_FLOOR = 0.2  # 磁石の下の床（層 1 枚）
 STACK_MAGNET_CAP = 0.2  # 磁石の上のふた（0.2 mm の層 1 枚。0.1 mm × 2 層では線が磁石の上に載らない所があった、2026-12-26）
@@ -462,8 +463,8 @@ def stack_magnet_pause_z(parts: dict) -> float:
 
 
 def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
-    """重ねる磁石の中心（side の座標）。置ける所のうち、電池の下を避け、ゴム足の窓から離して、
-    ボトムプレートの重心のまわりに散らす（最初は重心に一番近い所、次からは既に置いた磁石から一番遠い所）。"""
+    """重ねる磁石の中心（side の座標）。置ける所のうち、電池の下を避け、ゴム足の窓とネジの頭から離した所で、
+    ネジ 1 本ごとにいちばん近い所（引く力をネジで受け、ボトムプレートがトップケースから離れないようにする）。"""
     import numpy as np
 
     li = _left_items(side, items, parts)
@@ -478,11 +479,8 @@ def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[fl
     sx, sy = zip(*[(a, b) for a, b in _screws_left(li, parts, shp)])
     d_screw = np.min(np.hypot(free[:, None, 0] - np.array(sx)[None], free[:, None, 1] - np.array(sy)[None]), axis=1)
     free = free[d_screw >= rb + 4.0]
-    c = shp["pcb"].center()
-    mags = [free[np.argmin(np.hypot(free[:, 0] - c.X, free[:, 1] - c.Y))]]
-    while len(mags) < STACK_MAGNET_N:
-        d = np.min(np.stack([np.hypot(*(free - m).T) for m in mags]), axis=0)
-        mags.append(free[np.argmax(d)])
+    mags = [free[np.argmin(np.hypot(free[:, 0] - x, free[:, 1] - y))] for x, y in zip(sx, sy)]
+    assert len(mags) == STACK_MAGNET_N
     return _to_side(side, parts, mags)
 
 

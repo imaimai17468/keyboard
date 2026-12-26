@@ -17,6 +17,7 @@
 [beekeeb のスイッチ](https://shop.beekeeb.com/products/pg1316s-25gf) · [holykeebs のキーキャップ](https://holykeebs.com/products/kailh-pg1316s-keycaps) · [modulo のスイッチ](https://modulo.industries/product/pg1316s-switch/) · [キーキャップ](https://modulo.industries/product/pg1316s-keycap/) · [JLCPCB の部品ページ](https://jlcpcb.com/partdetail/Kailh-CPG1316S01D0201/C48887637)
 
 - **注文済み（2026-12-20）**: XIAO nRF52840 Plus × 2 とスリムヘッド小ねじ M2 黒 4 mm × 1 袋（遊舎工房）、電池 HXJN 302035 × 2、磁石 MGN3015 × 2 袋、ホットプレート TLBZK、クリームはんだ zmart XG-50、シリコンマット KaiYi、フラックス HAKKO FS120（Amazon）、スイッチ PG1316S（beekeeb）、ダイオード 1N4148W 100 個入り（遊舎工房）、JLCPCB の基板（左右をまとめた版、5 枚）とステンシル。これで買う物はすべて注文した
+- **ネジを銀に替える（2026-12-27）**: 奥に 2 本足して 12 本要るようになり、黒の 1 袋（10 本）では足りない。透明なボトムプレートの裏で色が混ざらないよう、遊舎工房の[スリムヘッド小ねじ M2（銀、三価ホワイト）4 mm](https://shop.yushakobo.jp/products/a0800s2)（50 個入り ¥880、在庫あり）を 1 袋買い、12 本とも銀にする。材質は黒と同じ鉄。黒の 10 本は使わない
 
 Elecrow とユニクラフトには購入代行および部品支給で概算を依頼済み。実装に必要な予備数と加熱条件、費用は回答待ち。
 

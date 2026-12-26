@@ -33,6 +33,20 @@ HOLE_WALL = 0.8  # インサートの穴とトップケースの外面の間に�
 BACK_BOSS_CLEAR = 0.6  # 柱（壁から内側へふくらむ）と基板の切り欠きのすき間
 PART_CLEAR = 0.3  # 基板の切り欠きと部品（スイッチ・ダイオード・XIAO・電池）の距離
 DIODE_PAD = (4.6, 1.4)
+# 奥の壁を外へ厚くする分（2026-12-26）。重ねて引き離すと、奥の両端のネジの間（約 118 mm）でボトムプレートが開いたので、
+# 奥の壁にもネジを足す。元の 3.4 mm（空洞の広げ分を除く）ではインサートの穴 φ3.2 と両側の肉 0.8 mm が入らないので 4.8 mm にする。
+# 空洞と基板は動かさない（基板は発注済み）。合わせ目の凸、横につなぐ磁石、鉄片の窓、USB の切り欠きは奥の面と一緒に動く。
+# 左右をつなぐと iPad mini の長い辺より約 0.16 mm 長くなり、端が iPad の外形から最大約 0.07 mm 出る（使う人が約 0.1 mm として了承）
+BACK_EXTRA_T = 1.4
+# 奥の壁に足すネジの x（空洞の左端から、左手側）。右手側の凹（はめ込む凸の受け）、横につなぐ磁石の部屋、USB の切り欠きを避け、
+# 奥の両端のネジ（2.05、120.05）との間が約 41・37・40 mm になる所。43 は 2 つ目の凸を 48 からに縮めて空けた（2026-12-26）。
+# 柱は作らず、厚くした壁の中にインサートを入れる
+BACK_SCREW_X = (43.0, 80.0)
+
+
+def back_wall_t(parts: dict, extra: float = BACK_EXTRA_T) -> float:
+    """奥の壁の厚さ（空洞の奥の辺から奥の面まで）。extra=0 は厚くする前（角の 4 本のネジの位置を決めた形）。"""
+    return parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"] + extra
 
 
 def face_from_points(pts) -> Face:
@@ -146,13 +160,15 @@ def _left(items: dict, parts: dict) -> dict:
     for sx, sy in d["screws"]:
         pcb = _fuse((pcb - Pos(sx, sy) * Circle(BOSS_D / 2 + BACK_BOSS_CLEAR)).faces())
     d["pcb"] = pcb
+    # 奥の壁に足すネジ。壁の中に収まり、基板は切り欠かない
+    d["back_screws"] = [(x, round(-back_wall_t(parts) + INSERT_HOLE_D / 2 + HOLE_WALL, 3)) for x in BACK_SCREW_X]
     return d
 
 
-def outer_with_back(profile: Face, parts: dict) -> Face:
+def outer_with_back(profile: Face, parts: dict, back_extra: float = BACK_EXTRA_T) -> Face:
     """外周の壁を加え、奥の縁を厚くして角を丸める。"""
     wall = parts["case"]["wall_t"]
-    back_t = wall + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
+    back_t = back_wall_t(parts, back_extra)
     outer = _grow(profile, wall)
     bb = outer.bounding_box()
     outer = _fuse((outer & _rect(bb.min.X - 1, -wall, bb.max.X + 1, 1000.0)).faces())
@@ -171,7 +187,7 @@ def contour(items: dict, parts: dict, side: str) -> dict:
     plane = Plane.YZ.offset(iw / 2)
     out = {}
     for k, v in left.items():
-        if k == "screws":
+        if k in ("screws", "back_screws"):
             out[k] = [(round(iw - x, 3), y) for x, y in v]
             continue
         fs = []
@@ -217,7 +233,7 @@ def _dist_to_poly(px, py, poly):
 
 def screw_positions(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:
     """トップケースとボトムプレートを留めるネジ（contour が決めた位置）。"""
-    return list(shp["screws"])
+    return list(shp["screws"]) + list(shp["back_screws"])
 
 
 def _find_screws(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:
@@ -231,12 +247,13 @@ def _find_screws(items: dict, parts: dict, shp: dict) -> list[tuple[float, float
     from gen_case import _cover_outer, _ipad_window
 
     wall, c = parts["case"]["wall_t"], parts["case"]["joint_clear"]
-    back_t = wall + JOINT_DEPTH_MM + c
+    back_t = wall + JOINT_DEPTH_MM + c  # 基板の切り欠きに合わせた元の奥の壁の厚さ（奥の壁を厚くしても、この 4 本は動かさない）
     cb = shp["cavity"].bounding_box()
     back_y = -back_t + INSERT_HOLE_D / 2 + HOLE_WALL
 
-    cover = polygon_points(_cover_outer(parts, shp), 0.5)
-    ob = _cover_outer(parts, shp).bounding_box()
+    # 基板の切り欠きに合わせた位置から動かさないよう、奥の壁を厚くする前の外形で決める
+    cover = polygon_points(_cover_outer(parts, shp, back_extra=0.0), 0.5)
+    ob = _cover_outer(parts, shp, back_extra=0.0).bounding_box()
     gx, gy = np.meshgrid(np.arange(ob.min.X, ob.max.X, 0.5), np.arange(ob.min.Y, ob.max.Y, 0.5))
     px, py = np.append(gx.ravel(), np.arange(ob.min.X, ob.max.X, 0.25)), np.append(gy.ravel(), np.full(len(np.arange(ob.min.X, ob.max.X, 0.25)), back_y))
     r = BOSS_D / 2

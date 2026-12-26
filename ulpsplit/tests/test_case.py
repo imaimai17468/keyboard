@@ -53,7 +53,7 @@ def test_size_within_ipad_half(shells):
         bb = c.bounding_box()
         assert bb.size.X <= min(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) + 0.01
         limit_y = max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + (TONGUE[2] if side == "left" else 0.0)
-        assert bb.size.Y <= limit_y + 0.01
+        assert bb.size.Y <= limit_y + 0.08  # 2026-12-26 に奥の壁を 1.4 mm 厚くして片側 0.078 mm 長くなった（使う人が了承）
         assert bb.max.Z == pytest.approx(Z["deck_top"])
         assert bb.min.Z == pytest.approx(Z["plate_t"])  # トップケースはボトムプレートの上に載り、下へは回り込まない
 
@@ -159,15 +159,15 @@ def test_plate_covers_the_underside_except_at_screw_holes(plates, side):
         rod = Pos(sx, sy, 0.4) * Box(1.4, 1.4, 2.0)  # 角までの半径 0.99 mm（穴は φ2.2）
         hit = p & rod
         assert hit is None or hit.volume < 1e-6  # 穴が開いている
-    from gen_case import (FDM_HOLE_COMP, FLOOR_POST_D, FOOT_BOSS_D, FOOT_CEIL_T, FOOT_WINDOW_D, floor_post_positions,
-                          stack_magnet_boss_d, stack_magnet_window_d)
+    from gen_case import (FDM_HOLE_COMP, FLOOR_POST_D, FOOT_BOSS_D, FOOT_CEIL_T, FOOT_WINDOW_D, STACK_MAGNET_FLOOR,
+                          floor_post_positions, stack_magnet_boss_d, stack_magnet_pause_z, stack_magnet_window_d)
     outer_area = cover_outline(side, PARTS, it).area
     hole_area = len(screws) * math.pi * ((PLATE_HOLE_D + FDM_HOLE_COMP) / 2) ** 2  # FDM の穴は小さく出来るので大きめに切る
     window_area = 0.0  # 磁石は閉じた部屋に入る（素通しの穴はネジだけ）
     h = Z["pcb_z0"] - Z["plate_t"]
     posts = len(floor_post_positions(side, PARTS, it)) * math.pi * (FLOOR_POST_D / 2) ** 2 * h
     n_mag, n_feet = len(stack_magnet_positions(side, PARTS, it)), len(foot_positions(side, PARTS, it))
-    rooms = math.pi * (stack_magnet_window_d(PARTS) / 2) ** 2 * PARTS["magnet"]["t"]
+    rooms = math.pi * (stack_magnet_window_d(PARTS) / 2) ** 2 * (stack_magnet_pause_z(PARTS) - STACK_MAGNET_FLOOR)
     rings = n_mag * (math.pi * (stack_magnet_boss_d(PARTS) / 2) ** 2 * h - rooms)
     feet = n_feet * math.pi * ((FOOT_BOSS_D / 2) ** 2 * h - (FOOT_WINDOW_D / 2) ** 2 * (Z["pcb_z0"] - FOOT_CEIL_T))
     assert p.volume == pytest.approx((outer_area - hole_area - window_area) * Z["plate_t"] + posts + rings + feet, abs=3e-2)
@@ -283,7 +283,8 @@ def test_shell_has_insert_holes(shells, side):
 
 def test_tongue_fits_groove_when_joined(shells):
     """持ち歩くとき: 右を縦の軸で 180° 回して奥の辺どうしを合わせると、重ならずに凸が凹に入る。"""
-    joint_y = -(WALL + 2.0 + 0.4)
+    from contour import back_wall_t
+    joint_y = -back_wall_t(PARTS)
     right = Pos(IW / 2, joint_y, 0) * (Rot(0, 0, 180) * (Pos(-IW / 2, -joint_y, 0) * shells["right"]))
     assert (shells["left"] & right).volume < 1e-6
     bl, br = shells["left"].bounding_box(), right.bounding_box()
@@ -313,13 +314,14 @@ def test_side_magnets_are_sealed_inside_the_back_wall(shells, side):
         return vol(box & shells[side]) == pytest.approx(box.volume, rel=1e-3)
 
     d, t = PARTS["magnet"]["d"], PARTS["magnet"]["t"]
-    back_t = PARTS["case"]["wall_t"] + JOINT_DEPTH_MM + PARTS["case"]["joint_clear"]
+    from contour import back_wall_t
+    back_t = back_wall_t(PARTS)
     room = side_magnet_room(PARTS)
     (y0, y1), (z0, z1), w = room["y"], room["z"], room["w"]
     for v in room["print_z"]:
         assert v / COVER_LAYER == pytest.approx(round(v / COVER_LAYER))
     pts = side_magnet_positions(side, PARTS, board_items(side, LEFT, PARTS))
-    assert len(pts) == 2
+    assert len(pts) == 4
     for x, y, zc in pts:
         assert y - t / 2 == pytest.approx(-back_t + SIDE_MAGNET_SKIN)
         assert y0 <= y - t / 2 and y + t / 2 <= y1 and z0 <= zc - d / 2 and zc + d / 2 <= z1
@@ -339,7 +341,8 @@ def test_side_magnets_are_sealed_inside_the_back_wall(shells, side):
 
 
 def test_cover_coupon_contains_one_side_magnet_room():
-    """トップケースの試し片は横につなぐ磁石の部屋を 1 つ、まるごと含み、ボトムプレートの試し片と同じ範囲で切る。"""
+    """トップケースの試し片は横につなぐ磁石の部屋を 1 つ以上、まるごと含み、ボトムプレートの試し片と同じ範囲で切る
+    （2026-12-26 に磁石を片側 4 個にして、試し片の範囲に 2 つ入るようになった）。"""
     from gen_case import make_coupon, make_plate_coupon, side_magnet_positions, side_magnet_room
 
     items = board_items("left", LEFT, PARTS)
@@ -348,11 +351,11 @@ def test_cover_coupon_contains_one_side_magnet_room():
     (y0, y1), (z0, z1), w = room["y"], room["z"], room["w"]
     bb = coupon.bounding_box()
     inside = [x for x, _, _ in side_magnet_positions("left", PARTS, items) if bb.min.X + 2 < x - w / 2 and x + w / 2 < bb.max.X - 2]
-    assert len(inside) == 1
-    x = inside[0]
-    shell = Pos(x, (y0 + y1) / 2, (z0 + z1) / 2) * Box(w + 1.0, y1 - y0 + 0.6, z1 - z0 + 0.8)
-    cavity = Pos(x, (y0 + y1) / 2, (z0 + z1) / 2) * Box(w, y1 - y0, z1 - z0)
-    assert (coupon & shell).volume == pytest.approx(shell.volume - cavity.volume, rel=1e-3)
+    assert len(inside) >= 1
+    for x in inside:
+        shell = Pos(x, (y0 + y1) / 2, (z0 + z1) / 2) * Box(w + 1.0, y1 - y0 + 0.6, z1 - z0 + 0.8)
+        cavity = Pos(x, (y0 + y1) / 2, (z0 + z1) / 2) * Box(w, y1 - y0, z1 - z0)
+        assert (coupon & shell).volume == pytest.approx(shell.volume - cavity.volume, rel=1e-3)
     pb = make_plate_coupon(PARTS, items).bounding_box()
     assert (pb.min.X, pb.max.X) == pytest.approx((bb.min.X, bb.max.X), abs=0.01)
 
@@ -361,19 +364,21 @@ def test_physical_case_is_right_handed(shells):
     """書き出すケースは実物の向き（Z が上、y は奥が正）。左手側: 合わせ目の凸は奥（+y）、親指は手前（−y）。"""
     from gen_case import physical
     bb = physical(shells["left"]).bounding_box()
-    assert bb.max.Y == pytest.approx(WALL + 2.4 + TONGUE[2], abs=0.01)
+    from contour import back_wall_t
+    assert bb.max.Y == pytest.approx(back_wall_t(PARTS) + TONGUE[2], abs=0.01)
     assert bb.min.Y < -80
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_joined_halves_fit_on_the_ipad(shells, plates, side):
-    """横につないだとき、iPad の画面の輪郭（1 mm 内側）に収まる。"""
+    """横につないだとき、iPad の外形から 0.08 mm より外へ出ない（2026-12-26 までは画面の輪郭の 1 mm 内側に収めていた。
+    奥の壁を 1.4 mm 厚くして端が最大 0.07 mm 出るのを、使う人が了承した）。"""
     from export_3d import carry_matrix, carry_y_offset, ipad_outline
 
     assert (shells[side] & plates[side]).volume < 1e-6
     m = carry_matrix(side, PARTS, carry_y_offset(PARTS, _shp("left")["outer"]))
     carried = Pos(m[0][3], m[1][3]) * Rot(0, 0, 90 if side == "left" else -90) * shells[side]
-    boundary = extrude(offset(ipad_outline(PARTS), -1.0, kind=Kind.ARC), 10)
+    boundary = extrude(offset(ipad_outline(PARTS), 0.08, kind=Kind.ARC), 10)
     assert (carried - boundary).volume < 1e-6
 
 
@@ -381,7 +386,7 @@ def test_joined_halves_fit_on_the_ipad(shells, plates, side):
 def test_stack_magnets_are_sealed_inside_the_plate(plates, side):
     """重ねる磁石はボトムプレートの中の閉じた部屋に入り（刷る途中で止めて入れる）、基板には貼らない。部屋の下に床、上にふたがあり、
     ふたの上の面は基板の裏の高さ。ゴム足・ネジ・電池・基板の裏のパッドから離れている。"""
-    from gen_case import (FOOT_BOSS_D, FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, STACK_MAGNET_CAP, STACK_MAGNET_FLOOR,
+    from gen_case import (FOOT_BOSS_D, FOOT_CEIL_T, FOOT_PAD_GAP, FOOT_PCB_EDGE, FOOT_WINDOW_D, STACK_MAGNET_CAP, STACK_MAGNET_FLOOR,
                           STACK_MAGNET_N, stack_magnet_boss_d, stack_magnet_pause_z, stack_magnet_proud,
                           stack_magnet_window_d)
     from netlist import switch_locator_holes
@@ -397,7 +402,7 @@ def test_stack_magnets_are_sealed_inside_the_plate(plates, side):
     pcb = _shp(side)["pcb"]
     bx0, by0, bx1, by1 = it["battery"]
     for mx, my in mags:
-        t = PARTS["magnet"]["t"]
+        t = stack_magnet_pause_z(PARTS) - STACK_MAGNET_FLOOR  # 部屋の高さ（磁石の厚さ）
         room = Pos(mx, my, STACK_MAGNET_FLOOR + t / 2) * Cylinder(r - 0.05, t - 0.02)
         hit = plates[side] & room
         assert hit is None or hit.volume < 1e-6  # 部屋は空いている

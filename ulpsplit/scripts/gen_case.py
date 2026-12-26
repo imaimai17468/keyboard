@@ -36,6 +36,7 @@ from build123d import Box, Circle, Cone, Cylinder, Kind, Plane, Pos, RectangleRo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from outline import JOINT_DEPTH_MM, inner_area  # noqa: E402
+from contour import back_wall_t  # noqa: E402
 
 PCB_FIT_ALLOWANCE = 0.2  # トップケース側を片側 0.2 mm 広げ、基板外形には手を加えない
 # FDM の丸穴は小さく出来やすい。トップケースに開ける丸穴（インサート、ネジの先の逃げ）だけ直径をこれだけ大きく切る。
@@ -51,7 +52,10 @@ USB_HOLE = (13.6, 7.6)  # 幅（x）× 高さ（z）。AGENTS.md の 13 × 7 mm 
 USB_H = 3.2
 USB_RELIEF_MM = 1.6  # 壁の内面から奥へ削り込み、プラグの樹脂部を通す
 TONGUE = (8.0, 33.0, JOINT_DEPTH_MM, 2.0)  # 1 つ目の凸の x の範囲（空洞の左端から）、出っ張り、高さ
-TONGUE_2 = (40.0, 65.0)  # 2 つ目の凸
+TONGUE_2 = (48.0, 65.0)  # 2 つ目の凸。2026-12-26 に 40 から 48 へ縮め、空いた所に奥の壁のネジ（contour.BACK_SCREW_X）を入れた
+# 横につなぐ磁石の x（空洞の左端から、左手側）。右手側の凹（凸 ＋ joint_clear）、USB の切り欠き、奥の壁のネジを避ける。
+# 2026-12-26 に 2 個から 4 個に増やした（使う人が決めた）。凸凹の間（36.5）、凹と USB の間（70、88）、USB の右（112）
+SIDE_MAGNET_X = (36.5, 70.0, 88.0, 112.0)
 # 横につなぐ磁石: 奥の壁の中の部屋に閉じ込める（2026-12-24 に接着の穴から変更。使う人が皮 0.4 で決めた）。
 # トップケースは天面を台に付けて刷るので、奥の面は縦に立つ。部屋の上の端まで刷ったところで止め、磁石を立てて落とし込む
 SIDE_MAGNET_SKIN = 0.5  # 磁石と奥の面の間に残す皮。0.4 は線の幅 0.42 より細く、Bambu Studio が壁を作らず部屋が外に開いた（2026-12-24）。磁石の面どうし 1.4 mm で 1 組約 60 gf（計算）
@@ -94,11 +98,7 @@ def joint_layout(parts: dict, left_items: dict) -> dict:
 
     cb = contour(left_items, parts, "left")["cavity"].bounding_box()
     x0 = cb.min.X
-    ux = left_items["xiao"]["x_mm"]
-    mags = [x0 + (TONGUE[1] + TONGUE_2[0]) / 2]
-    m2 = x0 + TONGUE_2[1] + 7.0
-    if abs(m2 - ux) > USB_HOLE[0] / 2 + 3:
-        mags.append(m2)
+    mags = [x0 + x for x in SIDE_MAGNET_X]
     return {"tongues": [(x0 + TONGUE[0], x0 + TONGUE[1]), (x0 + TONGUE_2[0], x0 + TONGUE_2[1])], "magnets": mags}
 
 
@@ -106,7 +106,7 @@ def side_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[flo
     """横につなぐ磁石の中心（side の座標、軸は y）。部屋の中で、刷るときの下（天面の側）の端に立ち、
     相手の磁石に引かれて皮に当たった位置。"""
     z = zlevels(parts)
-    back_t = parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
+    back_t = back_wall_t(parts)
     y = -back_t + SIDE_MAGNET_SKIN + parts["magnet"]["t"] / 2
     zm = z["deck_top"] - side_magnet_room(parts)["print_z"][0] - parts["magnet"]["d"] / 2
     xs = joint_layout(parts, _left_items(side, items, parts))["magnets"]
@@ -119,7 +119,7 @@ def side_magnet_room(parts: dict) -> dict:
     """横につなぐ磁石の部屋。y は奥の面の側から、print_z は刷るときの台からの高さ（下の端、上の端）。"""
     z = zlevels(parts)
     d, t = parts["magnet"]["d"], parts["magnet"]["t"]
-    back_t = parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
+    back_t = back_wall_t(parts)
     center = z["deck_top"] - (z["plate_t"] + z["deck_top"]) / 2  # 壁の高さの中ほど
     lo = round((center - d / 2) / COVER_LAYER) * COVER_LAYER
     hi = lo + math.ceil((d + SIDE_MAGNET_CLEAR) / COVER_LAYER - 1e-9) * COVER_LAYER  # 磁石の上に層の境まで空ける
@@ -179,8 +179,9 @@ def _shell_left(side: str, parts: dict, li: dict):
     # ネジの柱とインサートの穴。柱は外側の壁と一体で、ボトムプレートから上面まで。外周からはみ出す分は削る
     top = z["deck_top"] - INSERT_TOP_SKIN
     for sx, sy in screw_positions(li, parts, shp):
-        boss = Pos(sx, sy, (z["plate_t"] + z["deck_bot"]) / 2 + 0.01) * Cylinder(BOSS_D / 2, z["deck_bot"] - z["plate_t"] + 0.02)
-        shell = shell + (boss & Pos(0, 0, z["plate_t"]) * extrude(outer, h))
+        if (sx, sy) in shp["screws"]:  # 奥の壁に足したネジは厚い壁の中に入るので柱は要らない
+            boss = Pos(sx, sy, (z["plate_t"] + z["deck_bot"]) / 2 + 0.01) * Cylinder(BOSS_D / 2, z["deck_bot"] - z["plate_t"] + 0.02)
+            shell = shell + (boss & Pos(0, 0, z["plate_t"]) * extrude(outer, h))
         # インサートの穴は筒の形: 奥まで押し込むと段で止まり、高さが INSERT_Z0〜INSERT_Z0 + INSERT_L にそろう
         stop = INSERT_Z0 + INSERT_L
         hole_r, tip_r = (INSERT_HOLE_D + FDM_HOLE_COMP) / 2, (TIP_RELIEF_D + FDM_HOLE_COMP) / 2
@@ -191,7 +192,7 @@ def _shell_left(side: str, parts: dict, li: dict):
     # USB-C（奥の壁、上も下も開いた切り欠き）
     x = li["xiao"]
     zc = z["pcb_top"] + parts["xiao"]["h_total"] - USB_H / 2
-    back_t = wall + JOINT_DEPTH_MM + c
+    back_t = back_wall_t(parts)
     # 下もボトムプレートまで切り抜く。プラグの下に残る壁は 0.36 mm で 2 層より薄く、刷るとぺらぺらの帯になるため（2026-12-20）。
     # 下はボトムプレートがふさぐ
     z_lo = z["plate_t"] - 1.0
@@ -209,7 +210,7 @@ def _shell_left(side: str, parts: dict, li: dict):
     return shell
 
 
-def _cover_outer(parts: dict, shp: dict):
+def _cover_outer(parts: dict, shp: dict, back_extra: float | None = None):
     from contour import _hull, face_from_points, outer_with_back
 
     bb = shp["outer"].bounding_box()
@@ -219,7 +220,7 @@ def _cover_outer(parts: dict, shp: dict):
     profile_edge = edge - parts["case"]["wall_t"]
     points = [(v.X, v.Y) for v in shp["profile"].vertices()]
     profile = face_from_points(_hull(points + [(profile_edge, 0.0), (profile_edge, IPAD_EDGE_END_Y)]))
-    return outer_with_back(profile, parts)
+    return outer_with_back(profile, parts) if back_extra is None else outer_with_back(profile, parts, back_extra)
 
 
 def _ipad_window(side: str, parts: dict, core_outline):
@@ -227,7 +228,7 @@ def _ipad_window(side: str, parts: dict, core_outline):
     bb = core_outline.bounding_box()
     magnet_x, magnet_y, length = IPAD_FRONT_MAGNETS[side]
     x = (bb.min.X + bb.max.X) / 2 + magnet_x - parts["ipad"]["w"] / 2
-    joint_wall = parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"]
+    joint_wall = back_wall_t(parts)
     y = abs(magnet_y - parts["ipad"]["h"] / 2) - joint_wall
     return Pos(x, y) * RectangleRounded(IPAD_WINDOW_W, length, 0.45)
 
@@ -260,7 +261,7 @@ def make_case(side: str, parts: dict, items: dict):
     if side == "right":
         shell = _mirror_x(shell, parts)
     cl = parts["case"]["joint_clear"]
-    joint_y = -(parts["case"]["wall_t"] + JOINT_DEPTH_MM + cl)
+    joint_y = -back_wall_t(parts)
     zm = (z["plate_t"] + z["deck_top"]) / 2
     depth, th = TONGUE[2], TONGUE[3]
     iw = inner_area(parts, "rotated")[0]
@@ -435,7 +436,7 @@ def foot_positions(side: str, parts: dict, items: dict) -> list[tuple[float, flo
 # 左右の位置は鏡写しなので、
 # 片方を裏返して底を合わせると向かい合う。左は N、右は S を下に向けて入れる。磁石はボトムプレートの裏から床の厚さだけ奥にある。
 # 磁石は横につなぐ用と同じ品（parts.json の magnet）
-STACK_MAGNET_N = 4  # ネジ 1 本に 1 個（面どうし 2.2 mm で 1 組約 29 gf、4 組で約 116 gf、計算値）。2026-12-26 に 6 個から減らした。
+STACK_MAGNET_N = 4  # 角のネジ 1 本に 1 個（φ3 × 1.5 mm、面どうし 2.2 mm で 1 組約 29 gf、4 組で約 116 gf、計算値）。2026-12-26 に 6 個から減らした。
 # 重心のまわりに散らした 6 個では、ネジから遠い磁石が厚さ 0.8 mm のボトムプレートを引き、重ねて引き離すとネジの間が開いた
 STACK_MAGNET_CLEAR = 0.15  # 部屋と磁石のすき間（片側）。止めたときに指で落とし込める（FDM の穴は小さく出来る）
 STACK_MAGNET_FLOOR = 0.2  # 磁石の下の床（層 1 枚）
@@ -464,7 +465,7 @@ def stack_magnet_pause_z(parts: dict) -> float:
 
 def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[float, float]]:
     """重ねる磁石の中心（side の座標）。置ける所のうち、電池の下を避け、ゴム足の窓とネジの頭から離した所で、
-    ネジ 1 本ごとにいちばん近い所（引く力をネジで受け、ボトムプレートがトップケースから離れないようにする）。"""
+    角の 4 本のネジ 1 本ごとにいちばん近い所（引く力をネジで受け、ボトムプレートがトップケースから離れないようにする）。"""
     import numpy as np
 
     li = _left_items(side, items, parts)
@@ -479,7 +480,8 @@ def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[fl
     sx, sy = zip(*[(a, b) for a, b in _screws_left(li, parts, shp)])
     d_screw = np.min(np.hypot(free[:, None, 0] - np.array(sx)[None], free[:, None, 1] - np.array(sy)[None]), axis=1)
     free = free[d_screw >= rb + 4.0]
-    mags = [free[np.argmin(np.hypot(free[:, 0] - x, free[:, 1] - y))] for x, y in zip(sx, sy)]
+    # 角の 4 本（柱のあるネジ）に 1 個ずつ。奥の壁に足した 2 本は頭を避けるだけ（2026-12-26 の、角に寄せる決定のまま）
+    mags = [free[np.argmin(np.hypot(free[:, 0] - x, free[:, 1] - y))] for x, y in shp["screws"]]
     assert len(mags) == STACK_MAGNET_N
     return _to_side(side, parts, mags)
 

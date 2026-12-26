@@ -84,7 +84,8 @@ def test_follows_keys_and_saves_area(shapes):
 def test_fits_inside_ipad_half(shapes):
     bb = shapes["left"]["outer"].bounding_box()
     assert bb.size.X <= min(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) + 1e-6
-    assert bb.size.Y <= max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + 1e-6
+    # 2026-12-26 に奥の壁を 1.4 mm 厚くして、片側約 0.08 mm（つないで約 0.16 mm）長くなった。使う人が約 0.1 mm として了承した
+    assert bb.size.Y <= max(PARTS["ipad"]["w"], PARTS["ipad"]["h"]) / 2 + 0.08
 
 
 def test_case_connects_to_thumb_without_notches(shapes):
@@ -147,7 +148,7 @@ def test_screws_clear_parts(shapes, side):
 
     from contour import BACK_BOSS_CLEAR, BOSS_D, PART_CLEAR, screw_positions
     it = board_items(side, LEFT, PARTS)
-    sc = screw_positions(it, PARTS, shapes[side])
+    sc = list(shapes[side]["screws"])  # 柱があり、基板を切り欠く 4 本（奥の壁に足したネジは test_back_screws_sit_inside_the_back_wall）
     assert len(sc) == 4
     assert len([p for p in sc if p[1] < 0]) == 2
     for x, y in sc:
@@ -163,4 +164,41 @@ def test_screws_clear_parts(shapes, side):
     if side == "right":
         iw = inner_area(PARTS, "rotated")[0]
         left = screw_positions(board_items("left", LEFT, PARTS), PARTS, shapes["left"])
-        assert sorted((round(iw - x, 2), round(y, 2)) for x, y in left) == sorted((round(x, 2), round(y, 2)) for x, y in sc)
+        everything = screw_positions(it, PARTS, shapes[side])
+        assert sorted((round(iw - x, 2), round(y, 2)) for x, y in left) == sorted((round(x, 2), round(y, 2)) for x, y in everything)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_back_screws_sit_inside_the_back_wall(shapes, side):
+    """奥の壁に足した 2 本は、インサートの穴（φ3.2）のまわりに奥の面と空洞の両方へ HOLE_WALL 以上の肉が残り、基板に掛からない。
+    横につなぐ磁石の部屋と USB の切り欠きからも離れる。"""
+    from build123d import Circle, Pos
+
+    from contour import HOLE_WALL, INSERT_HOLE_D, back_wall_t
+    from gen_case import USB_HOLE, joint_layout, side_magnet_room
+
+    it = board_items(side, LEFT, PARTS)
+    shp = shapes[side]
+    bs = shp["back_screws"]
+    assert len(bs) == 2
+    r = INSERT_HOLE_D / 2
+    from gen_case import PCB_FIT_ALLOWANCE
+
+    mags = joint_layout(PARTS, board_items("left", LEFT, PARTS))["magnets"]
+    if side == "right":
+        mags = [IW - m for m in mags]
+    room_w = side_magnet_room(PARTS)["w"]
+    for x, y in bs:
+        assert y - r >= -back_wall_t(PARTS) + HOLE_WALL - 1e-6  # 奥の面までの肉
+        assert y + r <= -PCB_FIT_ALLOWANCE - HOLE_WALL + 1e-6  # 広げた空洞までの肉
+        hole = Pos(x, y) * Circle(r + HOLE_WALL - 0.01)
+        assert (hole & shp["pcb"]) is None or (hole & shp["pcb"]).area < 1e-6
+        for mx in mags:
+            assert abs(x - mx) >= room_w / 2 + r + HOLE_WALL
+        ux = it["xiao"]["x_mm"]
+        assert abs(x - ux) >= USB_HOLE[0] / 2 + r + HOLE_WALL
+        c = PARTS["case"]["joint_clear"]
+        for a, b in joint_layout(PARTS, board_items("left", LEFT, PARTS))["tongues"]:  # 右手側の凹（凸 ＋ c）に掛からない
+            if side == "right":
+                a, b = IW - b, IW - a
+            assert x + r + HOLE_WALL <= a - c + 1e-6 or x - r - HOLE_WALL >= b + c - 1e-6

@@ -29,7 +29,9 @@ CLEAR_PETG_OPACITY = 0.35
 
 
 def _joint_y(parts: dict) -> float:
-    return -(parts["case"]["wall_t"] + JOINT_DEPTH_MM + parts["case"]["joint_clear"])
+    from contour import back_wall_t
+
+    return -back_wall_t(parts)
 
 
 def carry_matrix(side: str, parts: dict, y_offset: float = 0.0) -> list[list[float]]:
@@ -133,7 +135,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     sm = parts["magnet"]
     save(Pos(0, 0, sm["t"] / 2 - stack_magnet_proud(parts)) * Cylinder(sm["d"] / 2, sm["t"]), "plate_magnet", (0.62, 0.64, 0.68))
     # 横につなぐ磁石。軸は y（奥の面に垂直）
-    save(Rot(90, 0, 0) * Cylinder(sm["d"] / 2, sm["t"]), "magnet_side", (0.62, 0.64, 0.68))
+    xm = parts["magnet"]
+    save(Rot(90, 0, 0) * Cylinder(xm["d"] / 2, xm["t"]), "magnet_side", (0.62, 0.64, 0.68))
     # M2 × 4 スリムヘッド小ねじ（頭の寸法は仮）。頭の座面が Z = 0、頭は下へ、軸は上へ伸びる
     screw = Pos(0, 0, -SCREW_HEAD_H / 2) * Cylinder(SCREW_HEAD_D / 2, SCREW_HEAD_H) \
         + Pos(0, 0, SCREW_L / 2) * Cylinder(1.0, SCREW_L)

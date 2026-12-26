@@ -13,7 +13,9 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 PARTS = load_parts(DATA / "parts.json")
 IW, _ = inner_area(PARTS, "rotated")
 WALL = PARTS["case"]["wall_t"]
-JOINT_Y = -(WALL + 2.4)
+from contour import back_wall_t  # noqa: E402
+
+JOINT_Y = -back_wall_t(PARTS)
 
 
 def _apply(m, p):
@@ -70,7 +72,8 @@ def test_joined_case_fits_within_ipad_rounded_outline(outlines):
     from build123d import Kind, Pos, Rot, offset
 
     y_offset = carry_y_offset(PARTS, outlines["left"])
-    ipad_inner = offset(ipad_outline(PARTS), -0.4, kind=Kind.ARC)
+    # 2026-12-26 に奥の壁を 1.4 mm 厚くして、つないだ端が iPad の外形から最大 0.07 mm 出る（使う人が了承した）
+    ipad_inner = offset(ipad_outline(PARTS), 0.08, kind=Kind.ARC)
     for side, face in outlines.items():
         matrix = carry_matrix(side, PARTS, y_offset)
         applied = Pos(matrix[0][3], matrix[1][3]) * Rot(0, 0, 90 if side == "left" else -90) * face

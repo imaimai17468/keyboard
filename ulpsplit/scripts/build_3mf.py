@@ -8,8 +8,9 @@
   - 糸引きを減らすため、引き戻しを 0.5 mm にし（2026-12-20 に 0.8、12-25 に詰まったので 0.5）、壁をまたぐ移動を避ける
   - 流量比を 1.0（元の 0.95 から上げる）にして、線の間のすき間を埋める
 元の設定は Bambu Studio の「0.20mm Standard @BBL P2S」と「Bambu PETG Translucent @BBL P2S 0.4 nozzle」。
-ボトムプレート（2026-12-24）: 重ねる磁石をボトムプレートに埋め込むので、FINE_FROM より上だけ層を 0.1 mm にして（ゴム足のくぼみの天井 1.3 mm、
-磁石の部屋の上の端 1.7 mm、ふたの上 1.9 mm を層の境にそろえる。ふたは 0.2 mm の層 1 枚、2026-12-26。下の本体は 0.2 mm のままにして時間を延ばさない）、
+ボトムプレート（2026-12-24）: 重ねる磁石をボトムプレートに埋め込むので、FINE_FROM からゴム足のくぼみの天井の下（1.3 mm）までの
+1 層だけ 0.1 mm にして、そこから上の端（1.9 mm）までは 0.2 mm で刷る。磁石の部屋の上の端（1.7 mm）も 0.2 mm の層の境に乗り、
+ふた（1.7〜1.9 mm）は 0.2 mm の層 1 枚になる（2026-12-26）。下の本体は 0.2 mm のままにして時間を延ばさない）、
 部屋の上の端で印刷を止める（Bambu Studio の「一時停止」を 3MF に入れる）。止まったら磁石を入れ（左は N、右は S を下）、再開する。
 トップケース（2026-12-24）: 横につなぐ磁石も奥の壁の中に埋め込むので、部屋の上の端（台から side_magnet_pause_z）で止める。
 磁石を立てて入れ（左は N、右は S を奥の面の外に向ける）、再開する。角の試し片の 3MF は、ボトムプレートとトップケースで 2 回止まる。
@@ -92,8 +93,12 @@ CAP_LAYER = 0.2
 
 
 def fine_ranges(ceil_z, room_top, fine_to):
-    """ボトムプレートの層の厚さの範囲 [(下, 上, 厚さ)]。"""
-    return [(FINE_FROM, ceil_z, 0.1), (ceil_z, room_top, 0.2), (room_top, fine_to, CAP_LAYER)]
+    """ボトムプレートの層の厚さの範囲 [(下, 上, 厚さ)]。くぼみの天井の下（ceil_z）から上は CAP_LAYER の層で、
+    部屋の上の端（room_top）と上の端（fine_to）がその境に乗ることを確かめる。"""
+    for z in (room_top, fine_to):
+        n = (z - ceil_z) / CAP_LAYER
+        assert n >= -1e-9 and abs(n - round(n)) < 1e-6, f"{z} が {ceil_z} から {CAP_LAYER} mm の層の境に乗らない"
+    return [(FINE_FROM, ceil_z, 0.1), (ceil_z, fine_to, CAP_LAYER)]
 
 
 def _min_z(model: str, files: dict, oid: str) -> float:
@@ -203,10 +208,11 @@ def check_pause(path, zs, plate_z=None, steps=None, cover_room=None, fine_to=Non
         assert got == want, f"{path.name}: 0.1 mm の範囲 {got}（{want} のはず）"
         every = [round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)]
         need = {1.2, 1.3, round(plate_z - CAP_LAYER, 3), plate_z}  # 本体の上の端、くぼみの天井の下、部屋の上の端、ふた
-        mid = {round(z, 3) for z in every if 1.3 < z < plate_z - CAP_LAYER}
         cap = {round(z, 3) for z in every if plate_z - CAP_LAYER < z < plate_z}
         assert not cap, f"{path.name}: 磁石のふたが 1 層でない（間の層 {sorted(cap)}）"
-        assert mid == {1.5}, f"{path.name}: くぼみの天井と部屋の上の端の間の層 {sorted(mid)}（0.2 mm で 1.5 だけのはず）"
+        upper = sorted({z for z in every if 1.3 <= z <= fine_to + 1e-6})
+        steps = {round(b - a, 3) for a, b in zip(upper, upper[1:])}
+        assert steps == {CAP_LAYER} and upper[-1] == fine_to, f"{path.name}: 1.3 mm から上の層 {upper}（{CAP_LAYER} mm ずつのはず）"
         assert need <= set(every), f"{path.name}: 層の境 {sorted(need - set(every))} が無い"
     if cover_room:  # トップケースの磁石の部屋の下と上の端が層の境にある
         every = {round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)}

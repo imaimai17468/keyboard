@@ -92,13 +92,22 @@ FINE_FROM = 1.2  # これより上を 0.1 mm の層にする（0.2 mm の層の�
 CAP_LAYER = 0.2
 
 
+def coarse_from(ceil_z, room_top, fine_to):
+    """0.1 mm の層をやめて CAP_LAYER の層に戻す高さ。くぼみの天井の下（ceil_z）より上で、部屋の上の端（room_top）と
+    上の端（fine_to）がどちらも CAP_LAYER の層の境に乗る、いちばん低い 0.1 mm の層の境。磁石が 2 mm になって
+    部屋の上の端が 2.2 になり、1.3 から 0.2 ずつでは乗らないので、0.1 mm の層を 1.4 まで延ばす（2026-12-27）"""
+    for k in range(int(round(CAP_LAYER / 0.1))):
+        s = round(ceil_z + 0.1 * k, 3)
+        if all(abs((z - s) / CAP_LAYER - round((z - s) / CAP_LAYER)) < 1e-6 and z >= s for z in (room_top, fine_to)):
+            return s
+    raise AssertionError(f"{room_top} と {fine_to} を同時に {CAP_LAYER} mm の層の境に乗せられない")
+
+
 def fine_ranges(ceil_z, room_top, fine_to):
-    """ボトムプレートの層の厚さの範囲 [(下, 上, 厚さ)]。くぼみの天井の下（ceil_z）から上は CAP_LAYER の層で、
-    部屋の上の端（room_top）と上の端（fine_to）がその境に乗ることを確かめる。"""
-    for z in (room_top, fine_to):
-        n = (z - ceil_z) / CAP_LAYER
-        assert n >= -1e-9 and abs(n - round(n)) < 1e-6, f"{z} が {ceil_z} から {CAP_LAYER} mm の層の境に乗らない"
-    return [(FINE_FROM, ceil_z, 0.1), (ceil_z, fine_to, CAP_LAYER)]
+    """ボトムプレートの層の厚さの範囲 [(下, 上, 厚さ)]。FINE_FROM から coarse_from までは 0.1 mm（くぼみの天井の下 ceil_z も
+    境に乗る）、そこから上は CAP_LAYER の層で、部屋の上の端（room_top）と上の端（fine_to）がその境に乗る。"""
+    s = coarse_from(ceil_z, room_top, fine_to)
+    return [(FINE_FROM, s, 0.1), (s, fine_to, CAP_LAYER)]
 
 
 def _min_z(model: str, files: dict, oid: str) -> float:
@@ -180,7 +189,7 @@ def add_pause(src, dst, zs, fine=None):
                           f'<?xml version="1.0" encoding="utf-8"?>\n<objects>\n{ranges}</objects>\n')
 
 
-def check_pause(path, zs, plate_z=None, steps=None, cover_room=None, fine_to=None):
+def check_pause(path, zs, plate_z=None, steps=None, cover_room=None, fine_to=None, ceil_z=1.3, coarse_z=1.3):
     """切った G-code に一時停止（M400 U1）が zs の数だけあり、それぞれ部屋の上の端の次の層（zs）を刷る前に止まるか
     確かめる。ボトムプレートがあれば（plate_z、その止まる層）、0.1 mm の層がボトムプレートだけに掛かり、層の境がそろうかも確かめる。
     止まるまでの分（刷り始めから）を返す。"""
@@ -207,12 +216,12 @@ def check_pause(path, zs, plate_z=None, steps=None, cover_room=None, fine_to=Non
         want = {n: (fine_to if n.startswith("plate_") else cover_fine_to(fine_to)) for n in objs}  # ボトムプレートは上の端まで
         assert got == want, f"{path.name}: 0.1 mm の範囲 {got}（{want} のはず）"
         every = [round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)]
-        need = {1.2, 1.3, round(plate_z - CAP_LAYER, 3), plate_z}  # 本体の上の端、くぼみの天井の下、部屋の上の端、ふた
-        cap = {round(z, 3) for z in every if plate_z - CAP_LAYER < z < plate_z}
+        need = {1.2, ceil_z, round(plate_z - CAP_LAYER, 3), plate_z}  # 本体の上の端、くぼみの天井の下、部屋の上の端、ふた
+        cap = {z for z in every if round(plate_z - CAP_LAYER, 3) < z < plate_z}  # 2.4 - 0.2 は 2.1999… になるので丸める
         assert not cap, f"{path.name}: 磁石のふたが 1 層でない（間の層 {sorted(cap)}）"
-        upper = sorted({z for z in every if 1.3 <= z <= fine_to + 1e-6})
+        upper = sorted({z for z in every if coarse_z - 1e-6 <= z <= fine_to + 1e-6})
         steps = {round(b - a, 3) for a, b in zip(upper, upper[1:])}
-        assert steps == {CAP_LAYER} and upper[-1] == fine_to, f"{path.name}: 1.3 mm から上の層 {upper}（{CAP_LAYER} mm ずつのはず）"
+        assert steps == {CAP_LAYER} and upper[-1] == fine_to, f"{path.name}: {coarse_z} mm から上の層 {upper}（{CAP_LAYER} mm ずつのはず）"
         assert need <= set(every), f"{path.name}: 層の境 {sorted(need - set(every))} が無い"
     if cover_room:  # トップケースの磁石の部屋の下と上の端が層の境にある
         every = {round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)}
@@ -262,7 +271,8 @@ def main():
     plate_pause = round(stack_magnet_pause_z(parts) + CAP_LAYER, 3)  # ボトムプレート（ふたは CAP_LAYER の層 1 枚）
     cover_pause = round(side_magnet_pause_z(parts) + COVER_LAYER, 3)  # トップケース（天面を台に付けて刷る）
     top_z = zlevels(parts)["pcb_z0"]  # ボトムプレートの上の端
-    fine = fine_ranges(round(top_z - FOOT_CEIL_T, 3), round(stack_magnet_pause_z(parts), 3), round(top_z, 3))
+    ceil_z = round(top_z - FOOT_CEIL_T, 3)  # ゴム足のくぼみの天井の下
+    fine = fine_ranges(ceil_z, round(stack_magnet_pause_z(parts), 3), round(top_z, 3))
     for s in ("case_left_coupon", "case_left", "case_right"):
         flip_x180(CASE / f"{s}.stl", tmp / f"{s}_flipped.stl")
     jobs = {
@@ -295,7 +305,8 @@ def main():
         print(name, run([*settings, "--slice", "0", "--export-3mf", name, str(tmp / raw)]))
         ats = check_pause(CASE / name, zs, plate_z=plate_pause if plate else None,
                           steps={plate_pause: CAP_LAYER, cover_pause: COVER_LAYER},
-                          cover_room=side_magnet_room(parts)["print_z"] if cover else None, fine_to=round(top_z, 3))
+                          cover_room=side_magnet_room(parts)["print_z"] if cover else None, fine_to=round(top_z, 3),
+                          ceil_z=ceil_z, coarse_z=fine[1][0])
         for z, at in zip(sorted(zs), ats):
             what = "ボトムプレートの磁石（下に向けて置く）" if z == plate_pause else "トップケースの磁石（立てて入れる）"
             print(f"  {z - (CAP_LAYER if z == plate_pause else COVER_LAYER):.1f} mm まで刷って止まる → {what}: 刷り始めから約 {at} 分"

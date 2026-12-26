@@ -121,7 +121,9 @@ def side_magnet_room(parts: dict) -> dict:
     d, t = parts["magnet"]["d"], parts["magnet"]["t"]
     back_t = back_wall_t(parts)
     center = z["deck_top"] - (z["plate_t"] + z["deck_top"]) / 2  # 壁の高さの中ほど
-    lo = round((center - d / 2) / COVER_LAYER) * COVER_LAYER
+    # 切り捨てる: 壁の高さが 6.0 で中ほどがちょうど層の半分にかかると、round（偶数への丸め）が天面の側へ寄せ、
+    # トップケースの下の端の側の肉が 0.4 になった（2026-12-27、基板の下を 1.6 にしたとき）
+    lo = math.floor((center - d / 2) / COVER_LAYER + 1e-9) * COVER_LAYER
     hi = lo + math.ceil((d + SIDE_MAGNET_CLEAR) / COVER_LAYER - 1e-9) * COVER_LAYER  # 磁石の上に層の境まで空ける
     y0 = -back_t + SIDE_MAGNET_SKIN
     return {"w": d + 2 * SIDE_MAGNET_CLEAR, "y": (y0, y0 + t + 2 * SIDE_MAGNET_CLEAR),
@@ -315,7 +317,7 @@ def make_plate_coupon(parts: dict, items: dict):
 FOOT_D = 7.9  # 3M しっかりつくクッションゴム CS-01（丸形 φ7.9 × 2.2 mm、ポリウレタン、使う人の手元にある）
 RUBBER_T = 2.2
 FOOT_WINDOW_D = 8.3  # ボトムプレートのくぼみ。ゴム ＋ 片側 0.2（印刷の誤差、ゴムの径の誤差）
-FOOT_CEIL_T = 0.6  # くぼみの天井（刷るときは幅 8.3 mm のブリッジになる）。2026-12-24 に基板の下を 1.1 にしたとき、ゴムの出を 0.9 にそろえて 0.4 から厚くした
+FOOT_CEIL_T = 1.1  # くぼみの天井（刷るときは幅 8.3 mm のブリッジになる）。2026-12-24 に基板の下を 1.1 にしたとき、ゴムの出を 0.9 にそろえて 0.4 から 0.6 に、2026-12-27 に基板の下を 1.6 にしたとき 1.1 に厚くした（くぼみの深さ 1.3 は変えない）
 # くぼみのまわりの輪（壁 0.5 mm）。基板の裏まで立ち、柱を兼ねる。天井の上の面は基板の裏に当たるので、ゴムを押す力は
 # 基板が受け、輪は細くてよい。位置はくぼみの縁で決める（くぼみの縁から基板の外周まで FOOT_PCB_EDGE、パッドまで
 # FOOT_PAD_GAP）。輪の縁は基板の外周いっぱいまで来て、パッド・穴からは 0.3 mm 離れる。基板の裏に貼っていたときと同じ位置

@@ -38,7 +38,7 @@ def _shp(side):
 
 def test_zlevels_stack_up():
     assert Z["plate_t"] == pytest.approx(0.8)
-    assert Z["pcb_top"] == pytest.approx(0.8 + 1.1 + 0.8)  # ボトムプレート ＋ 柱（磁石を埋める高さ）＋ 基板
+    assert Z["pcb_top"] == pytest.approx(0.8 + 1.6 + 0.8)  # ボトムプレート ＋ 柱（φ3 × 2 の磁石を埋める高さ）＋ 基板
     assert Z["deck_bot"] >= 0.8 + PARTS["battery"]["t"] + 0.3 - 1e-9  # 電池の上にふくらみの分
     assert Z["deck_top"] == pytest.approx(Z["deck_bot"] + 1.0)
 
@@ -324,7 +324,8 @@ def test_side_magnets_are_sealed_inside_the_back_wall(shells, side):
     assert len(pts) == 4
     for x, y, zc in pts:
         assert y - t / 2 == pytest.approx(-back_t + SIDE_MAGNET_SKIN)
-        assert y0 <= y - t / 2 and y + t / 2 <= y1 and z0 <= zc - d / 2 and zc + d / 2 <= z1
+        e = 1e-9
+        assert y0 <= y - t / 2 + e and y + t / 2 <= y1 + e and z0 <= zc - d / 2 + e and zc + d / 2 <= z1 + e
         assert vol(Pos(x, y, zc) * (Rot(90, 0, 0) * Cylinder(d / 2, t)) & shells[side]) < 1e-6
         ym, zm = (y0 + y1) / 2, (z0 + z1) / 2
         assert vol(Pos(x, ym, zm) * Box(w - 0.02, y1 - y0 - 0.02, z1 - z0 - 0.02) & shells[side]) < 1e-6  # 部屋は空

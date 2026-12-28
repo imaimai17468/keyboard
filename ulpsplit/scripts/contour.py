@@ -42,6 +42,11 @@ BACK_EXTRA_T = 1.4
 # 奥の両端のネジ（2.05、120.05）との間が約 41・37・40 mm になる所。43 は 2 つ目の凸を 48 からに縮めて空けた（2026-12-26）。
 # 柱は作らず、厚くした壁の中にインサートを入れる
 BACK_SCREW_X = (43.0, 80.0)
+# 手前に足すネジ（左手側の座標、2026-12-29）。重ねて引き離すと、手前の角のネジの間（約 114 mm）でもボトムプレートが開いたため。
+# 1 本目は主キーと親指の間の斜辺の、中まで詰まった所。2 本目は親指キーの下で、壁が 1.0 mm しかないので、
+# 外形をこのネジのまわりまで外へ広げて（最大 4.0 mm、gen_case._cover_outer）壁の中に入れる。
+# 間隔は約 41・41・39 mm になり、奥の辺とそろう。柱は作らず、基板も切り欠かない（基板は発注済み）
+FRONT_SCREWS = ((40.5, 77.75), (79.65, 89.62))
 
 
 def back_wall_t(parts: dict, extra: float = BACK_EXTRA_T) -> float:
@@ -162,6 +167,7 @@ def _left(items: dict, parts: dict) -> dict:
     d["pcb"] = pcb
     # 奥の壁に足すネジ。壁の中に収まり、基板は切り欠かない
     d["back_screws"] = [(x, round(-back_wall_t(parts) + INSERT_HOLE_D / 2 + HOLE_WALL, 3)) for x in BACK_SCREW_X]
+    d["front_screws"] = list(FRONT_SCREWS)
     return d
 
 
@@ -187,7 +193,7 @@ def contour(items: dict, parts: dict, side: str) -> dict:
     plane = Plane.YZ.offset(iw / 2)
     out = {}
     for k, v in left.items():
-        if k in ("screws", "back_screws"):
+        if k in ("screws", "back_screws", "front_screws"):
             out[k] = [(round(iw - x, 3), y) for x, y in v]
             continue
         fs = []
@@ -233,7 +239,7 @@ def _dist_to_poly(px, py, poly):
 
 def screw_positions(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:
     """トップケースとボトムプレートを留めるネジ（contour が決めた位置）。"""
-    return list(shp["screws"]) + list(shp["back_screws"])
+    return list(shp["screws"]) + list(shp["back_screws"]) + list(shp["front_screws"])
 
 
 def _find_screws(items: dict, parts: dict, shp: dict) -> list[tuple[float, float]]:

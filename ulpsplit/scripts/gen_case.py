@@ -9,7 +9,7 @@
   遊舎工房・ふもっふに無く、使う人がボトムプレート側の柱を選んだ）。柱の間の 0.5 mm のすき間に、基板の裏のはんだの盛り上がりを逃がす
 - 基板は、ボトムプレートの柱とトップケースの縁の出っ張りではさむ。縁は LIP_PRESS だけ低く作り、ネジを締めると縁がたわんで
   基板を柱に押し付ける（硬い柱は FDM の高さのずれを吸わないため）
-- ネジ（M2 タッピング）はボトムプレートの下からトップケースへ。奥の厚い壁に 2 本、手前は部品を避けた所に 1〜2 本（contour.screw_positions）。
+- ネジ（M2 タッピング）はボトムプレートの下からトップケースへ。片側 8 本、どれも外側の壁に置く（contour.screw_positions）。
   手前のネジは基板の穴も通る
 - 電池は基板の切り欠きからボトムプレートの上に直接置く。上面は電池の上にふくらみの分（BAT_SWELL）を空ける
 - USB-C は奥の壁（合わせ目の側）。上も下も開いた切り欠き（下はボトムプレートがふさぐ）
@@ -181,7 +181,7 @@ def _shell_left(side: str, parts: dict, li: dict):
     # ネジの柱とインサートの穴。柱は外側の壁と一体で、ボトムプレートから上面まで。外周からはみ出す分は削る
     top = z["deck_top"] - INSERT_TOP_SKIN
     for sx, sy in screw_positions(li, parts, shp):
-        if (sx, sy) in shp["screws"]:  # 奥の壁に足したネジは厚い壁の中に入るので柱は要らない
+        if (sx, sy) in shp["screws"]:  # 奥と手前に足したネジは厚い壁の中に入るので柱は要らない
             boss = Pos(sx, sy, (z["plate_t"] + z["deck_bot"]) / 2 + 0.01) * Cylinder(BOSS_D / 2, z["deck_bot"] - z["plate_t"] + 0.02)
             shell = shell + (boss & Pos(0, 0, z["plate_t"]) * extrude(outer, h))
         # インサートの穴は筒の形: 奥まで押し込むと段で止まり、高さが INSERT_Z0〜INSERT_Z0 + INSERT_L にそろう
@@ -213,7 +213,9 @@ def _shell_left(side: str, parts: dict, li: dict):
 
 
 def _cover_outer(parts: dict, shp: dict, back_extra: float | None = None):
-    from contour import _hull, face_from_points, outer_with_back
+    """トップケースの外周（左手側の座標）。手前に足したネジのまわりまで外へ広げる。
+    back_extra を渡すと、角の 4 本のネジの位置を決めた、奥の壁を厚くする前・手前を広げる前の外周を返す。"""
+    from contour import HOLE_WALL, INSERT_HOLE_D, _hull, face_from_points, outer_with_back
 
     bb = shp["outer"].bounding_box()
     center = (bb.min.X + bb.max.X) / 2
@@ -221,6 +223,10 @@ def _cover_outer(parts: dict, shp: dict, back_extra: float | None = None):
     edge = center + magnet_x - parts["ipad"]["w"] / 2 + IPAD_WINDOW_W / 2 + 0.9
     profile_edge = edge - parts["case"]["wall_t"]
     points = [(v.X, v.Y) for v in shp["profile"].vertices()]
+    if back_extra is None:  # 外周の壁を足す前の輪郭なので、壁の分を引いた円の点を囲む
+        r = (INSERT_HOLE_D + FDM_HOLE_COMP) / 2 + HOLE_WALL - parts["case"]["wall_t"]
+        points += [(x + r * math.cos(k * math.pi / 12), y + r * math.sin(k * math.pi / 12))
+                   for x, y in shp["front_screws"] for k in range(24)]
     profile = face_from_points(_hull(points + [(profile_edge, 0.0), (profile_edge, IPAD_EDGE_END_Y)]))
     return outer_with_back(profile, parts) if back_extra is None else outer_with_back(profile, parts, back_extra)
 
@@ -482,7 +488,7 @@ def stack_magnet_positions(side: str, parts: dict, items: dict) -> list[tuple[fl
     sx, sy = zip(*[(a, b) for a, b in _screws_left(li, parts, shp)])
     d_screw = np.min(np.hypot(free[:, None, 0] - np.array(sx)[None], free[:, None, 1] - np.array(sy)[None]), axis=1)
     free = free[d_screw >= rb + 4.0]
-    # 角の 4 本（柱のあるネジ）に 1 個ずつ。奥の壁に足した 2 本は頭を避けるだけ（2026-12-26 の、角に寄せる決定のまま）
+    # 角の 4 本（柱のあるネジ）に 1 個ずつ。奥と手前に足した 4 本は頭を避けるだけ（2026-12-26 の、角に寄せる決定のまま）
     mags = [free[np.argmin(np.hypot(free[:, 0] - x, free[:, 1] - y))] for x, y in shp["screws"]]
     assert len(mags) == STACK_MAGNET_N
     return _to_side(side, parts, mags)

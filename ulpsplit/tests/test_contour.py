@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -202,3 +203,39 @@ def test_back_screws_sit_inside_the_back_wall(shapes, side):
             if side == "right":
                 a, b = IW - b, IW - a
             assert x + r + HOLE_WALL <= a - c + 1e-6 or x - r - HOLE_WALL >= b + c - 1e-6
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_front_screws_sit_in_solid_wall(shapes, side):
+    """手前に足した 2 本は、インサートの穴（CAD の径）のまわりにトップケースの外面と空洞の両方へ HOLE_WALL 以上の肉が残り、
+    基板とキーの開口に掛からない。手前のネジの間隔は奥の辺と同じくらい（42 mm 以下）。"""
+    from build123d import Circle, Kind, Pos, offset
+
+    from contour import HOLE_WALL, INSERT_HOLE_D
+    from gen_case import FDM_HOLE_COMP, PCB_FIT_ALLOWANCE, cover_outline
+
+    shp = shapes[side]
+    fs = shp["front_screws"]
+    assert len(fs) == 2
+    outline = cover_outline(side, PARTS, board_items(side, LEFT, PARTS))
+    cavity = offset(shp["cavity"], PCB_FIT_ALLOWANCE, kind=Kind.ARC)
+    for x, y in fs:
+        meat = Pos(x, y) * Circle((INSERT_HOLE_D + FDM_HOLE_COMP) / 2 + HOLE_WALL - 0.01)
+        assert (meat - outline).area < 1e-3
+        for other in (cavity, shp["pcb"], shp["opening"]):
+            over = meat & other
+            assert over is None or over.area < 1e-3
+    front = sorted([p for p in shp["screws"] if p[1] > 0] + list(fs))
+    assert len(front) == 4
+    assert max(math.dist(a, b) for a, b in zip(front, front[1:])) <= 42.0
+
+
+def test_front_bulge_keeps_the_overall_size(shapes):
+    """親指キーの下の辺を外へ広げても、外形の縦横は広げる前と変わらない。"""
+    from gen_case import _cover_outer
+
+    shp = shapes["left"]
+    new = _cover_outer(PARTS, shp).bounding_box()
+    old = _cover_outer(PARTS, {**shp, "front_screws": []}).bounding_box()
+    for a, b in ((new.min.X, old.min.X), (new.max.X, old.max.X), (new.min.Y, old.min.Y), (new.max.Y, old.max.Y)):
+        assert a == pytest.approx(b, abs=0.01)

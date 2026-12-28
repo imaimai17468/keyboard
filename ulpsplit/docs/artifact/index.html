@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>ulpsplit</title>
-<meta name="claude:search" content="自作の超薄型分割キーボード ulpsplit の設計ページ。3D モデルを回して、打つとき・横につなぐ・重ねる・裏からの置き方を見比べられる。断面図、部品の構成、キーマップ、注文するものの表、はまる所のすき間、残っている作業を載せている。">
+<meta name="claude:search" content="自作の超薄型分割キーボード ulpsplit の設計ページ。3D モデルを回して、打つとき・横につなぐ・重ねる・裏からの置き方を見比べられる。断面図、部品の構成、キーマップ、部品と印刷するものの表、はまる所のすき間、残っている作業を載せている。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
@@ -136,7 +136,7 @@ a { color: var(--pcb); }
 
 <div class="wrap">
   <header>
-    <div class="eyebrow">2026-12-19 · 注文前の確認中</div>
+    <div class="eyebrow">2026-12-28 · 部品はそろった。ケースの印刷待ち</div>
     <h1><span class="mono">ulpsplit</span> 超薄型の分割キーボード</h1>
     <p class="lede">36 キーの分割キーボード。打つときは左右を離し、持ち歩くときは横につなぐか、底どうしを重ねる。</p>
     <dl class="spec">
@@ -238,26 +238,26 @@ a { color: var(--pcb); }
   </section>
 
   <section>
-    <h2>注文するもの</h2>
+    <h2>部品と印刷するもの</h2>
     <div class="table"><table>
       <tr><th>もの</th><th>数</th><th>状態</th></tr>
-      <tr><td>基板（左右を 1 枚にまとめた版、実装なし）とステンシル<span class="sub">JLCPCB。板厚 0.8 mm・白・HASL（有鉛）。左右をつないだ 1 枚で届き、ニッパーで切り分ける。見積もり（12/20、5 枚、送料別）: 基板 ¥2,934 ＋ ステンシル ¥1,167 ＝ ¥4,101。ダイオードの実装を頼むと ¥16,268 で、そのうち部品代は約 ¥400 だったので、12/20 に実装をやめた。ダイオードもスイッチと同じステンシルとホットプレートで自分で付ける。データ: <span class="path">build/pcb/ulpsplit-panel-gerber.zip</span>（基板）、<span class="path">build/pcb/ulpsplit-panel-stencil.zip</span>（ステンシル）</span></td><td class="num">5</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>ダイオード 1N4148W（SOD-123）<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800di-02-100" target="_blank" rel="noopener">遊舎工房</a> SMD タイプ 100 個入り ¥220。左右で 36 個使う。macjis の残りも混ぜてよい（使う前に本体が約 2.7 × 1.6 mm か測る）。帯のある側（陰極）を基板の 1 番パッドに向けて置く</span></td><td class="num">36</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>PG1316S 25gf（CPG1316S01D02-01）<span class="sub"><a href="https://shop.beekeeb.com/products/pg1316s-25gf" target="_blank" rel="noopener">beekeeb</a> 5 個 $3.30 × 8 = $26.40（2026-12-19）。基板の部品と同じ型番。LCSC には無い</span></td><td class="num">40</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。先に内側の寸法を 0.05 mm ずつ変えた試し片 7 個 <span class="path">build/keycaps_fdm/coupon.stl</span> を刷り、スイッチにはめて決める</span></td><td class="num">40</td><td><span class="chip warn">スイッチ待ち</span></td></tr>
+      <tr><td>基板（左右を 1 枚にまとめた版、実装なし）とステンシル<span class="sub">JLCPCB。板厚 0.8 mm・白・HASL（有鉛）。左右をつないだ 1 枚で届き、ニッパーで切り分ける。見積もり（12/20、5 枚、送料別）: 基板 ¥2,934 ＋ ステンシル ¥1,167 ＝ ¥4,101。ダイオードの実装を頼むと ¥16,268 で、そのうち部品代は約 ¥400 だったので、12/20 に実装をやめた。ダイオードもスイッチと同じステンシルとホットプレートで自分で付ける。データ: <span class="path">build/pcb/ulpsplit-panel-gerber.zip</span>（基板）、<span class="path">build/pcb/ulpsplit-panel-stencil.zip</span>（ステンシル）</span></td><td class="num">5</td><td><span class="chip ok">届いた</span></td></tr>
+      <tr><td>ダイオード 1N4148W（SOD-123）<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800di-02-100" target="_blank" rel="noopener">遊舎工房</a> SMD タイプ 100 個入り ¥220。左右で 36 個使う。macjis の残りも混ぜてよい（使う前に本体が約 2.7 × 1.6 mm か測る）。帯のある側（陰極）を基板の 1 番パッドに向けて置く</span></td><td class="num">36</td><td><span class="chip ok">届いた</span></td></tr>
+      <tr><td>PG1316S 25gf（CPG1316S01D02-01）<span class="sub"><a href="https://shop.beekeeb.com/products/pg1316s-25gf" target="_blank" rel="noopener">beekeeb</a> 5 個 $3.30 × 8 = $26.40（2026-12-19）。基板の部品と同じ型番。LCSC には無い</span></td><td class="num">40</td><td><span class="chip ok">届いた</span></td></tr>
+      <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。先に内側の寸法を 0.05 mm ずつ変えた試し片 7 個 <span class="path">build/keycaps_fdm/coupon.stl</span> を刷り、スイッチにはめて決める</span></td><td class="num">40</td><td><span class="chip warn">試し片から</span></td></tr>
       <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
-      <tr><td>トップケース（透明 PETG）<span class="sub">自分の Bambu Lab P2S で、キーキャップと同じ透明 PETG で印刷（12/20 に決定。左右で約 27 g）。先に角の試し片 <span class="path">build/case/case_left_coupon.stl</span> を刷って測る（横につなぐ磁石の部屋 1 つ入り。止まったら磁石を立てて入れる）</span></td><td class="num">各 1</td><td><span class="chip warn">プリンター待ち</span></td></tr>
-      <tr><td>ボトムプレート（透明 PETG）<span class="sub">自分の P2S で、トップケースと同じ透明 PETG で印刷（12/20 に決定。左右で約 21 g）。柱付きの角の試し片 <span class="path">build/case/plate_left_coupon.stl</span> をトップケースの試し片と重ね、基板をはさんで確かめる</span></td><td class="num">各 1</td><td><span class="chip warn">試し片から</span></td></tr>
-      <tr><td>XIAO nRF52840 Plus<span class="sub"><a href="https://shop.yushakobo.jp/products/10946" target="_blank" rel="noopener">遊舎工房</a> ¥2,200 × 2 = ¥4,400。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>電池 HXJN 302035<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CKRC99K6" target="_blank" rel="noopener">Amazon</a> ¥1,880（1 個）× 2 = ¥3,760。保護基板付き。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>ネオジム磁石 φ3 × 2 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B08GP9QBG5" target="_blank" rel="noopener">Amazon</a> RHINOCATS 200 個入り ¥999（在庫あり、12/27）。横につなぐ用 8 ＋ 重ねる用 8。12/20 に買ったハイキューパーツ MGN3015 の 20 個は使い切った</span></td><td class="num">16</td><td><span class="chip warn">これから買う</span></td></tr>
+      <tr><td>トップケース（透明 PETG）<span class="sub">自分の Bambu Lab P2S で、キーキャップと同じ透明 PETG で印刷（12/20 に決定。左右で約 27 g）。先に角の試し片 <span class="path">build/case/ulpsplit-coupon-clear.3mf</span> を刷って測る（横につなぐ磁石の部屋 1 つ入り。止まったら磁石を立てて入れる）</span></td><td class="num">各 1</td><td><span class="chip warn">印刷待ち（作り直し）</span></td></tr>
+      <tr><td>ボトムプレート（透明 PETG）<span class="sub">自分の P2S で、トップケースと同じ透明 PETG で印刷（12/20 に決定。左右で約 21 g）。柱付きの角の試し片 <span class="path">build/case/ulpsplit-coupon-clear.3mf</span> をトップケースの試し片と重ね、基板をはさんで確かめる</span></td><td class="num">各 1</td><td><span class="chip warn">印刷待ち（作り直し）</span></td></tr>
+      <tr><td>XIAO nRF52840 Plus<span class="sub"><a href="https://shop.yushakobo.jp/products/10946" target="_blank" rel="noopener">遊舎工房</a> ¥2,200 × 2 = ¥4,400。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">届いた</span></td></tr>
+      <tr><td>電池 HXJN 302035<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CKRC99K6" target="_blank" rel="noopener">Amazon</a> ¥1,880（1 個）× 2 = ¥3,760。保護基板付き。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">届いた</span></td></tr>
+      <tr><td>ネオジム磁石 φ3 × 2 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B08GP9QBG5" target="_blank" rel="noopener">Amazon</a> RHINOCATS 200 個入り ¥999（在庫あり、12/27）。横につなぐ用 8 ＋ 重ねる用 8。12/20 に買ったハイキューパーツ MGN3015 の 20 個は使い切った</span></td><td class="num">16</td><td><span class="chip ok">届いた</span></td></tr>
       <tr><td>ゴム足 3M しっかりつくクッションゴム CS-01<span class="sub">丸形 φ7.9 × 2.2 mm、22 粒。片側 5 個</span></td><td class="num">10</td><td><span class="chip ok">手元にある</span></td></tr>
-      <tr><td>スリムヘッド小ねじ M2 銀 4 mm<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800s2" target="_blank" rel="noopener">遊舎工房</a> 50 個入り ¥880</span></td><td class="num">12</td><td><span class="chip warn">これから買う（黒 10 本は色が混ざるので使わない）</span></td></tr>
+      <tr><td>スリムヘッド小ねじ M2 銀 4 mm<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800s2" target="_blank" rel="noopener">遊舎工房</a> 50 個入り ¥880。先に買った黒 10 本は色が混ざるので使わない</span></td><td class="num">12</td><td><span class="chip ok">届いた</span></td></tr>
       <tr><td>M2 インサートとエポキシ</td><td class="num">12</td><td><span class="chip ok">手元にある</span></td></tr>
-      <tr><td>ホットプレート TLBZK 200 × 200 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CY56KW7M" target="_blank" rel="noopener">Amazon</a> ¥8,549（セール）・100 V 700 W</span></td><td class="num">1</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>クリームはんだ zmart XG-50（Sn63/Pb37、183 ℃）<span class="sub"><a href="https://www.amazon.co.jp/dp/B074P1CCGG" target="_blank" rel="noopener">Amazon</a> ¥2,030。冷蔵庫で保管</span></td><td class="num">1</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>耐熱シリコンマット KaiYi 455 × 300 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CZL8PX2D" target="_blank" rel="noopener">Amazon</a> ¥1,399。磁石付きで小物が散らない</span></td><td class="num">1</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
-      <tr><td>フラックス HAKKO FS120<span class="sub"><a href="https://www.amazon.co.jp/dp/B003ZS7FU2" target="_blank" rel="noopener">Amazon</a> ¥336。手直し用（手元にあれば不要）</span></td><td class="num">1</td><td><span class="chip ok">注文済み（12/20）</span></td></tr>
+      <tr><td>ホットプレート TLBZK 200 × 200 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CY56KW7M" target="_blank" rel="noopener">Amazon</a> ¥8,549（セール）・100 V 700 W</span></td><td class="num">1</td><td><span class="chip ok">届いた</span></td></tr>
+      <tr><td>クリームはんだ zmart XG-50（Sn63/Pb37、183 ℃）<span class="sub"><a href="https://www.amazon.co.jp/dp/B074P1CCGG" target="_blank" rel="noopener">Amazon</a> ¥2,030。冷蔵庫で保管</span></td><td class="num">1</td><td><span class="chip ok">届いた</span></td></tr>
+      <tr><td>耐熱シリコンマット KaiYi 455 × 300 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CZL8PX2D" target="_blank" rel="noopener">Amazon</a> ¥1,399。磁石付きで小物が散らない</span></td><td class="num">1</td><td><span class="chip ok">届いた</span></td></tr>
+      <tr><td>フラックス HAKKO FS120<span class="sub"><a href="https://www.amazon.co.jp/dp/B003ZS7FU2" target="_blank" rel="noopener">Amazon</a> ¥336。手直し用（手元にあれば不要）</span></td><td class="num">1</td><td><span class="chip ok">届いた</span></td></tr>
     </table></div>
   </section>
 
@@ -275,21 +275,21 @@ a { color: var(--pcb); }
       <tr><td>基板の切り欠き ↔ 柱</td><td class="num">0.6</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>左右の合わせ目</td><td class="num">0.4 / 片側</td><td><span class="chip ok">足りる</span></td></tr>
       <tr><td>ネジの頭 ↔ 机</td><td class="num">ゴム足より約 0.3 低い</td><td><span class="chip warn">頭の高さを測る</span></td></tr>
-      <tr><td>ゴム足 ↔ ボトムプレートの窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
-      <tr><td>重ねる磁石 ↔ ボトムプレートの部屋</td><td class="num">0.15 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
-      <tr><td>横につなぐ磁石 ↔ トップケースの奥の壁の部屋</td><td class="num">0.15 / 片側、皮 0.5</td><td><span class="chip warn">届いたら確認</span></td></tr>
-      <tr><td>キーキャップ ↔ スイッチ</td><td class="num">試し片 7 種</td><td><span class="chip warn">スイッチが届いたら選ぶ</span></td></tr>
-      <tr><td>電池 ↔ 切り欠き・トップケース</td><td class="num">0.5 / 片側</td><td><span class="chip warn">届いたら確認</span></td></tr>
+      <tr><td>ゴム足 ↔ ボトムプレートの窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">実物で確認</span></td></tr>
+      <tr><td>重ねる磁石 ↔ ボトムプレートの部屋</td><td class="num">0.15 / 片側</td><td><span class="chip warn">実物で確認</span></td></tr>
+      <tr><td>横につなぐ磁石 ↔ トップケースの奥の壁の部屋</td><td class="num">0.15 / 片側、皮 0.5</td><td><span class="chip warn">実物で確認</span></td></tr>
+      <tr><td>キーキャップ ↔ スイッチ</td><td class="num">試し片 7 種</td><td><span class="chip warn">試し片で選ぶ</span></td></tr>
+      <tr><td>電池 ↔ 切り欠き・トップケース</td><td class="num">0.5 / 片側</td><td><span class="chip warn">実物で確認</span></td></tr>
     </table></div>
   </section>
 
   <section>
     <h2>残っていること</h2>
     <ul class="todo">
-            <li>プリンターが届いたら、トップケースの試し片を PETG で刷って測る</li>
+      <li>トップケースとボトムプレートを今の形（磁石 φ3 × 2 mm、奥のネジ 2 本）で刷り直す。先に角の試し片を刷り、磁石が部屋に入るかと、はまり具合を測る</li>
       <li>マウス層を macjis で試し、速さを調整する</li>
-      <li>基板が届いたら、ダイオードとスイッチを同じステンシルで塗り、ホットプレートで付ける（ダイオードは帯の側を 1 番パッドへ）</li>
-      <li>届いたら測る: スイッチとキーキャップの高さ、電池、XIAO、フィルムの厚さ、ネジの頭の高さ（ゴム足の 0.9 mm より低いか）</li>
+      <li>ダイオードとスイッチを同じステンシルで塗り、ホットプレートで付ける（ダイオードは帯の側を 1 番パッドへ）</li>
+      <li>実物を測る: スイッチとキーキャップの高さ、電池、XIAO、フィルムの厚さ、ネジの頭の高さ（ゴム足の 0.9 mm より低いか）</li>
     </ul>
     <p class="note">データと理由: <span class="path">ulpsplit/docs/spec.md</span>、作り直し: <span class="path">ulpsplit/scripts/build_all.sh</span></p>
   </section>

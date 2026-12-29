@@ -191,7 +191,8 @@ def keymap() -> str:
 
 / {{
     behaviors {{
-        soft_off_hold: soft_off_hold {{
+        /* ノードの名前は 8 文字まで。左から右へ送るときに名前が 8 文字で切られ、長いと右が切れない（ZMK v0.3） */
+        soft_off_hold: so_hold {{
             compatible = "zmk,behavior-soft-off";
             #binding-cells = <0>;
             hold-time-ms = <1000>;  /* 誤って切らないよう 1 秒押し続けたときだけ */

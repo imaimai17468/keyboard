@@ -65,3 +65,10 @@ def test_power_combo_is_the_two_wake_keys():
     pos = [int(n) for n in re.search(r"key-positions = <([\d ]+)>", combo)[1].split()]
     assert [transform_entries(MATRIX)[i] for i in pos] == ["RC(0,0)", "RC(0,5)"]
     assert "bindings = <&soft_off_hold>" in combo and "slow-release;" in combo and "layers = <0>" in combo
+
+
+def test_behavior_names_fit_the_split_payload():
+    # 左から右へ送る behavior の名前は、終端を入れて 9 文字の枠（ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN）に入る長さにする
+    km = keymap()
+    names = re.findall(r"^\s+\w+: (\w+) \{", km[km.index("behaviors {"):km.index("combos {")], re.M)
+    assert names and all(len(n) <= 8 for n in names), names

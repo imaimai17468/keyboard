@@ -72,3 +72,13 @@ def test_behavior_names_fit_the_split_payload():
     km = keymap()
     names = re.findall(r"^\s+\w+: (\w+) \{", km[km.index("behaviors {"):km.index("combos {")], re.M)
     assert names and all(len(n) <= 8 for n in names), names
+
+
+def test_each_built_shield_has_its_own_conf():
+    # Zephyr が読むのは shield と同じ名前の .conf だけ。無いと soft off とスリープが黙って外れる
+    fw = Path(__file__).resolve().parents[2] / "firmware"
+    shields = re.findall(r"shield: (ulpsplit\w*)", (fw / "build.yaml").read_text())
+    assert len(shields) == 2
+    for s in shields:
+        conf = (fw / "boards/shields/ulpsplit" / f"{s}.conf").read_text()
+        assert "CONFIG_ZMK_PM_SOFT_OFF=y" in conf and "CONFIG_ZMK_SLEEP=y" in conf

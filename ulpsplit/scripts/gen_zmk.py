@@ -275,7 +275,9 @@ def main() -> None:
     files = {"ulpsplit.dtsi": dtsi(matrix), "ulpsplit_left.overlay": overlay("left"),
              "ulpsplit_right.overlay": overlay("right"), "ulpsplit.keymap": keymap(),
              "Kconfig.shield": KCONFIG_SHIELD, "Kconfig.defconfig": KCONFIG_DEFCONFIG,
-             "ulpsplit.conf": CONF, "ulpsplit.zmk.yml": ZMK_YML}
+             
+             # 設定は shield と同じ名前のファイルだけが読まれる（ulpsplit.conf では左右とも読まれない）
+             "ulpsplit_left.conf": CONF, "ulpsplit_right.conf": CONF, "ulpsplit.zmk.yml": ZMK_YML}
     for name, text in files.items():
         (out / name).write_text(text)
     print(f"zmk: {len(files)} files → {out}")

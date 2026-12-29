@@ -47,6 +47,12 @@ LAYERS = [
 ]
 
 
+# 電源を切る同時押し（2026-12-29、使う人が決めた）。BASE の層の Q（左）と P（右）で、復帰のキーと同じ 2 つ
+POWER_COMBO = ("&kp Q", "&kp P")
+POWER_COMBO_TIMEOUT_MS = 80  # 右のキーは無線で届くので、ZMK の既定の 50 ms より広げる
+POWER_COMBO_IDLE_MS = 150  # 文字を続けて打っている間は同時押しを見ない（Q と P の入力を遅らせない）
+
+
 def _order(matrix: dict) -> list[tuple[str, dict]]:
     """物理の読み順に (side, key) を並べる。"""
     by = {s: {(k["matrix_row"], k["matrix_col"]): k for k in matrix[s]} for s in ("left", "right")}
@@ -123,7 +129,7 @@ def dtsi(matrix: dict) -> str:
             ;
     }};
 
-    /* 電源スイッチは無い。NAV 層の左下の長押し（&soft_off_hold）で切り、行 0・列 0 のキー（左は Q、右は P）を
+    /* 電源スイッチは無い。Q と P の同時の長押しか、NAV 層の左下の長押し（&soft_off_hold）で切り、行 0・列 0 のキー（左は Q、右は P）を
        押したときだけ復帰する。マトリクス全体を復帰元にすると、持ち歩きで押されたキーでも起きるので、
        行 0 のピンだけを見張り、列 0 のピンだけを出力にする（col2row。ZMK の「wakeup-only key switch」、
        macjis の scripts/gen_zmk.py と同じ形） */
@@ -164,6 +170,7 @@ def overlay(side: str) -> str:
 
 
 def keymap() -> str:
+    pos = " ".join(str(LAYERS[BASE][2].index(k)) for k in POWER_COMBO)
     layers = []
     for node, name, b in LAYERS:
         rows = [b[i:i + 10] for i in range(0, 30, 10)] + [b[30:]]
@@ -188,6 +195,20 @@ def keymap() -> str:
             compatible = "zmk,behavior-soft-off";
             #binding-cells = <0>;
             hold-time-ms = <1000>;  /* 誤って切らないよう 1 秒押し続けたときだけ */
+        }};
+    }};
+
+    /* Q と P を同時に 1 秒押して離すと、左右とも切れる。slow-release で、両方を離してから切る。
+       片方を押したまま切ると、Q と P は復帰のキーなので、押している側がすぐ起きるため */
+    combos {{
+        compatible = "zmk,combos";
+        power_off {{
+            bindings = <&soft_off_hold>;
+            key-positions = <{pos}>;
+            layers = <{BASE}>;
+            timeout-ms = <{POWER_COMBO_TIMEOUT_MS}>;
+            require-prior-idle-ms = <{POWER_COMBO_IDLE_MS}>;
+            slow-release;
         }};
     }};
 
@@ -229,7 +250,7 @@ CONF = """# 15 分操作がなければディープスリープ（キー入力�
 CONFIG_ZMK_SLEEP=y
 CONFIG_ZMK_IDLE_SLEEP_TIMEOUT=900000
 
-# 電源スイッチの代わりにキーで電源を切る（NAV 層の左下を 1 秒押し続ける）。行 0・列 0 のキー（Q / P）で復帰
+# 電源スイッチの代わりにキーで電源を切る（Q と P を同時に 1 秒、または NAV 層の左下を 1 秒押し続けて離す）。行 0・列 0 のキー（Q / P）で復帰
 CONFIG_ZMK_PM_SOFT_OFF=y
 """
 

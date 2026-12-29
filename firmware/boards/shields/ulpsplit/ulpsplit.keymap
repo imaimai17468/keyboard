@@ -16,6 +16,20 @@
         };
     };
 
+    /* Q と P を同時に 1 秒押して離すと、左右とも切れる。slow-release で、両方を離してから切る。
+       片方を押したまま切ると、Q と P は復帰のキーなので、押している側がすぐ起きるため */
+    combos {
+        compatible = "zmk,combos";
+        power_off {
+            bindings = <&soft_off_hold>;
+            key-positions = <0 9>;
+            layers = <0>;
+            timeout-ms = <80>;
+            require-prior-idle-ms = <150>;
+            slow-release;
+        };
+    };
+
     keymap {
         compatible = "zmk,keymap";
 

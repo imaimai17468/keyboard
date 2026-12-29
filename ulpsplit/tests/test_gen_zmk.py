@@ -45,7 +45,7 @@ def test_physical_layout_has_36_keys():
 
 def test_keymap_layers_have_36_bindings():
     km = keymap()
-    for layer in re.findall(r"bindings = <(.*?)>;", km, re.S):
+    for layer in re.findall(r"bindings = <(.*?)>;", km[km.index("    keymap {"):], re.S):
         assert len(re.findall(r"&\w+", layer)) == 36
 
 
@@ -56,3 +56,12 @@ def test_soft_off_wakes_only_on_row0_col0_key():
     assert 'compatible = "zmk,gpio-key-wakeup-trigger"' in d
     assert "gpios = <&xiao_d 0 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>" in d  # 行 0 = D0
     assert "extra-gpios = <&xiao_d 4 GPIO_ACTIVE_HIGH>" in d  # 列 0 = D4
+
+
+def test_power_combo_is_the_two_wake_keys():
+    # 切る同時押しは、復帰のキー（左右の行 0・列 0）と同じ 2 つ。両方を離してから切る（slow-release）
+    km = keymap()
+    combo = km[km.index("power_off {"):km.index("};", km.index("power_off {"))]
+    pos = [int(n) for n in re.search(r"key-positions = <([\d ]+)>", combo)[1].split()]
+    assert [transform_entries(MATRIX)[i] for i in pos] == ["RC(0,0)", "RC(0,5)"]
+    assert "bindings = <&soft_off_hold>" in combo and "slow-release;" in combo and "layers = <0>" in combo

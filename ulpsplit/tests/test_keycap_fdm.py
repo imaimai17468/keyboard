@@ -1,5 +1,7 @@
+from pathlib import Path
+
 import pytest
-from build123d import Box, Pos
+from build123d import Box, Pos, Rot, import_step
 
 from gen_keycap_fdm import COUPON_OFFSETS, KEYCAP_H, KEYCAP_W, POCKET_D, POCKET_W, TOP_T, coupon, make_keycap, plate
 
@@ -27,8 +29,8 @@ def test_single_solid_without_overhangs(plain):
 
 
 def test_walls_and_top_are_printable(plain):
-    """壁はノズル 3 本分以上、天板は純正の 0.70 mm。"""
-    assert (KEYCAP_W - POCKET_W) / 2 >= 3 * NOZZLE
+    """つかむ縦の壁はノズル 3 本分以上、触れない横の壁は 2 本分以上、天板は純正の 0.70 mm。"""
+    assert (KEYCAP_W - POCKET_W) / 2 >= 2 * NOZZLE
     assert (KEYCAP_W - POCKET_D) / 2 >= 3 * NOZZLE
     col = Pos(3.0, 3.0, -KEYCAP_H / 2) * Box(0.2, 0.2, KEYCAP_H + 1)
     assert (plain & col).volume / 0.04 == pytest.approx(TOP_T, abs=0.01)
@@ -38,7 +40,7 @@ def test_pocket_offset_changes_the_grip():
     big = make_keycap(0.15)
     small = make_keycap(-0.15)
     assert small.volume - big.volume == pytest.approx(
-        ((POCKET_W + 0.15) * (POCKET_D + 0.15) - (POCKET_W - 0.15) * (POCKET_D - 0.15)) * (KEYCAP_H - TOP_T), rel=0.02)
+        POCKET_W * 0.30 * (KEYCAP_H - TOP_T), rel=0.02)  # 縦だけが変わる
 
 
 def test_homing_groove_is_cut_into_the_top(plain):
@@ -60,3 +62,41 @@ def test_plate_fits_the_p2s_bed():
     assert len(p.solids()) == 40
     bb = p.bounding_box()
     assert bb.size.X < 250 and bb.size.Y < 250
+
+
+STEP = Path(__file__).resolve().parent.parent / "build/ref/pg1316s/PG1316S.step"
+
+
+@pytest.mark.skipif(not STEP.exists(), reason="スイッチの STEP が無い")
+@pytest.mark.parametrize("style", ["wall", "clip"])
+def test_switch_plates_can_spread_while_pressed(style):
+    """押すと板が倒れて横に広がる。押し切る（1.8 mm）まで、板にも底板にも当たらない。"""
+    solids = import_step(str(STEP)).solids()
+    base, wing = (Pos(-4.755, -6.265, -10.24) * solids[i] for i in (0, 7))
+    pivot = Pos(1.52, 0, 1.05)  # 板の根元の軸
+    rest = wing.bounding_box().max.Z
+    cap = make_keycap(style=style)
+    widest = drop = 0.0
+    for deg in range(0, 22, 3):
+        w = pivot * (Rot(0, deg, 0) * (pivot.inverse() * wing))
+        bb = w.bounding_box()
+        widest, drop = max(widest, 2 * bb.max.X), rest - bb.max.Z
+        c = Pos(0, 0, bb.max.Z + TOP_T) * cap
+        for name, part in (("plate", w), ("base", base)):
+            hit = c & part
+            assert hit is None or hit.volume < 0.002, (style, name, deg, hit.volume)
+    assert 1.6 < drop < 2.0 and 13.55 < widest < POCKET_W - 0.3
+
+
+def test_clip_hooks_reach_under_the_plate_ends():
+    """爪の先は板の端（縦 13.00 mm）の内側まで来る。1 つの塊で、外形は変わらない。"""
+    c = make_keycap(style="clip")
+    assert len(c.solids()) == 1
+    assert c.bounding_box().size.X == pytest.approx(KEYCAP_W, abs=0.01)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hook = Pos(sx * 5.7, sy * 6.45, -TOP_T - 1.2) * Box(0.5, 0.08, 0.1)
+            gap = Pos(sx * 5.7, sy * 6.45, -TOP_T - 0.5) * Box(1.0, 0.08, 0.8)
+            assert (c & hook).volume == pytest.approx(0.5 * 0.08 * 0.1, rel=0.01)
+            free = c & gap
+            assert free is None or free.volume < 1e-6

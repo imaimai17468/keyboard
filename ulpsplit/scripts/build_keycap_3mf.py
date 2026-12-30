@@ -48,11 +48,11 @@ if "--thick" in sys.argv:
     FINE = (0.7, 0.8, 0.1)
 # --case: トップケースと同じ透明の設定（build_3mf.py。扉とふたを閉めて約 2 時間、詰まらずに刷れた）。使う人が、透明度は
 # トップケース並みでよいとした（2026-12-31）。0.6〜0.8 の 2 層だけ 0.1 mm にして、天板の裏（0.7）と爪の面（1.8）を層の境に乗せる。
-# 剥がれないよう、台は最後まで 80 °C、1 層目は 20 mm/s にし、ふちを付ける
+# 剥がれないよう、台は最後まで 80 °C、1 層目は 20 mm/s にする。ふち（ブリム）は、取るのが手間なので使う人の希望で付けない
 CASE_PROCESS, CASE_FILAMENT = {}, {}
 if "--case" in sys.argv:
     sys.argv.remove("--case")
-    LAYER, FIRST_LAYER, BED, BRIM, FINE = 0.2, 0.2, 80, 4, (0.6, 0.8, 0.1)
+    LAYER, FIRST_LAYER, BED, FINE = 0.2, 0.2, 80, (0.6, 0.8, 0.1)
     CASE_PROCESS = {"outer_wall_speed": three(40), "inner_wall_speed": three(60), "sparse_infill_speed": three(60),
                     "internal_solid_infill_speed": three(60), "top_surface_speed": three(40), "gap_infill_speed": three(40)}
     CASE_FILAMENT = {"nozzle_temperature": three(250), "nozzle_temperature_initial_layer": three(250), "fan_min_speed": ["10"],
@@ -119,7 +119,7 @@ def main() -> None:
         # F・J の溝のある層だけ、狭い所と見なされて中の線が四角い渦になり、白っぽくなった（2026-12-31）。ほかのキーと同じ斜めの線にする
         "detect_narrow_internal_solid_infill": "0",
         # まわりに 1 層だけの薄いふちを付け、剥がれるのを防ぐ。刷ったあとに手で取る
-        **({"brim_type": "outer_only", "brim_width": str(BRIM), "brim_object_gap": "0.1"} if BRIM else {}),
+        **({"brim_type": "outer_only", "brim_width": str(BRIM), "brim_object_gap": "0.1"} if BRIM else {"brim_type": "no_brim"}),
         **{k: three(WALL_SPEED) for k in ("outer_wall_speed", "inner_wall_speed")},
         **{k: three(FILL_SPEED) for k in ("sparse_infill_speed", "internal_solid_infill_speed", "top_surface_speed", "gap_infill_speed")},
         "initial_layer_speed": three(FIRST_SPEED), "initial_layer_infill_speed": three(FIRST_SPEED),
@@ -167,6 +167,7 @@ def main() -> None:
     if SEQUENCE == "by object" and len(stls) > 1:  # 1 個を刷り終えてから次へ移る（高さが下がるのは物が替わるときだけ）
         seq = [float(v) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)]
         assert sum(b < a for a, b in zip(seq, seq[1:])) == len(stls) - 1, "1 個ずつの順になっていない"
+    assert ("; FEATURE: Brim" in g) == bool(BRIM), "ふちの有無"
     n = len(set(re.findall(r"start printing object, unique label id: (\d+)", g)))
     assert n == (len(stls) if len(stls) > 1 else 0), n  # 1 つだけのときは番号が付かない
     t = re.search(r"model printing time: ([^;]+)", g)[1]

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from build123d import Box, Pos, Rot, import_step
 
-from gen_keycap_fdm import CLIP_TRIALS, COUPON_OFFSETS, FINAL, MIKEFIVE, MIKEFIVE_TRIALS, KEYCAP_H, KEYCAP_W, POCKET_D, POCKET_W, TOP_T, coupon, make_keycap, plate
+from gen_keycap_fdm import CLIP_TRIALS, COUPON_OFFSETS, FINAL, HOMING_GROOVE, MIKEFIVE, MIKEFIVE_TRIALS, KEYCAP_H, KEYCAP_W, POCKET_D, POCKET_W, TOP_T, coupon, make_keycap, plate
 
 NOZZLE = 0.4
 
@@ -47,6 +47,10 @@ def test_homing_groove_is_cut_into_the_top(plain):
     homing = make_keycap(0.0, homing=True)
     assert homing.volume < plain.volume
     assert homing.bounding_box().max.Z == pytest.approx(0.0, abs=1e-6)  # 天面より上に出ない（サポートが要らない）
+    # 0.3 mm の深さは刷ると指でほぼ分からなかった（2026-12-30）。深くしても、天板を 0.1 mm の層 3 枚分は残す
+    col = Pos(0, 0, -KEYCAP_H / 2) * Box(0.2, 0.2, KEYCAP_H + 1)
+    left = (homing & col).volume / 0.04
+    assert HOMING_GROOVE[2] >= 0.4 - 1e-9 and left == pytest.approx(TOP_T - HOMING_GROOVE[2], abs=0.01) and left >= 0.3 - 1e-3
 
 
 def test_coupon_has_seven_marked_sizes():

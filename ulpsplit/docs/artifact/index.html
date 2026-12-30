@@ -244,7 +244,7 @@ a { color: var(--pcb); }
       <tr><td>基板（左右を 1 枚にまとめた版、実装なし）とステンシル<span class="sub">JLCPCB。板厚 0.8 mm・白・HASL（有鉛）。左右をつないだ 1 枚で届き、ニッパーで切り分ける。見積もり（12/20、5 枚、送料別）: 基板 ¥2,934 ＋ ステンシル ¥1,167 ＝ ¥4,101。ダイオードの実装を頼むと ¥16,268 で、そのうち部品代は約 ¥400 だったので、12/20 に実装をやめた。ダイオードもスイッチと同じステンシルとホットプレートで自分で付ける。データ: <span class="path">build/pcb/ulpsplit-panel-gerber.zip</span>（基板）、<span class="path">build/pcb/ulpsplit-panel-stencil.zip</span>（ステンシル）</span></td><td class="num">5</td><td><span class="chip ok">届いた</span></td></tr>
       <tr><td>ダイオード 1N4148W（SOD-123）<span class="sub"><a href="https://shop.yushakobo.jp/products/a0800di-02-100" target="_blank" rel="noopener">遊舎工房</a> SMD タイプ 100 個入り ¥220。左右で 36 個使う。macjis の残りも混ぜてよい（使う前に本体が約 2.7 × 1.6 mm か測る）。帯のある側（陰極）を基板の 1 番パッドに向けて置く</span></td><td class="num">36</td><td><span class="chip ok">届いた</span></td></tr>
       <tr><td>PG1316S 25gf（CPG1316S01D02-01）<span class="sub"><a href="https://shop.beekeeb.com/products/pg1316s-25gf" target="_blank" rel="noopener">beekeeb</a> 5 個 $3.30 × 8 = $26.40（2026-12-19）。基板の部品と同じ型番。LCSC には無い</span></td><td class="num">40</td><td><span class="chip ok">届いた</span></td></tr>
-      <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。先に内側の寸法を 0.05 mm ずつ変えた試し片 7 個 <span class="path">build/keycaps_fdm/coupon.stl</span> を刷り、スイッチにはめて決める</span></td><td class="num">40</td><td><span class="chip warn">試し片から</span></td></tr>
+      <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。試し片をスイッチにはめて M5 の形に決めた（12/30）。<span class="path">build/keycaps_fdm/keycaps-40-PETG.3mf</span>。内側の爪の形は <a href="https://github.com/mikeholscher/zmk-config-mikefive/tree/main/files/custom-keycaps">Mike Holscher の公開データ</a>をもとにした</span></td><td class="num">40</td><td><span class="chip warn">印刷待ち</span></td></tr>
       <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
       <tr><td>トップケース（透明 PETG）<span class="sub">自分の Bambu Lab P2S で、キーキャップと同じ透明 PETG で印刷（12/20 に決定。左右で約 29 g）。先に角の試し片 <span class="path">build/case/ulpsplit-coupon-clear.3mf</span> を刷って測る（横につなぐ磁石の部屋 2 つ入り。止まったら磁石を立てて入れる。切り口に半分だけ残る部屋には入れない）</span></td><td class="num">各 1</td><td><span class="chip warn">印刷待ち（作り直し）</span></td></tr>
       <tr><td>ボトムプレート（透明 PETG）<span class="sub">自分の P2S で、トップケースと同じ透明 PETG で印刷（12/20 に決定。左右で約 23 g）。柱付きの角の試し片 <span class="path">build/case/ulpsplit-coupon-clear.3mf</span> をトップケースの試し片と重ね、基板をはさんで確かめる（重ねる磁石の部屋 1 つ入り）</span></td><td class="num">各 1</td><td><span class="chip warn">印刷待ち（作り直し）</span></td></tr>
@@ -278,7 +278,7 @@ a { color: var(--pcb); }
       <tr><td>ゴム足 ↔ ボトムプレートの窓</td><td class="num">0.2 / 片側</td><td><span class="chip warn">実物で確認</span></td></tr>
       <tr><td>重ねる磁石 ↔ ボトムプレートの部屋</td><td class="num">0.15 / 片側</td><td><span class="chip warn">実物で確認</span></td></tr>
       <tr><td>横につなぐ磁石 ↔ トップケースの奥の壁の部屋</td><td class="num">0.15 / 片側、皮 0.5</td><td><span class="chip warn">実物で確認</span></td></tr>
-      <tr><td>キーキャップ ↔ スイッチ</td><td class="num">試し片 7 種</td><td><span class="chip warn">試し片で選ぶ</span></td></tr>
+      <tr><td>キーキャップ ↔ スイッチ</td><td class="num">0.22 / 片側</td><td><span class="chip ok">実物で確認</span></td></tr>
       <tr><td>電池 ↔ 切り欠き・トップケース</td><td class="num">0.5 / 片側</td><td><span class="chip warn">実物で確認</span></td></tr>
     </table></div>
   </section>

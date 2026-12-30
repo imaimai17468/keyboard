@@ -97,6 +97,8 @@ MIKEFIVE_ORIGIN = (4.755, 6.265, 13.67)
 HOOK_RELIEF = 0.10  # 爪の面を下げる量。平らな面は天面を下にして刷ると垂れるので、下げた形も試す
 MIKEFIVE_TRIALS = ((1.00, 0.0), (1.01, 0.0), (1.02, 0.0), (1.00, HOOK_RELIEF), (1.01, HOOK_RELIEF), (1.02, HOOK_RELIEF))  # (内側の横縦の倍率, 爪の面を下げる量)
 
+FINAL = {"style": "mikefive", "clip": MIKEFIVE_TRIALS[4]}  # 本番の形。2026-12-30 に使う人が M5（101%、爪の面を 0.1 mm 下げる）をちょうどよいと選んだ
+
 
 def _mikefive_pocket(factor: float, relief: float):
     """作者の内側の穴を、横と縦だけ factor 倍して、天板の裏を −TOP_T に合わせる。スカートが 0.05 mm 長い分は下へ延ばす。"""
@@ -150,13 +152,13 @@ def coupon():
     return Compound(children=caps)
 
 
-def plate(offset: float):
+def plate():
     """全部を刷るとき: 刷る向きで 7 列に並べる。F・J の 2 個は最後の行に置く。"""
     n, n_homing = PLATE_COUNT
     caps = []
     for i in range(n):
         homing = i >= n - n_homing
-        caps.append(Pos((i % 7) * PLATE_PITCH, (i // 7) * PLATE_PITCH, 0) * print_pose(make_keycap(offset, homing=homing)))
+        caps.append(Pos((i % 7) * PLATE_PITCH, (i // 7) * PLATE_PITCH, 0) * print_pose(make_keycap(homing=homing, **FINAL)))
     return Compound(children=caps)
 
 
@@ -164,9 +166,10 @@ def main() -> None:
     out = Path(sys.argv[1])
     offset = float(sys.argv[2]) if len(sys.argv) > 2 else POCKET_OFFSET_MM
     out.mkdir(parents=True, exist_ok=True)
-    export_stl(make_keycap(offset), str(out / "keycap.stl"))
-    export_stl(make_keycap(offset, homing=True), str(out / "keycap_homing.stl"))
+    export_stl(make_keycap(**FINAL), str(out / "keycap.stl"))
+    export_stl(make_keycap(homing=True, **FINAL), str(out / "keycap_homing.stl"))
     export_stl(coupon(), str(out / "coupon.stl"))
+    export_stl(plate(), str(out / "plate.stl"))
     trial = out / "trial"
     trial.mkdir(exist_ok=True)
     trials = {f"keycap_M{i}": make_keycap(offset, style="mikefive", notches=i, clip=c) for i, c in enumerate(MIKEFIVE_TRIALS, 1)}

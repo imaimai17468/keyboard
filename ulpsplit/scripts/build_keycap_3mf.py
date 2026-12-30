@@ -51,9 +51,9 @@ def main() -> None:
     zs = sorted({float(v) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)})
     assert zs[0] == FIRST_LAYER and all(abs(b - a - LAYER) < 1e-6 for a, b in zip(zs, zs[1:])), zs
     n = len(set(re.findall(r"start printing object, unique label id: (\d+)", g)))
-    assert n == len(stls), n
+    assert n == (len(stls) if len(stls) > 1 else 0), n  # 1 つだけのときは番号が付かない
     t = re.search(r"model printing time: ([^;]+)", g)[1]
-    print(f"{out.name}: {n} 個、{s['filament_type'][0]}、ノズル {s['nozzle_temperature_initial_layer'][0]}/{s['nozzle_temperature'][0]} °C、"
+    print(f"{out.name}: {len(stls)} ファイル、{s['filament_type'][0]}、ノズル {s['nozzle_temperature_initial_layer'][0]}/{s['nozzle_temperature'][0]} °C、"
           f"積層 {LAYER} mm、{s['curr_bed_type']}、{t}")
 
 

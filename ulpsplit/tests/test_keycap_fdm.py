@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from build123d import Box, Pos, Rot, import_step
 
-from gen_keycap_fdm import CLIP_TRIALS, COUPON_OFFSETS, MIKEFIVE, MIKEFIVE_TRIALS, KEYCAP_H, KEYCAP_W, POCKET_D, POCKET_W, TOP_T, coupon, make_keycap, plate
+from gen_keycap_fdm import CLIP_TRIALS, COUPON_OFFSETS, FINAL, MIKEFIVE, MIKEFIVE_TRIALS, KEYCAP_H, KEYCAP_W, POCKET_D, POCKET_W, TOP_T, coupon, make_keycap, plate
 
 NOZZLE = 0.4
 
@@ -57,11 +57,15 @@ def test_coupon_has_seven_marked_sizes():
     assert c.bounding_box().min.Z == pytest.approx(0.0, abs=1e-6)
 
 
+@pytest.mark.skipif(not MIKEFIVE.exists(), reason="mikefive の STEP が無い")
 def test_plate_fits_the_p2s_bed():
-    p = plate(0.0)
+    p = plate()
     assert len(p.solids()) == 40
     bb = p.bounding_box()
     assert bb.size.X < 250 and bb.size.Y < 250
+    vols = sorted(round(s.volume, 2) for s in p.solids())
+    assert vols[1] < vols[2] - 1 and vols[2] == pytest.approx(vols[-1], abs=0.02)  # 溝のある F・J 用が 2 個、残りは同じ形
+    assert vols[-1] == pytest.approx(make_keycap(**FINAL).volume, abs=0.02)
 
 
 STEP = Path(__file__).resolve().parent.parent / "build/ref/pg1316s/PG1316S.step"

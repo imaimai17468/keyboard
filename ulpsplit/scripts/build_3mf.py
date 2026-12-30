@@ -372,6 +372,9 @@ def main():
         # 元の 0.3 mm では糸を引いた（2026-12-20）ので 0.8 にしたが、ボトムプレートの柱・輪の小さな島を移るたびに 0.8 mm 戻すと、
         # 同じフィラメントがノズルの中を長く行き来し、再開した直後に詰まった一因になった（2026-12-25）。間の 0.5 にする
         "filament_retraction_length": three(0.5),
+        # 2 mm より短い移動では引き戻さない（2026-12-30）。ボトムプレートの柱・輪の層だけで約 7,200 回引き戻し、同じ所を歯車が
+        # 何度もこすって削れるおそれがあったので、約 4,200 回に減らした
+        "filament_retraction_minimum_travel": three(2),
         "filament_colour": ["#DDE6EA"],
     })
     for name, d in (("machine", machine), ("process", process), ("filament", filament)):

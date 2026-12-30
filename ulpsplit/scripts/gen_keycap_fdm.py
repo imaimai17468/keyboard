@@ -8,11 +8,14 @@
 
 横（x）はつかまない。スイッチは押すと左右の金属の板が倒れ、横幅が 13.31 mm から約 13.6 mm に広がる（STEP で計算）。
 2026-12-30 まで横を 13.30 mm にしていて、板が広がれず、はめるとキーがとても重くなった。純正の横 13.80 mm も
-触れない寸法で、止めているのは縦（y）の四隅の爪だけ（図面の 12.75 / 13.15 mm、爪 0.20 mm）。横は印刷のずれを足して 14.0 mm にする。
+触れない寸法で、止めているのは縦（y）の四隅の爪だけ（図面の 12.75 / 13.15 mm、爪 0.20 mm）。横は印刷のずれと横へのがたを足して 14.2 mm にする。
 
 縦の止め方は 2 種類を試す（style）:
   wall … 縦の壁全体で板の端（13.00 ± 0.05 mm）をつかむ
   clip … 純正に近い、四隅の爪で板の端を下から引っかける。爪の裏に溝を切り、はめるときに外へたわむようにする
+2026-12-30 に 1 個ずつ試した。wall（縦 13.15 mm）は逆さにするだけで落ちた。clip（爪の面が平ら、深さ 1.10 mm）は押すと
+引っ込んだまま戻らず、抜けなかった。爪の面は刷るときに宙に出て垂れ、板とのすき間 0.10 mm が埋まって板が回れなくなったと
+考え、面を斜め（垂れない、引けば外れる）にし、深さと縦の壁を変えた 4 個（CLIP_TRIALS）で選び直す。
 壁でつかむときの縦の寸法は、0.05 mm ずつ変えた試し片をスイッチにはめて選ぶ（POCKET_OFFSET_MM。縦だけに足す）。
 
 刷る向き: 天面を印刷台に付ける（内側の穴が上に開くのでサポートが要らず、天面は台の面で平らになる）。
@@ -33,7 +36,7 @@ from build123d import Axis, Box, Compound, Mesher, Plane, Polyline, Pos, Rot, ex
 KEYCAP_W = 16.0  # 純正の外形（図面 16.00）
 KEYCAP_H = 2.25  # 純正の高さ（図面 2.25）
 TOP_T = 0.70  # 純正の天板（図面 0.70）。0.1 mm の層で 7 層
-POCKET_W = 14.00  # 横。押すと約 13.6 mm に広がる板に触れない幅。純正 13.80 に印刷のずれを足す
+POCKET_W = 14.20  # 横。押すと約 13.6 mm に広がる板に触れない幅。純正 13.80 に、印刷のずれと、横にずれてはまる分（片側 0.25 mm ほど）を足す
 POCKET_D = 13.15  # 縦。純正の断面 B-B の 13.15
 CORNER_R = 1.0  # 外の縦の角
 POCKET_R = 0.3  # 内側の縦の角（ノズル 0.4 mm の半径ほど）
@@ -53,24 +56,27 @@ CLIP_T = 0.475  # 爪の付いた壁の厚さ（ノズル 1 本分）
 SLOT_T = 0.45  # 爪の裏の溝。残る外の壁は 0.5 mm
 CLIP_X = (4.4, POCKET_W / 2)  # 爪の付いた壁の範囲（横）
 RIB_X = 4.85  # ここまでは爪を天板の裏まで伸ばし、板の端（x 5.09〜）の内側への動きを止める
-HOOK_DEPTH = (1.10, 1.30)  # 引っかける面と、先が細くなり始める深さ（純正 1.10）
+HOOK_DEPTH = 1.20  # 引っかける斜めの面が始まる深さ（純正の平らな面は 1.10）。
+HOOK_SLOPE = 0.6  # 爪の先へ 1 mm 出る間に下がる量。平らだと刷るときに垂れる。45°（1.0）だと爪の先の厚みが残らない
+CLIP_TRIALS = ((1.10, 6.575), (1.20, 6.575), (1.10, 6.625), (1.20, 6.625))  # 試す (HOOK_DEPTH, CLIP_Y)。番号は切り欠きの数
 MID_Y = 6.90  # 爪の無い真ん中の壁（純正と同じ。板に触れない）
 
 
-def _clip_pocket():
+def _clip_pocket(hook_depth: float = HOOK_DEPTH, clip_y: float = CLIP_Y):
     """clip の内側の穴。爪は 4 か所とも同じ形（左右・前後に対称）。"""
     d = KEYCAP_H - TOP_T
     zb, zt = -KEYCAP_H, -TOP_T
-    slot_y = CLIP_Y + CLIP_T
+    slot_y = clip_y + CLIP_T
 
     def box(x0, x1, y0, y1, z0, z1):
         return Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(x1 - x0, y1 - y0, z1 - z0)
 
     hollow = Pos(0, 0, zb + d / 2 - 0.01) * Box(POCKET_W, 2 * MID_Y, d + 0.02)
     x0, x1 = CLIP_X
-    hook = Polyline((CLIP_Y, zt - HOOK_DEPTH[0]), (HOOK_Y, zt - HOOK_DEPTH[0]), (HOOK_Y, zt - HOOK_DEPTH[1]), (CLIP_Y, zb), close=True)
+    tip = hook_depth + HOOK_SLOPE * (clip_y - HOOK_Y)  # 斜めの面の終わり
+    hook = Polyline((clip_y, zt - hook_depth), (HOOK_Y, zt - tip), (HOOK_Y, zt - tip - 0.10), (clip_y, zb), close=True)
     hook = extrude(make_face(Plane.YZ * hook), amount=x1 - x0)
-    keep = box(x0, x1, CLIP_Y, slot_y, zb, zt) + Pos(x0, 0, 0) * hook + box(x0, RIB_X, HOOK_Y, CLIP_Y, zt - HOOK_DEPTH[1], zt)
+    keep = box(x0, x1, clip_y, slot_y, zb, zt) + Pos(x0, 0, 0) * hook + box(x0, RIB_X, HOOK_Y, clip_y, zt - tip, zt)
     slot = box(x0 - SLOT_T, x1 - 0.1, slot_y, slot_y + SLOT_T, zb - 0.01, zt) + box(x0 - SLOT_T, x0, MID_Y - 0.1, slot_y + SLOT_T, zb - 0.01, zt)
     for my in (False, True):
         for mx in (False, True):
@@ -83,7 +89,8 @@ def _clip_pocket():
     return hollow
 
 
-def make_keycap(offset: float = POCKET_OFFSET_MM, homing: bool = False, notches: int = 0, style: str = "wall"):
+def make_keycap(offset: float = POCKET_OFFSET_MM, homing: bool = False, notches: int = 0, style: str = "wall",
+                clip: tuple[float, float] = (HOOK_DEPTH, CLIP_Y)):
     """実物の向き（天面が Z = 0、下が −Z）のキーキャップ。"""
     outer = Pos(0, 0, -KEYCAP_H / 2) * Box(KEYCAP_W, KEYCAP_W, KEYCAP_H)
     outer = fillet(outer.edges().filter_by(Axis.Z), CORNER_R)
@@ -92,7 +99,7 @@ def make_keycap(offset: float = POCKET_OFFSET_MM, homing: bool = False, notches:
     depth = KEYCAP_H - TOP_T
     pocket = Pos(0, 0, -KEYCAP_H + depth / 2 - 0.01) * Box(pw, pd, depth + 0.02)
     pocket = fillet(pocket.edges().filter_by(Axis.Z), POCKET_R)
-    part = outer - (_clip_pocket() if style == "clip" else pocket)
+    part = outer - (_clip_pocket(*clip) if style == "clip" else pocket)
     if homing:
         gw, gd, gh = HOMING_GROOVE
         part = part - Pos(0, 0, -gh / 2 + 0.01) * Box(gw, gd, gh + 0.02)
@@ -133,15 +140,15 @@ def main() -> None:
     export_stl(coupon(), str(out / "coupon.stl"))
     trial = out / "trial"
     trial.mkdir(exist_ok=True)
-    trials = {"keycap_A_wall": make_keycap(offset, notches=1), "keycap_B_clip": make_keycap(offset, style="clip")}  # 切り欠き 1 個が A
-    both = Mesher()  # 2 個を並べた 3MF。印刷の設定は入れず、Bambu Studio で選んである設定のまま刷る
+    trials = {f"keycap_B{i}": make_keycap(offset, style="clip", notches=i, clip=c) for i, c in enumerate(CLIP_TRIALS, 1)}
+    both = Mesher()  # 並べた 3MF。印刷の設定は入れず、Bambu Studio で選んである設定のまま刷る
     for i, (name, cap) in enumerate(trials.items()):
         posed = print_pose(cap)
         export_stl(posed, str(trial / f"{name}.stl"))
-        placed = Pos(i * 26.0, 0, 0) * posed  # 間は 10 mm
+        placed = Pos(i % 2 * 26.0, i // 2 * 26.0, 0) * posed  # 間は 10 mm
         placed.label = name
         both.add_shape(placed, linear_deflection=0.01, angular_deflection=0.1)
-    both.write(str(trial / "keycap_A_B.3mf"))
+    both.write(str(trial / "keycap_B1-B4.3mf"))
     sizes = ", ".join(f"{i + 1}: {POCKET_W:.2f} × {POCKET_D + o:.2f}" for i, o in enumerate(COUPON_OFFSETS))
     print(f"wrote {out}: keycap / keycap_homing / plate (offset {offset:+.2f}), coupon 切り欠きの数 → 内側の寸法 {sizes}")
 

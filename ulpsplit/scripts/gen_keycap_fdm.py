@@ -28,7 +28,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from build123d import Axis, Box, Compound, Plane, Polyline, Pos, Rot, export_stl, extrude, fillet, make_face, mirror
+from build123d import Axis, Box, Compound, Mesher, Plane, Polyline, Pos, Rot, export_stl, extrude, fillet, make_face, mirror
 
 KEYCAP_W = 16.0  # 純正の外形（図面 16.00）
 KEYCAP_H = 2.25  # 純正の高さ（図面 2.25）
@@ -133,9 +133,15 @@ def main() -> None:
     export_stl(coupon(), str(out / "coupon.stl"))
     trial = out / "trial"
     trial.mkdir(exist_ok=True)
-    export_stl(print_pose(make_keycap(offset, notches=1)), str(trial / "keycap_A_wall.stl"))  # 切り欠き 1 個が A
-    export_stl(print_pose(make_keycap(offset, style="clip")), str(trial / "keycap_B_clip.stl"))
-    export_stl(plate(offset), str(out / "plate.stl"))
+    trials = {"keycap_A_wall": make_keycap(offset, notches=1), "keycap_B_clip": make_keycap(offset, style="clip")}  # 切り欠き 1 個が A
+    both = Mesher()  # 2 個を並べた 3MF。印刷の設定は入れず、Bambu Studio で選んである設定のまま刷る
+    for i, (name, cap) in enumerate(trials.items()):
+        posed = print_pose(cap)
+        export_stl(posed, str(trial / f"{name}.stl"))
+        placed = Pos(i * 26.0, 0, 0) * posed  # 間は 10 mm
+        placed.label = name
+        both.add_shape(placed, linear_deflection=0.01, angular_deflection=0.1)
+    both.write(str(trial / "keycap_A_B.3mf"))
     sizes = ", ".join(f"{i + 1}: {POCKET_W:.2f} × {POCKET_D + o:.2f}" for i, o in enumerate(COUPON_OFFSETS))
     print(f"wrote {out}: keycap / keycap_homing / plate (offset {offset:+.2f}), coupon 切り欠きの数 → 内側の寸法 {sizes}")
 

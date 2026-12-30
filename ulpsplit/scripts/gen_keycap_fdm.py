@@ -166,8 +166,8 @@ def main() -> None:
     out = Path(sys.argv[1])
     offset = float(sys.argv[2]) if len(sys.argv) > 2 else POCKET_OFFSET_MM
     out.mkdir(parents=True, exist_ok=True)
-    export_stl(make_keycap(**FINAL), str(out / "keycap.stl"))
-    export_stl(make_keycap(homing=True, **FINAL), str(out / "keycap_homing.stl"))
+    export_stl(print_pose(make_keycap(**FINAL)), str(out / "keycap.stl"))  # 刷る向き
+    export_stl(print_pose(make_keycap(homing=True, **FINAL)), str(out / "keycap_homing.stl"))
     export_stl(coupon(), str(out / "coupon.stl"))
     export_stl(plate(), str(out / "plate.stl"))
     trial = out / "trial"

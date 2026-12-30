@@ -16,7 +16,7 @@ from pathlib import Path
 
 from build_3mf import BAMBU, resolve, three
 
-LAYER, FIRST_LAYER, SPEED = 0.1, 0.2, 25
+LAYER, FIRST_LAYER, SPEED, FIRST_SPEED = 0.1, 0.2, 25, 20
 
 
 def main() -> None:
@@ -27,12 +27,16 @@ def main() -> None:
         "name": "0.10mm Clear keycap @ulpsplit", "print_settings_id": "0.10mm Clear keycap @ulpsplit",
         "layer_height": str(LAYER), "initial_layer_print_height": str(FIRST_LAYER), "curr_bed_type": "Textured PEI Plate",
         "sparse_infill_density": "100%", "sparse_infill_pattern": "alignedrectilinear", "enable_support": "0",
+        # 40 個を一度に刷ったら、はじめの方でまとめて剥がれ、樹脂がノズルに詰まった（2026-12-30）。刷り終えた物の上を
+        # ノズルが横切ると端を引っかけるので避け、台の 1 層目を 80 °C にし、12 個ずつに分けて刷る
+        "reduce_crossing_wall": "1",
         **{k: three(SPEED) for k in ("outer_wall_speed", "inner_wall_speed", "sparse_infill_speed", "internal_solid_infill_speed",
-                                     "top_surface_speed", "gap_infill_speed", "initial_layer_speed", "initial_layer_infill_speed")},
+                                     "top_surface_speed", "gap_infill_speed")},
+        "initial_layer_speed": three(FIRST_SPEED), "initial_layer_infill_speed": three(FIRST_SPEED),
     })
     filament = resolve("filament", "Bambu PETG Translucent @BBL P2S 0.4 nozzle")
     filament.update({"name": "Clear PETG keycap @ulpsplit", "filament_settings_id": ["Clear PETG keycap @ulpsplit"],
-                     "filament_colour": ["#DDE6EA"]})
+                     "textured_plate_temp_initial_layer": ["80"], "textured_plate_temp": ["75"], "filament_colour": ["#DDE6EA"]})
     with tempfile.TemporaryDirectory(prefix="ulpsplit-keycap-3mf-") as d:
         for name, data in (("machine", machine), ("process", process), ("filament", filament)):
             (Path(d) / f"{name}.json").write_text(json.dumps(data))

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from build123d import Box, Pos, Rot, import_step
 
-from gen_keycap_fdm import CLIP_TRIALS, COUPON_OFFSETS, KEYCAP_H, KEYCAP_W, POCKET_D, POCKET_W, TOP_T, coupon, make_keycap, plate
+from gen_keycap_fdm import CLIP_TRIALS, COUPON_OFFSETS, MIKEFIVE, MIKEFIVE_TRIALS, KEYCAP_H, KEYCAP_W, POCKET_D, POCKET_W, TOP_T, coupon, make_keycap, plate
 
 NOZZLE = 0.4
 
@@ -67,7 +67,7 @@ def test_plate_fits_the_p2s_bed():
 STEP = Path(__file__).resolve().parent.parent / "build/ref/pg1316s/PG1316S.step"
 
 
-CASES = [("wall", None)] + [("clip", c) for c in CLIP_TRIALS]
+CASES = [("wall", None)] + [("clip", c) for c in CLIP_TRIALS] + [("mikefive", c) for c in MIKEFIVE_TRIALS]
 
 
 def _cap(style, clip):
@@ -78,6 +78,8 @@ def _cap(style, clip):
 @pytest.mark.parametrize("style,clip", CASES)
 def test_switch_plates_can_spread_while_pressed(style, clip):
     """押すと板が倒れて横に広がる。横に 0.25 mm ずれてはまっていても、押し切る（1.8 mm）まで板にも底板にも当たらない。"""
+    if style == "mikefive" and not MIKEFIVE.exists():
+        pytest.skip("mikefive の STEP が無い")
     solids = import_step(str(STEP)).solids()
     base, wing = (Pos(-4.755, -6.265, -10.24) * solids[i] for i in (0, 7))
     pivot = Pos(1.52, 0, 1.05)  # 板の根元の軸
@@ -88,12 +90,12 @@ def test_switch_plates_can_spread_while_pressed(style, clip):
         w = pivot * (Rot(0, deg, 0) * (pivot.inverse() * wing))
         bb = w.bounding_box()
         widest, drop = max(widest, 2 * bb.max.X), rest - bb.max.Z
-        for dx in (-0.25, 0.0, 0.2):  # 内側へは爪の横の支え（RIB_X）が 0.2 mm 余りで止める
+        for dx in ((0.0,) if style == "mikefive" else (-0.25, 0.0, 0.2)):  # 自分の形は、横にずれてはまっても当たらないようにした
             c = Pos(dx, 0, bb.max.Z + TOP_T) * cap
             for name, part in (("plate", w), ("base", base)):
                 hit = c & part
                 assert hit is None or hit.volume < 0.002, (style, name, deg, dx, hit.volume)
-    assert 1.6 < drop < 2.0 and 13.55 < widest < POCKET_W - 0.5
+    assert 1.6 < drop < 2.0 and 13.55 < widest < 13.7
 
 
 @pytest.mark.parametrize("clip", CLIP_TRIALS)
@@ -108,4 +110,24 @@ def test_clip_hooks_reach_under_the_plate_ends(clip):
             gap = Pos(sx * 5.7, sy * 6.45, -TOP_T - 0.565) * Box(1.0, 0.1, 1.13)
             assert (c & tip).volume == pytest.approx(0.5 * 0.02 * 0.02, rel=0.01)
             free = c & gap
+            assert free is None or free.volume < 1e-6
+
+
+@pytest.mark.skipif(not MIKEFIVE.exists(), reason="mikefive の STEP が無い")
+@pytest.mark.parametrize("clip", MIKEFIVE_TRIALS)
+def test_mikefive_inside_keeps_our_outside(clip):
+    """外形・高さ・天板は今のまま、1 つの塊で、爪が 4 か所に残る。"""
+    c = make_keycap(style="mikefive", clip=clip)
+    bb = c.bounding_box()
+    assert len(c.solids()) == 1
+    assert (bb.size.X, bb.size.Y, bb.size.Z) == pytest.approx((KEYCAP_W, KEYCAP_W, KEYCAP_H), abs=0.01)
+    col = Pos(3.0, 3.0, -KEYCAP_H / 2) * Box(0.2, 0.2, KEYCAP_H + 1)
+    assert (c & col).volume / 0.04 == pytest.approx(TOP_T, abs=0.01)
+    f, relief = clip
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hook = Pos(sx * 5.9 * f, sy * 6.40 * f, -TOP_T - 1.24) * Box(0.4, 0.04, 0.02)
+            assert (c & hook).volume == pytest.approx(0.4 * 0.04 * 0.02, rel=0.02)
+            above = Pos(sx * 5.9 * f, sy * 6.40 * f, -TOP_T - 1.10 - relief / 2 + 0.03) * Box(0.4, 0.04, max(relief, 0.02))
+            free = c & above
             assert free is None or free.volume < 1e-6

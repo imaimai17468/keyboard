@@ -31,7 +31,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from build123d import Axis, Box, Compound, Mesher, Plane, Polyline, Pos, Rot, export_stl, extrude, fillet, make_face, mirror
+from build123d import Axis, Box, Compound, Mesher, Plane, Polyline, Pos, Rot, export_stl, extrude, fillet, import_step, make_face, mirror, scale, section
 
 KEYCAP_W = 16.0  # 純正の外形（図面 16.00）
 KEYCAP_H = 2.25  # 純正の高さ（図面 2.25）
@@ -89,8 +89,37 @@ def _clip_pocket(hook_depth: float = HOOK_DEPTH, clip_y: float = CLIP_Y):
     return hollow
 
 
+# mikefive の作者 Mike Holscher が公開しているキーキャップの内側の形（https://github.com/mikeholscher/zmk-config-mikefive の
+# files/custom-keycaps/mikeholscher_PG1316S_keycap_normal.step。作者名を示せば改造も使用もよい）。スイッチの STEP と同じ座標で、
+# 天板の裏が z = 13.67。溝は無く、縦の壁は板の端から片側 0.15 mm 離れ、爪は 0.20 mm かかる（作者は自分のプリンターで合わせ、101% で合った例を挙げている）
+MIKEFIVE = Path(__file__).resolve().parent.parent / "build/ref/mikefive/mikeholscher_PG1316S_keycap_normal.step"
+MIKEFIVE_ORIGIN = (4.755, 6.265, 13.67)
+HOOK_RELIEF = 0.10  # 爪の面を下げる量。平らな面は天面を下にして刷ると垂れるので、下げた形も試す
+MIKEFIVE_TRIALS = ((1.00, 0.0), (1.01, 0.0), (1.02, 0.0), (1.00, HOOK_RELIEF), (1.01, HOOK_RELIEF), (1.02, HOOK_RELIEF))  # (内側の横縦の倍率, 爪の面を下げる量)
+
+
+def _mikefive_pocket(factor: float, relief: float):
+    """作者の内側の穴を、横と縦だけ factor 倍して、天板の裏を −TOP_T に合わせる。スカートが 0.05 mm 長い分は下へ延ばす。"""
+    ox, oy, oz = MIKEFIVE_ORIGIN
+    src = Pos(-ox, -oy, -oz) * import_step(str(MIKEFIVE)).solids()[0]  # 天板の裏が z = 0
+    d, src_d = KEYCAP_H - TOP_T, 1.50
+    hollow = Pos(0, 0, -src_d / 2) * Box(14.4, 14.4, src_d) - src
+    hollow = max(hollow.solids(), key=lambda s: s.volume)
+    if relief:
+        for sy in (-1, 1):  # 爪の面（深さ 1.10）の上を、爪の付け根の壁まで削る。内側への動きを止める支え（|x| < 5）は残す
+            for sx in (-1, 1):
+                hollow = hollow + Pos(sx * 5.975, sy * 6.45, -1.10 - relief / 2) * Box(1.95, 0.39, relief + 0.002)
+    hollow = scale(hollow, by=(factor, factor, 1))
+    low = section(hollow, section_by=Plane.XY.offset(-src_d + 0.001)).faces()
+    tail = [extrude(Pos(0, 0, -0.001) * f, amount=d - src_d + 0.02, dir=(0, 0, -1)) for f in low]
+    for x in tail:
+        hollow = hollow + x
+    return Pos(0, 0, -TOP_T) * hollow
+
+
 def make_keycap(offset: float = POCKET_OFFSET_MM, homing: bool = False, notches: int = 0, style: str = "wall",
                 clip: tuple[float, float] = (HOOK_DEPTH, CLIP_Y)):
+    # style="mikefive" のときの clip は (内側の倍率, 爪の面を下げる量)
     """実物の向き（天面が Z = 0、下が −Z）のキーキャップ。"""
     outer = Pos(0, 0, -KEYCAP_H / 2) * Box(KEYCAP_W, KEYCAP_W, KEYCAP_H)
     outer = fillet(outer.edges().filter_by(Axis.Z), CORNER_R)
@@ -99,7 +128,7 @@ def make_keycap(offset: float = POCKET_OFFSET_MM, homing: bool = False, notches:
     depth = KEYCAP_H - TOP_T
     pocket = Pos(0, 0, -KEYCAP_H + depth / 2 - 0.01) * Box(pw, pd, depth + 0.02)
     pocket = fillet(pocket.edges().filter_by(Axis.Z), POCKET_R)
-    part = outer - (_clip_pocket(*clip) if style == "clip" else pocket)
+    part = outer - (_clip_pocket(*clip) if style == "clip" else _mikefive_pocket(*clip) if style == "mikefive" else pocket)
     if homing:
         gw, gd, gh = HOMING_GROOVE
         part = part - Pos(0, 0, -gh / 2 + 0.01) * Box(gw, gd, gh + 0.02)
@@ -140,15 +169,15 @@ def main() -> None:
     export_stl(coupon(), str(out / "coupon.stl"))
     trial = out / "trial"
     trial.mkdir(exist_ok=True)
-    trials = {f"keycap_B{i}": make_keycap(offset, style="clip", notches=i, clip=c) for i, c in enumerate(CLIP_TRIALS, 1)}
+    trials = {f"keycap_M{i}": make_keycap(offset, style="mikefive", notches=i, clip=c) for i, c in enumerate(MIKEFIVE_TRIALS, 1)}
     both = Mesher()  # 並べた 3MF。印刷の設定は入れず、Bambu Studio で選んである設定のまま刷る
     for i, (name, cap) in enumerate(trials.items()):
         posed = print_pose(cap)
         export_stl(posed, str(trial / f"{name}.stl"))
-        placed = Pos(i % 2 * 26.0, i // 2 * 26.0, 0) * posed  # 間は 10 mm
+        placed = Pos(i % 3 * 26.0, i // 3 * 26.0, 0) * posed  # 間は 10 mm
         placed.label = name
         both.add_shape(placed, linear_deflection=0.01, angular_deflection=0.1)
-    both.write(str(trial / "keycap_B1-B4.3mf"))
+    both.write(str(trial / "keycap_M1-M6.3mf"))
     sizes = ", ".join(f"{i + 1}: {POCKET_W:.2f} × {POCKET_D + o:.2f}" for i, o in enumerate(COUPON_OFFSETS))
     print(f"wrote {out}: keycap / keycap_homing / plate (offset {offset:+.2f}), coupon 切り欠きの数 → 内側の寸法 {sizes}")
 

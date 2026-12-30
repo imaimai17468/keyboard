@@ -155,11 +155,29 @@ def dtsi(matrix: dict) -> str:
 """
 
 
+# 右は左の指示が遅れて届くぶん、押していた時間を短く測ることがあるので、右だけ短くする
+SOFT_OFF_HOLD_MS = {"left": 1000, "right": 800}
+# 右が受信を休む時間は 7.5 ms × (これ + 1) = 82.5 ms。左は「切る」を送って 200 ms で切れるので、それより短くする
+# （ZMK の既定の 30 だと 232.5 ms で、P を後に離すと右に届かず、右だけ切れずに残った。2026-12-30）
+SPLIT_LATENCY = 10
+
+
 def overlay(side: str) -> str:
     cols = "\n            , ".join(f"<&xiao_d {p[1:]} GPIO_ACTIVE_HIGH>  /* COL{i} = {p} */" for i, p in enumerate(COL_PINS))
     offset = f"\n&default_transform {{\n    col-offset = <{N_COLS}>;\n}};\n" if side == "right" else ""
     return HEADER + f"""
 #include "{SHIELD}.dtsi"
+
+/ {{
+    behaviors {{
+        /* ノードの名前は 8 文字まで。左から右へ送るときに名前が 8 文字で切られ、長いと右が切れない（ZMK v0.3） */
+        soft_off_hold: so_hold {{
+            compatible = "zmk,behavior-soft-off";
+            #binding-cells = <0>;
+            hold-time-ms = <{SOFT_OFF_HOLD_MS[side]}>;  /* 誤って切らないよう、押し続けたときだけ。右は左より短くする */
+        }};
+    }};
+}};
 
 &kscan0 {{
     col-gpios
@@ -190,15 +208,6 @@ def keymap() -> str:
 #define NAV {NAV}
 
 / {{
-    behaviors {{
-        /* ノードの名前は 8 文字まで。左から右へ送るときに名前が 8 文字で切られ、長いと右が切れない（ZMK v0.3） */
-        soft_off_hold: so_hold {{
-            compatible = "zmk,behavior-soft-off";
-            #binding-cells = <0>;
-            hold-time-ms = <1000>;  /* 誤って切らないよう 1 秒押し続けたときだけ */
-        }};
-    }};
-
     /* Q と P を同時に 1 秒押して離すと、左右とも切れる。slow-release で、両方を離してから切る。
        片方を押したまま切ると、Q と P は復帰のキーなので、押している側がすぐ起きるため */
     combos {{
@@ -268,6 +277,15 @@ siblings:
 """
 
 
+def conf(side: str) -> str:
+    # 左（central）がつなぐときの値を決め、右（peripheral）はつながった後に自分の希望の値を送る。両方そろえる
+    key = {"left": "CONFIG_ZMK_SPLIT_BLE_PREF_LATENCY", "right": "CONFIG_BT_PERIPHERAL_PREF_LATENCY"}[side]
+    return CONF + f"""
+# 右が受信を休む時間を短くし、左が切れる前に「切る」指示が右へ届くようにする
+{key}={SPLIT_LATENCY}
+"""
+
+
 def main() -> None:
     matrix = json.loads(Path(sys.argv[1]).read_text())
     out = Path(sys.argv[2])
@@ -277,7 +295,7 @@ def main() -> None:
              "Kconfig.shield": KCONFIG_SHIELD, "Kconfig.defconfig": KCONFIG_DEFCONFIG,
              
              # 設定は shield と同じ名前のファイルだけが読まれる（ulpsplit.conf では左右とも読まれない）
-             "ulpsplit_left.conf": CONF, "ulpsplit_right.conf": CONF, "ulpsplit.zmk.yml": ZMK_YML}
+             "ulpsplit_left.conf": conf("left"), "ulpsplit_right.conf": conf("right"), "ulpsplit.zmk.yml": ZMK_YML}
     for name, text in files.items():
         (out / name).write_text(text)
     print(f"zmk: {len(files)} files → {out}")

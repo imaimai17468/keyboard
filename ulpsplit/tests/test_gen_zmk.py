@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-from gen_zmk import keymap, overlay, physical_layout, transform_entries
+from gen_zmk import conf, keymap, overlay, physical_layout, transform_entries
 from layout import generate
 from matrix import assign
 from parts import load_parts
@@ -67,11 +67,28 @@ def test_power_combo_is_the_two_wake_keys():
     assert "bindings = <&soft_off_hold>" in combo and "slow-release;" in combo and "layers = <0>" in combo
 
 
+def _so_hold(side: str) -> str:
+    o = overlay(side)
+    return o[o.index("soft_off_hold: "):o.index("};", o.index("soft_off_hold: "))]
+
+
 def test_behavior_names_fit_the_split_payload():
     # 左から右へ送る behavior の名前は、終端を入れて 9 文字の枠（ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN）に入る長さにする
-    km = keymap()
-    names = re.findall(r"^\s+\w+: (\w+) \{", km[km.index("behaviors {"):km.index("combos {")], re.M)
-    assert names and all(len(n) <= 8 for n in names), names
+    names = [re.match(r"soft_off_hold: (\w+) \{", _so_hold(s))[1] for s in ("left", "right")]
+    assert names[0] == names[1] and len(names[0]) <= 8, names
+    assert "soft_off_hold:" not in keymap()  # 左右で時間が違うので、共通のキーマップには置かない
+
+
+def test_right_half_turns_off_before_the_left_goes_away():
+    # 左は「切る」を送って 200 ms で自分を切る（ZMK v0.3 の behavior_soft_off.c と pm.c の 100 ms ずつ）。
+    # 右が受信を休む時間（接続間隔 7.5 ms × (latency + 1)）がこれより長いと、右だけ切れずに残る
+    lat_l = int(re.search(r"^CONFIG_ZMK_SPLIT_BLE_PREF_LATENCY=(\d+)$", conf("left"), re.M)[1])
+    lat_r = int(re.search(r"^CONFIG_BT_PERIPHERAL_PREF_LATENCY=(\d+)$", conf("right"), re.M)[1])
+    assert lat_l == lat_r  # 右はつながった後に自分の希望の値を左へ送るので、そろえる
+    rest_ms = 7.5 * (lat_l + 1)
+    assert rest_ms <= 100  # 200 ms の中で 2 回は受け取れる
+    hold = {s: int(re.search(r"hold-time-ms = <(\d+)>", _so_hold(s))[1]) for s in ("left", "right")}
+    assert hold["left"] == 1000 and hold["left"] - hold["right"] >= rest_ms  # 遅れて届いても、右が短いと判定しない
 
 
 def test_each_built_shield_has_its_own_conf():

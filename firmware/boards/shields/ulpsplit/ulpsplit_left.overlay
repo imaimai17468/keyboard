@@ -2,6 +2,17 @@
 
 #include "ulpsplit.dtsi"
 
+/ {
+    behaviors {
+        /* ノードの名前は 8 文字まで。左から右へ送るときに名前が 8 文字で切られ、長いと右が切れない（ZMK v0.3） */
+        soft_off_hold: so_hold {
+            compatible = "zmk,behavior-soft-off";
+            #binding-cells = <0>;
+            hold-time-ms = <1000>;  /* 誤って切らないよう、押し続けたときだけ。右は左より短くする */
+        };
+    };
+};
+
 &kscan0 {
     col-gpios
         = <&xiao_d 4 GPIO_ACTIVE_HIGH>  /* COL0 = D4 */

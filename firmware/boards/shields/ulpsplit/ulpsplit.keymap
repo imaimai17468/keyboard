@@ -8,15 +8,6 @@
 #define NAV 2
 
 / {
-    behaviors {
-        /* ノードの名前は 8 文字まで。左から右へ送るときに名前が 8 文字で切られ、長いと右が切れない（ZMK v0.3） */
-        soft_off_hold: so_hold {
-            compatible = "zmk,behavior-soft-off";
-            #binding-cells = <0>;
-            hold-time-ms = <1000>;  /* 誤って切らないよう 1 秒押し続けたときだけ */
-        };
-    };
-
     /* Q と P を同時に 1 秒押して離すと、左右とも切れる。slow-release で、両方を離してから切る。
        片方を押したまま切ると、Q と P は復帰のキーなので、押している側がすぐ起きるため */
     combos {

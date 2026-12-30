@@ -170,14 +170,15 @@ def main() -> None:
     trial = out / "trial"
     trial.mkdir(exist_ok=True)
     trials = {f"keycap_M{i}": make_keycap(offset, style="mikefive", notches=i, clip=c) for i, c in enumerate(MIKEFIVE_TRIALS, 1)}
-    both = Mesher()  # 並べた 3MF。印刷の設定は入れず、Bambu Studio で選んである設定のまま刷る
-    for i, (name, cap) in enumerate(trials.items()):
-        posed = print_pose(cap)
-        export_stl(posed, str(trial / f"{name}.stl"))
-        placed = Pos(i % 3 * 26.0, i // 3 * 26.0, 0) * posed  # 間は 10 mm
-        placed.label = name
-        both.add_shape(placed, linear_deflection=0.01, angular_deflection=0.1)
-    both.write(str(trial / "keycap_M1-M6.3mf"))
+    for name, cap in trials.items():
+        export_stl(print_pose(cap), str(trial / f"{name}.stl"))
+    for file, names in (("keycap_M1-M6", list(trials)), ("keycap_M5-M6", ["keycap_M5", "keycap_M6"])):  # はじめは M5・M6 だけ刷る
+        both = Mesher()  # 並べた 3MF。印刷の設定は入れず、Bambu Studio で選んである設定のまま刷る
+        for i, name in enumerate(names):
+            placed = Pos(i % 3 * 26.0, i // 3 * 26.0, 0) * print_pose(trials[name])  # 間は 10 mm
+            placed.label = name
+            both.add_shape(placed, linear_deflection=0.01, angular_deflection=0.1)
+        both.write(str(trial / f"{file}.3mf"))
     sizes = ", ".join(f"{i + 1}: {POCKET_W:.2f} × {POCKET_D + o:.2f}" for i, o in enumerate(COUPON_OFFSETS))
     print(f"wrote {out}: keycap / keycap_homing / plate (offset {offset:+.2f}), coupon 切り欠きの数 → 内側の寸法 {sizes}")
 

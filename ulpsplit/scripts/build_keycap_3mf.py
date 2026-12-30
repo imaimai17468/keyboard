@@ -4,7 +4,7 @@
 形だけの 3MF を開くと、Bambu Studio で最後に選んだ設定（PLA、0.2 mm など）で刷られてしまうため（2026-12-30）。
 設定: 積層 0.1 mm（1 層目 0.2 mm）、充填 100% で線の向きを全層そろえる、壁 60・中 100 mm/s、Bambu PETG Translucent（245 °C、1 層目 250 °C）。
 
-usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--thick] OUT.3mf STL...
+usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--m2 | --thick] OUT.3mf STL...
 """
 import json
 import re
@@ -22,6 +22,13 @@ LAYER, FIRST_LAYER, FIRST_SPEED = 0.1, 0.2, 20
 # 3.2 mm³/s。扉とふたを閉めたまま刷れるよう（使う人の条件）、寸法に効く壁は 60、ほかは 100 mm/s に上げる
 WALL_SPEED, FILL_SPEED = 60, 100
 BED, BED_FIRST = 70, 80
+SEQUENCE = "by layer"
+# --m2: 透明度がいちばん良かった M2 の試し片と同じ設定（全部 25 mm/s、台 70 °C）。1 個ずつ最後まで刷ってから次へ移り、
+# 何個並べても 1 個の刷られ方（次の層が載るまでの時間）を M2 に近づける。長く続けると詰まったので、少しずつ刷る（2026-12-30）
+if "--m2" in sys.argv:
+    sys.argv.remove("--m2")
+    FIRST_SPEED = WALL_SPEED = FILL_SPEED = 25
+    BED_FIRST, SEQUENCE = 70, "by object"
 # --thick: 60〜100 mm/s では M2（25 mm/s）より透明度が落ちたので（2026-12-30）、線はゆっくり、層を厚くして樹脂の流れを保つ試し。
 # 1 層目を 0.3 mm にすると、面取りの上の端（0.3）と天板の裏（0.7）が層の境に乗り、天板は 3 層になる。
 # 台は、2 層目から下げたときに角が浮いたので、最後まで 80 °C
@@ -64,7 +71,7 @@ def main() -> None:
         "sparse_infill_density": "100%", "sparse_infill_pattern": "alignedrectilinear", "enable_support": "0",
         # 40 個を一度に刷ったら、はじめの方でまとめて剥がれ、樹脂がノズルに詰まった（2026-12-30）。刷り終えた物の上を
         # ノズルが横切ると端を引っかけるので避け、台の 1 層目を 80 °C にし、12 個ずつに分けて刷る
-        "reduce_crossing_wall": "1",
+        "reduce_crossing_wall": "1", "print_sequence": SEQUENCE,
         **{k: three(WALL_SPEED) for k in ("outer_wall_speed", "inner_wall_speed")},
         **{k: three(FILL_SPEED) for k in ("sparse_infill_speed", "internal_solid_infill_speed", "top_surface_speed", "gap_infill_speed")},
         "initial_layer_speed": three(FIRST_SPEED), "initial_layer_infill_speed": three(FIRST_SPEED),
@@ -100,6 +107,9 @@ def main() -> None:
     fine = {FINE[1]: FINE[2]} if FINE else {}
     assert zs[0] == FIRST_LAYER and all(h == fine.get(z_, LAYER) for z_, h in steps.items()) and set(fine) <= set(steps), zs
     assert {0.7, 1.8} <= {round(v, 3) for v in zs}, zs  # 天板の裏と爪の面（M2 のはまり具合）が層の境にある
+    if SEQUENCE == "by object" and len(stls) > 1:  # 1 個を刷り終えてから次へ移る（高さが下がるのは物が替わるときだけ）
+        seq = [float(v) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)]
+        assert sum(b < a for a, b in zip(seq, seq[1:])) == len(stls) - 1, "1 個ずつの順になっていない"
     n = len(set(re.findall(r"start printing object, unique label id: (\d+)", g)))
     assert n == (len(stls) if len(stls) > 1 else 0), n  # 1 つだけのときは番号が付かない
     t = re.search(r"model printing time: ([^;]+)", g)[1]

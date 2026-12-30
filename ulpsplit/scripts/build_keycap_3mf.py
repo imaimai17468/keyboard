@@ -32,8 +32,10 @@ if COOL:
 # 何個並べても 1 個の刷られ方（次の層が載るまでの時間）を M2 に近づける。長く続けると詰まったので、少しずつ刷る（2026-12-30）
 if "--m2" in sys.argv:
     sys.argv.remove("--m2")
-    FIRST_SPEED = WALL_SPEED = FILL_SPEED = 25
-    BED_FIRST, SEQUENCE = 70, "by object"
+    WALL_SPEED = FILL_SPEED = 25
+    # 台 70 °C・1 層目 25 mm/s（M2 と同じ）で隅に置いた 1 個目が、台に付かずノズルに付いた（2026-12-31）。
+    # 1 層目を 15 mm/s、台を最後まで 80 °C にし、台の中央に PITCH おきに寄せる
+    FIRST_SPEED, BED_FIRST, BED, SEQUENCE = 15, 80, 80, "by object"
 # --thick: 60〜100 mm/s では M2（25 mm/s）より透明度が落ちたので（2026-12-30）、線はゆっくり、層を厚くして樹脂の流れを保つ試し。
 # 1 層目を 0.3 mm にすると、面取りの上の端（0.3）と天板の裏（0.7）が層の境に乗り、天板は 3 層になる。
 # 台は、2 層目から下げたときに角が浮いたので、最後まで 80 °C
@@ -44,6 +46,31 @@ if "--thick" in sys.argv:
     sys.argv.remove("--thick")
     LAYER, FIRST_LAYER, WALL_SPEED, FILL_SPEED, BED = 0.2, 0.3, 45, 45, 80
     FINE = (0.7, 0.8, 0.1)
+
+
+PITCH = 32.0  # 1 個ずつ刷るときの間隔。自動の並べ方は背の高い物も避けられる 88 mm で、台の隅まで広がる
+
+
+def center_objects(path: Path) -> None:
+    """並べただけの 3MF の物を、台の中央に PITCH おきに寄せる（3 列）。キーは高さ 2.25 mm で、ノズルの出（nozzle_height 4.2 mm）
+    より低いので、刷り終えた物の上をヘッドが通っても当たらない。"""
+    with zipfile.ZipFile(path) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    s = json.loads(files["Metadata/project_settings.config"])
+    assert float(s["nozzle_height"]) > 2.25 + 1.0, s["nozzle_height"]
+    model = files["3D/3dmodel.model"].decode()
+    items = re.findall(r'<item objectid="(\d+)"', model)
+    rows = -(-len(items) // 3)
+    for i, oid in enumerate(items):
+        x, y = 128 + (i % 3 - 1) * PITCH, 128 + (i // 3 - (rows - 1) / 2) * PITCH
+        # 形の中心が部品の移動でずれているので、その分を引く
+        body = re.search(r'<object id="' + oid + r'".*?<component [^>]*transform="([^"]+)"', model, re.S)[1].split()
+        model = re.sub(r'(<item objectid="' + oid + r'"[^>]*transform=")([^"]+)(")',
+                       lambda m: f"{m[1]}1 0 0 0 1 0 0 0 1 {x - float(body[9]):.4f} {y - float(body[10]):.4f} {m[2].split()[11]}{m[3]}", model)
+    files["3D/3dmodel.model"] = model.encode()
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, data in files.items():
+            z.writestr(n, data)
 
 
 def add_fine_range(path: Path) -> None:
@@ -97,9 +124,12 @@ def main() -> None:
                 raise SystemExit(result["error_string"])
 
         arrange = ["--arrange", "1", "--orient", "0", "--ensure-on-bed"]
-        if FINE:
+        if FINE or SEQUENCE == "by object":
             run(*arrange, "--export-3mf", "raw.3mf", *stls)
-            add_fine_range(Path(d) / "raw.3mf")
+            if SEQUENCE == "by object":
+                center_objects(Path(d) / "raw.3mf")
+            if FINE:
+                add_fine_range(Path(d) / "raw.3mf")
             run("--slice", "0", "--export-3mf", out.name, f"{d}/raw.3mf")
         else:
             run(*arrange, "--slice", "0", "--export-3mf", out.name, *stls)

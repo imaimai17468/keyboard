@@ -4,7 +4,7 @@
 形だけの 3MF を開くと、Bambu Studio で最後に選んだ設定（PLA、0.2 mm など）で刷られてしまうため（2026-12-30）。
 設定: 積層 0.1 mm（1 層目 0.2 mm）、充填 100% で線の向きを全層そろえる、壁 60・中 100 mm/s、Bambu PETG Translucent（245 °C、1 層目 250 °C）。
 
-usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--cool] [--m2 | --thick] OUT.3mf STL...
+usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--cool] [--case | --m2 | --thick] OUT.3mf STL...
 """
 import json
 import re
@@ -22,7 +22,7 @@ LAYER, FIRST_LAYER, FIRST_SPEED = 0.1, 0.2, 20
 # 3.2 mm³/s。扉とふたを閉めたまま刷れるよう（使う人の条件）、寸法に効く壁は 60、ほかは 100 mm/s に上げる
 WALL_SPEED, FILL_SPEED = 60, 100
 BED, BED_FIRST = 70, 80
-SEQUENCE = "by layer"
+SEQUENCE, BRIM = "by layer", 0
 # --cool: 扉とふたを閉めたまま、本体の通気を冷却モード（外の空気を通す）にする。P2S の開始 G-code は、フィラメントの
 # 軟化温度（temperature_vitrification）が 50 °C 以下なら冷却モード、それより高いと加熱モードを選ぶので、PETG の 55 を 50 と書く
 COOL = "--cool" in sys.argv
@@ -35,7 +35,7 @@ if "--m2" in sys.argv:
     WALL_SPEED = FILL_SPEED = 25
     # 台 70 °C・1 層目 25 mm/s（M2 と同じ）で隅に置いた 1 個目が、台に付かずノズルに付いた（2026-12-31）。
     # 1 層目を 15 mm/s、台を最後まで 80 °C にし、台の中央に PITCH おきに寄せる
-    FIRST_SPEED, BED_FIRST, BED, SEQUENCE = 15, 80, 80, "by object"
+    FIRST_SPEED, BED_FIRST, BED, SEQUENCE, BRIM = 15, 80, 80, "by object", 4
 # --thick: 60〜100 mm/s では M2（25 mm/s）より透明度が落ちたので（2026-12-30）、線はゆっくり、層を厚くして樹脂の流れを保つ試し。
 # 1 層目を 0.3 mm にすると、面取りの上の端（0.3）と天板の裏（0.7）が層の境に乗り、天板は 3 層になる。
 # 台は、2 層目から下げたときに角が浮いたので、最後まで 80 °C
@@ -46,6 +46,18 @@ if "--thick" in sys.argv:
     sys.argv.remove("--thick")
     LAYER, FIRST_LAYER, WALL_SPEED, FILL_SPEED, BED = 0.2, 0.3, 45, 45, 80
     FINE = (0.7, 0.8, 0.1)
+# --case: トップケースと同じ透明の設定（build_3mf.py。扉とふたを閉めて約 2 時間、詰まらずに刷れた）。使う人が、透明度は
+# トップケース並みでよいとした（2026-12-31）。0.6〜0.8 の 2 層だけ 0.1 mm にして、天板の裏（0.7）と爪の面（1.8）を層の境に乗せる。
+# 剥がれないよう、台は最後まで 80 °C、1 層目は 20 mm/s にし、ふちを付ける
+CASE_PROCESS, CASE_FILAMENT = {}, {}
+if "--case" in sys.argv:
+    sys.argv.remove("--case")
+    LAYER, FIRST_LAYER, BED, BRIM, FINE = 0.2, 0.2, 80, 4, (0.6, 0.8, 0.1)
+    CASE_PROCESS = {"outer_wall_speed": three(40), "inner_wall_speed": three(60), "sparse_infill_speed": three(60),
+                    "internal_solid_infill_speed": three(60), "top_surface_speed": three(40), "gap_infill_speed": three(40)}
+    CASE_FILAMENT = {"nozzle_temperature": three(250), "nozzle_temperature_initial_layer": three(250), "fan_min_speed": ["10"],
+                     "fan_max_speed": ["20"], "filament_flow_ratio": three(1.0), "filament_retraction_length": three(0.5),
+                     "filament_retraction_minimum_travel": three(2)}
 
 
 PITCH = 32.0  # 1 個ずつ刷るときの間隔。自動の並べ方は背の高い物も避けられる 88 mm で、台の隅まで広がる
@@ -104,13 +116,19 @@ def main() -> None:
         # 40 個を一度に刷ったら、はじめの方でまとめて剥がれ、樹脂がノズルに詰まった（2026-12-30）。刷り終えた物の上を
         # ノズルが横切ると端を引っかけるので避け、台の 1 層目を 80 °C にし、12 個ずつに分けて刷る
         "reduce_crossing_wall": "1", "print_sequence": SEQUENCE,
+        # F・J の溝のある層だけ、狭い所と見なされて中の線が四角い渦になり、白っぽくなった（2026-12-31）。ほかのキーと同じ斜めの線にする
+        "detect_narrow_internal_solid_infill": "0",
+        # まわりに 1 層だけの薄いふちを付け、剥がれるのを防ぐ。刷ったあとに手で取る
+        **({"brim_type": "outer_only", "brim_width": str(BRIM), "brim_object_gap": "0.1"} if BRIM else {}),
         **{k: three(WALL_SPEED) for k in ("outer_wall_speed", "inner_wall_speed")},
         **{k: three(FILL_SPEED) for k in ("sparse_infill_speed", "internal_solid_infill_speed", "top_surface_speed", "gap_infill_speed")},
         "initial_layer_speed": three(FIRST_SPEED), "initial_layer_infill_speed": three(FIRST_SPEED),
+        **CASE_PROCESS,
     })
     filament = resolve("filament", "Bambu PETG Translucent @BBL P2S 0.4 nozzle")
     filament.update({"name": "Clear PETG keycap @ulpsplit", "filament_settings_id": ["Clear PETG keycap @ulpsplit"],
                      "textured_plate_temp_initial_layer": [str(BED_FIRST)], "textured_plate_temp": [str(BED)], "filament_colour": ["#DDE6EA"]})
+    filament.update(CASE_FILAMENT)
     if COOL:
         filament["temperature_vitrification"] = ["50"]
     with tempfile.TemporaryDirectory(prefix="ulpsplit-keycap-3mf-") as d:
@@ -141,7 +159,7 @@ def main() -> None:
     assert s["filament_type"][0] == "PETG" and float(s["layer_height"]) == LAYER, (s["filament_type"], s["layer_height"])
     zs = sorted({float(v) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)})
     steps = {round(b, 3): round(b - a, 3) for a, b in zip(zs, zs[1:])}
-    fine = {FINE[1]: FINE[2]} if FINE else {}
+    fine = {round(FINE[0] + FINE[2] * (k + 1), 3): FINE[2] for k in range(round((FINE[1] - FINE[0]) / FINE[2]))} if FINE else {}
     assert zs[0] == FIRST_LAYER and all(h == fine.get(z_, LAYER) for z_, h in steps.items()) and set(fine) <= set(steps), zs
     assert {0.7, 1.8} <= {round(v, 3) for v in zs}, zs  # 天板の裏と爪の面（M2 のはまり具合）が層の境にある
     start = g[:g.index("; Z_HEIGHT:")]

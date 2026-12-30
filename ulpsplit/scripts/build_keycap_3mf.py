@@ -41,20 +41,23 @@ if "--m2" in sys.argv:
 # 台は、2 層目から下げたときに角が浮いたので、最後まで 80 °C
 # 天板の裏（0.7）から爪の面（1.8）までは 1.1 mm で、0.2 mm の層だけでは爪が 1.9 から始まり、上下の余裕が 0.1 mm 増えて
 # かちゃかちゃ鳴った M5 と同じになる。天板のすぐ後（0.7〜0.8）の 1 層だけ 0.1 mm にして、爪の面を 1.8 の境に乗せる
-FINE = None
+RANGES = []  # (下の高さ, 上の高さ, 層の厚さ)
 if "--thick" in sys.argv:
     sys.argv.remove("--thick")
     LAYER, FIRST_LAYER, WALL_SPEED, FILL_SPEED, BED = 0.2, 0.3, 45, 45, 80
-    FINE = (0.7, 0.8, 0.1)
+    RANGES = [(0.7, 0.8, 0.1)]
 # --case: トップケースと同じ透明の設定（build_3mf.py。扉とふたを閉めて約 2 時間、詰まらずに刷れた）。使う人が、透明度は
-# トップケース並みでよいとした（2026-12-31）。0.6〜0.8 の 2 層だけ 0.1 mm にして、天板の裏（0.7）と爪の面（1.8）を層の境に乗せる。
+# トップケース並みでよいとした（2026-12-31）。天板の裏（0.7）と爪の面（1.8）を層の境に乗せるため、1 層目 0.2 の上を 0.25 × 2、
+# その上を 0.22 ずつにする。初めは 0.6〜0.8 の 2 層だけ 0.1 mm にしたが、40 個版がその層に入って約 2 分（51%）で押し出しモーターの
+# 過負荷で止まった。薄いうえに天板の裏は「上の面」の 40 mm/s で刷られ、樹脂の流れが 4.3 から 1.5 mm³/s に落ちていた。薄い層をなくし、
+# 天板の裏も 60 mm/s にする（2026-12-31、使う人が了承）。
 # 剥がれないよう、台は最後まで 80 °C、1 層目は 20 mm/s にする。ふち（ブリム）は、取るのが手間なので使う人の希望で付けない
 CASE_PROCESS, CASE_FILAMENT = {}, {}
 if "--case" in sys.argv:
     sys.argv.remove("--case")
-    LAYER, FIRST_LAYER, BED, FINE = 0.2, 0.2, 80, (0.6, 0.8, 0.1)
+    LAYER, FIRST_LAYER, BED, RANGES = 0.2, 0.2, 80, [(0.2, 0.7, 0.25), (0.7, 2.25, 0.22)]
     CASE_PROCESS = {"outer_wall_speed": three(40), "inner_wall_speed": three(60), "sparse_infill_speed": three(60),
-                    "internal_solid_infill_speed": three(60), "top_surface_speed": three(40), "gap_infill_speed": three(40)}
+                    "internal_solid_infill_speed": three(60), "top_surface_speed": three(60), "gap_infill_speed": three(40)}
     CASE_FILAMENT = {"nozzle_temperature": three(250), "nozzle_temperature_initial_layer": three(250), "fan_min_speed": ["10"],
                      "fan_max_speed": ["20"], "filament_flow_ratio": three(1.0), "filament_retraction_length": three(0.5),
                      "filament_retraction_minimum_travel": three(2)}
@@ -85,8 +88,8 @@ def center_objects(path: Path) -> None:
             z.writestr(n, data)
 
 
-def add_fine_range(path: Path) -> None:
-    """並べただけの 3MF のすべての物に、FINE の高さの層の厚さ（Bambu Studio の「高さ範囲」）を書き込む。"""
+def add_ranges(path: Path) -> None:
+    """並べただけの 3MF のすべての物に、RANGES の高さごとの層の厚さ（Bambu Studio の「高さ範囲」）を書き込む。"""
     with zipfile.ZipFile(path) as z:
         files = {n: z.read(n) for n in z.namelist()}
     model = files["3D/3dmodel.model"].decode()
@@ -96,10 +99,11 @@ def add_fine_range(path: Path) -> None:
         model = re.sub(r'(<item objectid="' + oid + r'"[^>]*transform="(?:[-\d.e]+ ){11})0(")',
                        lambda m: f"{m[1]}{lift:.6f}{m[2]}", model)
     files["3D/3dmodel.model"] = model.encode()
-    lo, hi, h = FINE
     files["Metadata/layer_config_ranges.xml"] = ('<?xml version="1.0" encoding="utf-8"?>\n<objects>\n' + "".join(
-        f'<object id="{i}">\n<range min_z="{lo}" max_z="{hi}">\n<option opt_key="extruder">0</option>\n'
-        f'<option opt_key="layer_height">{h}</option>\n</range>\n</object>\n' for i in range(1, len(oids) + 1)) + "</objects>\n").encode()
+        f'<object id="{i}">\n' + "".join(
+            f'<range min_z="{lo}" max_z="{hi}">\n<option opt_key="extruder">0</option>\n'
+            f'<option opt_key="layer_height">{h}</option>\n</range>\n' for lo, hi, h in RANGES) + "</object>\n"
+        for i in range(1, len(oids) + 1)) + "</objects>\n").encode()
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for n, data in files.items():
             z.writestr(n, data)
@@ -142,12 +146,12 @@ def main() -> None:
                 raise SystemExit(result["error_string"])
 
         arrange = ["--arrange", "1", "--orient", "0", "--ensure-on-bed"]
-        if FINE or SEQUENCE == "by object":
+        if RANGES or SEQUENCE == "by object":
             run(*arrange, "--export-3mf", "raw.3mf", *stls)
             if SEQUENCE == "by object":
                 center_objects(Path(d) / "raw.3mf")
-            if FINE:
-                add_fine_range(Path(d) / "raw.3mf")
+            if RANGES:
+                add_ranges(Path(d) / "raw.3mf")
             run("--slice", "0", "--export-3mf", out.name, f"{d}/raw.3mf")
         else:
             run(*arrange, "--slice", "0", "--export-3mf", out.name, *stls)
@@ -159,8 +163,8 @@ def main() -> None:
     assert s["filament_type"][0] == "PETG" and float(s["layer_height"]) == LAYER, (s["filament_type"], s["layer_height"])
     zs = sorted({float(v) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)})
     steps = {round(b, 3): round(b - a, 3) for a, b in zip(zs, zs[1:])}
-    fine = {round(FINE[0] + FINE[2] * (k + 1), 3): FINE[2] for k in range(round((FINE[1] - FINE[0]) / FINE[2]))} if FINE else {}
-    assert zs[0] == FIRST_LAYER and all(h == fine.get(z_, LAYER) for z_, h in steps.items()) and set(fine) <= set(steps), zs
+    want = {round(lo + h * (k + 1), 3): h for lo, hi, h in RANGES for k in range(int((hi - lo) / h + 1e-6))}
+    assert zs[0] == FIRST_LAYER and all(abs(h - want.get(z_, LAYER)) < 0.002 for z_, h in steps.items()) and set(want) <= set(steps), zs
     assert {0.7, 1.8} <= {round(v, 3) for v in zs}, zs  # 天板の裏と爪の面（M2 のはまり具合）が層の境にある
     start = g[:g.index("; Z_HEIGHT:")]
     assert re.findall(r"^\s*M145 P(\d)", start, re.M)[-1:] == ["0" if COOL else "1"], "通気のモード"
@@ -172,7 +176,7 @@ def main() -> None:
     assert n == (len(stls) if len(stls) > 1 else 0), n  # 1 つだけのときは番号が付かない
     t = re.search(r"model printing time: ([^;]+)", g)[1]
     print(f"{out.name}: {len(stls)} ファイル、{s['filament_type'][0]}、ノズル {s['nozzle_temperature_initial_layer'][0]}/{s['nozzle_temperature'][0]} °C、"
-          f"積層 {LAYER} mm、{s['curr_bed_type']}、{t}")
+          f"層の高さ {zs}、{s['curr_bed_type']}、{t}")
 
 
 if __name__ == "__main__":

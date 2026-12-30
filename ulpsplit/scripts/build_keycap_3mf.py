@@ -4,7 +4,7 @@
 形だけの 3MF を開くと、Bambu Studio で最後に選んだ設定（PLA、0.2 mm など）で刷られてしまうため（2026-12-30）。
 設定: 積層 0.1 mm（1 層目 0.2 mm）、充填 100% で線の向きを全層そろえる、壁 60・中 100 mm/s、Bambu PETG Translucent（245 °C、1 層目 250 °C）。
 
-usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--m2 | --thick] OUT.3mf STL...
+usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--cool] [--m2 | --thick] OUT.3mf STL...
 """
 import json
 import re
@@ -23,6 +23,11 @@ LAYER, FIRST_LAYER, FIRST_SPEED = 0.1, 0.2, 20
 WALL_SPEED, FILL_SPEED = 60, 100
 BED, BED_FIRST = 70, 80
 SEQUENCE = "by layer"
+# --cool: 扉とふたを閉めたまま、本体の通気を冷却モード（外の空気を通す）にする。P2S の開始 G-code は、フィラメントの
+# 軟化温度（temperature_vitrification）が 50 °C 以下なら冷却モード、それより高いと加熱モードを選ぶので、PETG の 55 を 50 と書く
+COOL = "--cool" in sys.argv
+if COOL:
+    sys.argv.remove("--cool")
 # --m2: 透明度がいちばん良かった M2 の試し片と同じ設定（全部 25 mm/s、台 70 °C）。1 個ずつ最後まで刷ってから次へ移り、
 # 何個並べても 1 個の刷られ方（次の層が載るまでの時間）を M2 に近づける。長く続けると詰まったので、少しずつ刷る（2026-12-30）
 if "--m2" in sys.argv:
@@ -79,6 +84,8 @@ def main() -> None:
     filament = resolve("filament", "Bambu PETG Translucent @BBL P2S 0.4 nozzle")
     filament.update({"name": "Clear PETG keycap @ulpsplit", "filament_settings_id": ["Clear PETG keycap @ulpsplit"],
                      "textured_plate_temp_initial_layer": [str(BED_FIRST)], "textured_plate_temp": [str(BED)], "filament_colour": ["#DDE6EA"]})
+    if COOL:
+        filament["temperature_vitrification"] = ["50"]
     with tempfile.TemporaryDirectory(prefix="ulpsplit-keycap-3mf-") as d:
         for name, data in (("machine", machine), ("process", process), ("filament", filament)):
             (Path(d) / f"{name}.json").write_text(json.dumps(data))
@@ -107,6 +114,8 @@ def main() -> None:
     fine = {FINE[1]: FINE[2]} if FINE else {}
     assert zs[0] == FIRST_LAYER and all(h == fine.get(z_, LAYER) for z_, h in steps.items()) and set(fine) <= set(steps), zs
     assert {0.7, 1.8} <= {round(v, 3) for v in zs}, zs  # 天板の裏と爪の面（M2 のはまり具合）が層の境にある
+    start = g[:g.index("; Z_HEIGHT:")]
+    assert re.findall(r"^\s*M145 P(\d)", start, re.M)[-1:] == ["0" if COOL else "1"], "通気のモード"
     if SEQUENCE == "by object" and len(stls) > 1:  # 1 個を刷り終えてから次へ移る（高さが下がるのは物が替わるときだけ）
         seq = [float(v) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)]
         assert sum(b < a for a, b in zip(seq, seq[1:])) == len(stls) - 1, "1 個ずつの順になっていない"

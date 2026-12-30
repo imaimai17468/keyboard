@@ -4,7 +4,7 @@
 形だけの 3MF を開くと、Bambu Studio で最後に選んだ設定（PLA、0.2 mm など）で刷られてしまうため（2026-12-30）。
 設定: 積層 0.1 mm（1 層目 0.2 mm）、充填 100% で線の向きを全層そろえる、壁 60・中 100 mm/s、Bambu PETG Translucent（245 °C、1 層目 250 °C）。
 
-usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py OUT.3mf STL...
+usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--thick] OUT.3mf STL...
 """
 import json
 import re
@@ -14,13 +14,44 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from build_3mf import BAMBU, resolve, three
+from build_3mf import BAMBU, _min_z, resolve, three
 
 LAYER, FIRST_LAYER, FIRST_SPEED = 0.1, 0.2, 20
 # 全部 25 mm/s では樹脂の流れが平均 0.88 mm³/s しかなく、40 個版の 26%（刷り始めて約 50 分）で押し出しモーターが過負荷で止まり、
 # フィラメントが太く膨らんでアンロードもできなくなった（2026-12-30）。同じプリンターで扉もふたも閉めて 2 時間刷れたトップケースは
 # 3.2 mm³/s。扉とふたを閉めたまま刷れるよう（使う人の条件）、寸法に効く壁は 60、ほかは 100 mm/s に上げる
 WALL_SPEED, FILL_SPEED = 60, 100
+BED, BED_FIRST = 70, 80
+# --thick: 60〜100 mm/s では M2（25 mm/s）より透明度が落ちたので（2026-12-30）、線はゆっくり、層を厚くして樹脂の流れを保つ試し。
+# 1 層目を 0.3 mm にすると、面取りの上の端（0.3）と天板の裏（0.7）が層の境に乗り、天板は 3 層になる。
+# 台は、2 層目から下げたときに角が浮いたので、最後まで 80 °C
+# 天板の裏（0.7）から爪の面（1.8）までは 1.1 mm で、0.2 mm の層だけでは爪が 1.9 から始まり、上下の余裕が 0.1 mm 増えて
+# かちゃかちゃ鳴った M5 と同じになる。天板のすぐ後（0.7〜0.8）の 1 層だけ 0.1 mm にして、爪の面を 1.8 の境に乗せる
+FINE = None
+if "--thick" in sys.argv:
+    sys.argv.remove("--thick")
+    LAYER, FIRST_LAYER, WALL_SPEED, FILL_SPEED, BED = 0.2, 0.3, 45, 45, 80
+    FINE = (0.7, 0.8, 0.1)
+
+
+def add_fine_range(path: Path) -> None:
+    """並べただけの 3MF のすべての物に、FINE の高さの層の厚さ（Bambu Studio の「高さ範囲」）を書き込む。"""
+    with zipfile.ZipFile(path) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    model = files["3D/3dmodel.model"].decode()
+    oids = re.findall(r'<item objectid="(\d+)"', model)
+    for oid in oids:  # 形の下の端が台より下にあると範囲が捨てられるので、その分だけ置く高さを上げる
+        lift = -_min_z(model, files, oid)
+        model = re.sub(r'(<item objectid="' + oid + r'"[^>]*transform="(?:[-\d.e]+ ){11})0(")',
+                       lambda m: f"{m[1]}{lift:.6f}{m[2]}", model)
+    files["3D/3dmodel.model"] = model.encode()
+    lo, hi, h = FINE
+    files["Metadata/layer_config_ranges.xml"] = ('<?xml version="1.0" encoding="utf-8"?>\n<objects>\n' + "".join(
+        f'<object id="{i}">\n<range min_z="{lo}" max_z="{hi}">\n<option opt_key="extruder">0</option>\n'
+        f'<option opt_key="layer_height">{h}</option>\n</range>\n</object>\n' for i in range(1, len(oids) + 1)) + "</objects>\n").encode()
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, data in files.items():
+            z.writestr(n, data)
 
 
 def main() -> None:
@@ -28,7 +59,7 @@ def main() -> None:
     machine = resolve("machine", "Bambu Lab P2S 0.4 nozzle")
     process = resolve("process", "0.08mm High Quality @BBL P2S")
     process.update({
-        "name": "0.10mm Clear keycap @ulpsplit", "print_settings_id": "0.10mm Clear keycap @ulpsplit",
+        "name": f"{LAYER:.2f}mm Clear keycap @ulpsplit", "print_settings_id": f"{LAYER:.2f}mm Clear keycap @ulpsplit",
         "layer_height": str(LAYER), "initial_layer_print_height": str(FIRST_LAYER), "curr_bed_type": "Textured PEI Plate",
         "sparse_infill_density": "100%", "sparse_infill_pattern": "alignedrectilinear", "enable_support": "0",
         # 40 個を一度に刷ったら、はじめの方でまとめて剥がれ、樹脂がノズルに詰まった（2026-12-30）。刷り終えた物の上を
@@ -40,16 +71,24 @@ def main() -> None:
     })
     filament = resolve("filament", "Bambu PETG Translucent @BBL P2S 0.4 nozzle")
     filament.update({"name": "Clear PETG keycap @ulpsplit", "filament_settings_id": ["Clear PETG keycap @ulpsplit"],
-                     "textured_plate_temp_initial_layer": ["80"], "textured_plate_temp": ["70"], "filament_colour": ["#DDE6EA"]})
+                     "textured_plate_temp_initial_layer": [str(BED_FIRST)], "textured_plate_temp": [str(BED)], "filament_colour": ["#DDE6EA"]})
     with tempfile.TemporaryDirectory(prefix="ulpsplit-keycap-3mf-") as d:
         for name, data in (("machine", machine), ("process", process), ("filament", filament)):
             (Path(d) / f"{name}.json").write_text(json.dumps(data))
-        subprocess.run([BAMBU, "--debug", "1", "--outputdir", d, "--load-settings", f"{d}/machine.json;{d}/process.json",
-                        "--load-filaments", f"{d}/filament.json", "--arrange", "1", "--orient", "0", "--ensure-on-bed",
-                        "--slice", "0", "--export-3mf", out.name, *stls], capture_output=True, timeout=55)
-        result = json.loads((Path(d) / "result.json").read_text())
-        if result["return_code"] != 0:
-            raise SystemExit(result["error_string"])
+        def run(*args):
+            subprocess.run([BAMBU, "--debug", "1", "--outputdir", d, "--load-settings", f"{d}/machine.json;{d}/process.json",
+                            "--load-filaments", f"{d}/filament.json", *args], capture_output=True, timeout=55)
+            result = json.loads((Path(d) / "result.json").read_text())
+            if result["return_code"] != 0:
+                raise SystemExit(result["error_string"])
+
+        arrange = ["--arrange", "1", "--orient", "0", "--ensure-on-bed"]
+        if FINE:
+            run(*arrange, "--export-3mf", "raw.3mf", *stls)
+            add_fine_range(Path(d) / "raw.3mf")
+            run("--slice", "0", "--export-3mf", out.name, f"{d}/raw.3mf")
+        else:
+            run(*arrange, "--slice", "0", "--export-3mf", out.name, *stls)
         out.write_bytes((Path(d) / out.name).read_bytes())
     # 入れた設定が、書き出した 3MF と切った G-code に残っているか確かめる
     z = zipfile.ZipFile(out)
@@ -57,7 +96,10 @@ def main() -> None:
     g = z.read("Metadata/plate_1.gcode").decode()
     assert s["filament_type"][0] == "PETG" and float(s["layer_height"]) == LAYER, (s["filament_type"], s["layer_height"])
     zs = sorted({float(v) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)})
-    assert zs[0] == FIRST_LAYER and all(abs(b - a - LAYER) < 1e-6 for a, b in zip(zs, zs[1:])), zs
+    steps = {round(b, 3): round(b - a, 3) for a, b in zip(zs, zs[1:])}
+    fine = {FINE[1]: FINE[2]} if FINE else {}
+    assert zs[0] == FIRST_LAYER and all(h == fine.get(z_, LAYER) for z_, h in steps.items()) and set(fine) <= set(steps), zs
+    assert {0.7, 1.8} <= {round(v, 3) for v in zs}, zs  # 天板の裏と爪の面（M2 のはまり具合）が層の境にある
     n = len(set(re.findall(r"start printing object, unique label id: (\d+)", g)))
     assert n == (len(stls) if len(stls) > 1 else 0), n  # 1 つだけのときは番号が付かない
     t = re.search(r"model printing time: ([^;]+)", g)[1]

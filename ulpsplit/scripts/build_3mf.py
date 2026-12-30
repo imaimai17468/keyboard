@@ -73,6 +73,118 @@ def flip_x180(src, dst):
     Path(dst).write_bytes(out)
 
 
+# ゴム足のくぼみの天井（幅 8.3 mm）は支えなしでは垂れ、くぼみがほぼ埋まった（2026-12-30、実物）。くぼみの中にだけ
+# サポートを付ける。自動のサポートは閉じた磁石の部屋にも入り、磁石を入れられなくなるので、手動にして、くぼみの形の
+# 「サポートを付ける範囲」（support_enforcer）を 3MF に書き込む
+FOOT_SUPPORT = {
+    "enable_support": "1", "support_type": "normal(manual)", "support_style": "default",
+    "support_top_z_distance": "0.2",  # PETG どうしなので、外せるよう 0.2 mm 空ける
+    "support_object_xy_distance": "0.35", "support_interface_top_layers": "2", "support_interface_spacing": "0.2",
+}
+
+
+def _mesh(files, path, sub):
+    part = re.search(r'<object id="' + sub + r'"[^>]*>(.*?)</object>', files[path.lstrip("/")].decode(), re.S).group(1)
+    v = [tuple(map(float, m)) for m in re.findall(r'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"', part)]
+    t = [tuple(map(int, m)) for m in re.findall(r'<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"', part)]
+    return v, t
+
+
+def recesses(v, t, ceil_z):
+    """形から、ゴム足のくぼみの天井（下の端から ceil_z にある水平な面）の円の (x, y, 半径) を読む。"""
+    low = min(p[2] for p in v)
+    flat = [f for f in t if all(abs(v[i][2] - low - ceil_z) < 1e-3 for i in f)]
+    groups = []
+    for f in flat:
+        pts = {tuple(round(c, 3) for c in v[i][:2]) for i in f}
+        hit = [g for g in groups if g & pts]
+        groups = [g for g in groups if not g & pts] + [pts.union(*hit)]
+    out = []
+    for g in groups:
+        xs, ys = [p[0] for p in g], [p[1] for p in g]
+        out.append(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (max(xs) - min(xs)) / 2))
+    return out
+
+
+def add_foot_supports(path, ceil_z):
+    """3MF のボトムプレートのくぼみごとに、サポートを付ける範囲（円柱）を書き込む。"""
+    with zipfile.ZipFile(path) as z:
+        items = [(it, z.read(it)) for it in z.infolist()]
+    files = {it.filename: d for it, d in items}
+    model, conf = files["3D/3dmodel.model"].decode(), files["Metadata/model_settings.config"].decode()
+    new_id = 1000
+    for oid, name in re.findall(r'<object id="(\d+)">\s*<metadata key="name" value="([^"]*)"', conf):
+        if not name.startswith("plate_"):
+            continue
+        comp = re.search(r'<object id="' + oid + r'"[^>]*>.*?(<component p:path="([^"]+)" objectid="(\d+)"[^>]*transform="([^"]+)"[^>]*/>)', model, re.S)
+        v, t = _mesh(files, comp.group(2), comp.group(3))
+        low, n = min(p[2] for p in v), 48
+        d = comp.group(4).split()  # 形と同じ移動を掛ける
+        matrix = f"1 0 0 {d[9]} 0 1 0 {d[10]} 0 0 1 {d[11]} 0 0 0 1"
+        comps = parts = meshes = ""
+        for x, y, r in recesses(v, t, ceil_z):
+            new_id += 1
+            ring = [(x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+            vs = [(a, b, h) for h in (low, low + ceil_z + 0.05) for a, b in ring] + [(x, y, low), (x, y, low + ceil_z + 0.05)]
+            ts = []
+            for k in range(n):
+                j = (k + 1) % n
+                ts += [(k, j, n + j), (k, n + j, n + k), (2 * n, j, k), (2 * n + 1, n + k, n + j)]
+            meshes += (f'<object id="{new_id}" type="model"><mesh><vertices>'
+                       + "".join(f'<vertex x="{a:.5f}" y="{b:.5f}" z="{c:.5f}"/>' for a, b, c in vs) + "</vertices><triangles>"
+                       + "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in ts) + "</triangles></mesh></object>\n")
+            comps += f'<component p:path="{comp.group(2)}" objectid="{new_id}" transform="{comp.group(4)}"/>\n'
+            parts += (f'<part id="{new_id}" subtype="support_enforcer">\n<metadata key="name" value="foot support"/>\n'
+                      f'<metadata key="matrix" value="{matrix}"/>\n'
+                      f'<mesh_stat face_count="{len(ts)}" edges_fixed="0" degenerate_facets="0" facets_removed="0" '
+                      'facets_reversed="0" backwards_edges="0"/>\n</part>\n')
+        model = model.replace(comp.group(1), comp.group(1) + "\n" + comps)
+        key = comp.group(2).lstrip("/")
+        files[key] = files[key].decode().replace("</resources>", meshes + "</resources>").encode()
+        at = conf.index("</object>", conf.index(f'<object id="{oid}">'))
+        conf = conf[:at] + parts + conf[at:]
+    files["3D/3dmodel.model"], files["Metadata/model_settings.config"] = model.encode(), conf.encode()
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, d in files.items():
+            z.writestr(name, d)
+
+
+def check_foot_supports(path, ceil_z):
+    """切った G-code のサポートが、どのくぼみにもあり、くぼみの外（磁石の部屋など）と天井の高さより上には無いことを確かめる。
+    くぼみの数と、サポートの上の端を返す。"""
+    with zipfile.ZipFile(path) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    model, conf = files["3D/3dmodel.model"].decode(), files["Metadata/model_settings.config"].decode()
+    holes = []
+    for oid, name in re.findall(r'<object id="(\d+)">\s*<metadata key="name" value="([^"]*)"', conf):
+        if not name.startswith("plate_"):
+            continue
+        comp = re.search(r'<object id="' + oid + r'"[^>]*>.*?<component p:path="([^"]+)" objectid="(\d+)"[^>]*transform="([^"]+)"', model, re.S)
+        m = [float(c) for c in re.search(r'<item objectid="' + oid + r'"[^>]*transform="([^"]+)"', model).group(1).split()]
+        c = [float(q) for q in comp.group(3).split()]
+        for x, y, r in recesses(*_mesh(files, comp.group(1), comp.group(2)), ceil_z):
+            x, y = x + c[9], y + c[10]
+            holes.append((x * m[0] + y * m[3] + m[9], x * m[1] + y * m[4] + m[10], r))
+    assert holes, f"{path.name}: くぼみが見つからない"
+    z = x = y = 0.0
+    feature, tops = "", [0.0] * len(holes)
+    for line in files["Metadata/plate_1.gcode"].decode().splitlines():
+        if line.startswith("; Z_HEIGHT:"):
+            z = float(line.split(":")[1])
+        elif line.startswith("; FEATURE:"):
+            feature = line.split(":")[1].strip()
+        elif re.match(r"G[123] ", line):
+            q = dict(re.findall(r"([XYE])(-?[\d.]+)", line.split(";")[0]))
+            x, y = float(q.get("X", x)), float(q.get("Y", y))
+            if feature.startswith("Support") and float(q.get("E", 0)) > 0 and ("X" in q or "Y" in q):
+                near = [k for k, (a, b, r) in enumerate(holes) if math.hypot(x - a, y - b) < r]
+                assert near, f"{path.name}: くぼみの外にサポート ({x}, {y}, {z})"
+                assert z < ceil_z, f"{path.name}: 天井より上にサポート {z}"
+                tops[near[0]] = max(tops[near[0]], z)
+    assert min(tops) >= ceil_z - 0.35, f"{path.name}: サポートの上の端 {tops}（天井 {ceil_z}）"
+    return len(holes), sorted(set(tops))
+
+
 PAUSE_XML = """<?xml version="1.0" encoding="utf-8"?>
 <custom_gcodes_per_layer>
 <plate>
@@ -264,6 +376,7 @@ def main():
     })
     for name, d in (("machine", machine), ("process", process), ("filament", filament)):
         json.dump(d, open(tmp / f"{name}.json", "w"))
+    json.dump({**process, **FOOT_SUPPORT}, open(tmp / "process-foot.json", "w"))
     from gen_case import COVER_LAYER, FOOT_CEIL_T, side_magnet_pause_z, side_magnet_room, stack_magnet_pause_z, zlevels
     from parts import load_parts
     parts = load_parts(CASE.parent.parent / "data/parts.json")
@@ -291,22 +404,27 @@ def main():
             raise SystemExit(f"{args[-1]}: {result['error_string']}")
         return result["error_string"]
 
-    for job, models in jobs.items():
+    for job in sys.argv[1:] or jobs:  # 名前（plates など）を渡すと、それだけ作る
+        models = jobs[job]
         name = f"ulpsplit-{job}-clear.3mf"
         plate = any("plate_" in m.name for m in models)
         cover = any("case_" in m.name for m in models)
         zs = [plate_pause] * plate + [cover_pause] * cover
-        settings = ["--load-settings", f"{tmp}/machine.json;{tmp}/process.json"]
+        settings = ["--load-settings", f"{tmp}/machine.json;{tmp}/{'process-foot' if plate else 'process'}.json"]
         # 並べただけの 3MF に一時停止（とボトムプレートの 0.1 mm の層）を書き込み、それを読み直して切る
         raw = f"raw-{name}"
         run([*settings, "--arrange", "1", "--orient", "0", "--ensure-on-bed", "--export-3mf", raw, *map(str, models)])
         add_pause(CASE / raw, tmp / raw, zs, fine=fine if plate else None)
         (CASE / raw).unlink()
+        if plate:
+            add_foot_supports(tmp / raw, ceil_z)
         print(name, run([*settings, "--slice", "0", "--export-3mf", name, str(tmp / raw)]))
         ats = check_pause(CASE / name, zs, plate_z=plate_pause if plate else None,
                           steps={plate_pause: CAP_LAYER, cover_pause: COVER_LAYER},
                           cover_room=side_magnet_room(parts)["print_z"] if cover else None, fine_to=round(top_z, 3),
                           ceil_z=ceil_z, coarse_z=fine[1][0])
+        if plate:
+            print("  くぼみ {} か所にサポート、上の端 {}".format(*check_foot_supports(CASE / name, ceil_z)))
         for z, at in zip(sorted(zs), ats):
             what = "ボトムプレートの磁石（下に向けて置く）" if z == plate_pause else "トップケースの磁石（立てて入れる）"
             print(f"  {z - (CAP_LAYER if z == plate_pause else COVER_LAYER):.1f} mm まで刷って止まる → {what}: 刷り始めから約 {at} 分"

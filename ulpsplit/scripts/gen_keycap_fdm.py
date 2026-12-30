@@ -97,7 +97,7 @@ MIKEFIVE_ORIGIN = (4.755, 6.265, 13.67)
 HOOK_RELIEF = 0.10  # 爪の面を下げる量。平らな面は天面を下にして刷ると垂れるので、下げた形も試す
 MIKEFIVE_TRIALS = ((1.00, 0.0), (1.01, 0.0), (1.02, 0.0), (1.00, HOOK_RELIEF), (1.01, HOOK_RELIEF), (1.02, HOOK_RELIEF))  # (内側の横縦の倍率, 爪の面を下げる量)
 
-FINAL = {"style": "mikefive", "clip": MIKEFIVE_TRIALS[4]}  # 本番の形。2026-12-30 に使う人が M5（101%、爪の面を 0.1 mm 下げる）をちょうどよいと選んだ
+FINAL = {"style": "mikefive", "clip": MIKEFIVE_TRIALS[1]}  # 本番の形。2026-12-30 に使う人が M2（101%、爪の面は元のまま）を選んだ。0.1 mm 下げた M5 は上下に動いて鳴った
 
 
 def _mikefive_pocket(factor: float, relief: float):

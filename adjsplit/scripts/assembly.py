@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from build123d import Circle, Kind, Location, Polygon, Pos, Rectangle, Rot, Shape, extrude, offset
+from build123d import Circle, Kind, Location, Polygon, Pos, Rectangle, Rot, Shape, RectangleRounded, extrude, offset
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import parts as PT  # noqa: E402
@@ -139,7 +139,7 @@ UNVERIFIED = {
     "ホットスワップソケット": "厚さ 1.8 と外形は一般的な値",
     "1.9 インチ液晶": "Waveshare 1.9inch Touch LCD。外形 28.8 × 52.36 は資料どおり。厚さ 4.6 はタッチ無し版の値（5.0 まで入る）。裏の様子は仮の値",
     "マイコン": "XIAO nRF52840 Plus。21 × 17.8 は資料どおり。部品の高さと USB-C の寸法は一般的な値",
-    "アンテナ": "マイコンのアンテナが液晶・トラックパッドの下になる。電波が届くかは未確認",
+    "アンテナ": "上と下の金属は外した。真鍮の窓の大きさ（12 × 18.7）で電波が足りるかは、実物で未確認",
     "電池": "3.7 V のリチウムポリマー電池。30 × 20 × 4.5 は仮の大きさで、買う物は未定",
 }
 
@@ -154,7 +154,7 @@ class Part:
 
 ALLOWED = {frozenset(p) for p in [
     ("col_screws", "col_inserts"), ("sockets", "switches"), ("thumb_sockets", "thumb_switches"),
-    ("power_switch", "hub"), ("battery_socket", "hub"), ("bay", "post_inserts"), ("base_screws", "post_inserts"), ("bay", "base"), ("thumb_screws", "thumb_inserts"),
+    ("power_switch", "power_pcb"), ("battery_socket", "power_pcb"), ("cables", "power_pcb"), ("bay", "post_inserts"), ("base_screws", "post_inserts"), ("bay", "base"), ("thumb_screws", "thumb_inserts"),
     ("cover_screws", "posts"), ("cover_screws", "post_inserts"), ("cover_screws", "cover"), ("post_inserts", "posts"),
     ("switches", "pcb"), ("diodes", "pcb"), ("thumb_switches", "thumb_pcb"), ("thumb_diodes", "thumb_pcb"),
     ("cables", "pcb"), ("cables", "thumb_pcb"), ("cables", "hub"),
@@ -242,11 +242,11 @@ def column_parts():
     return [
         Part("sled", column_plate(), (0.30, 0.32, 0.36), "スイッチプレート"),
         Part("col_inserts", ins, (0.80, 0.62, 0.25), "ネジ"),
-        Part("pcb", column_pcb(), (0.10, 0.42, 0.25), "基板"),
+        Part("pcb", column_pcb(), (0.10, 0.12, 0.11), "基板"),
         Part("sockets", union(Pos(0, r * P, Z_PCB) * PT.hotswap_socket() for r in (-1, 0, 1)), (0.10, 0.10, 0.11), "ソケット"),
         Part("diodes", diodes([(0, r * P - 6.0, 0) for r in (-1, 0, 1)]), (0.15, 0.15, 0.15), "基板"),
         Part("switches", sw, (0.35, 0.35, 0.38), "スイッチ"),
-        Part("caps", caps, (0.93, 0.93, 0.90), "キーキャップ"),
+        Part("caps", caps, (0.17, 0.17, 0.19), "キーキャップ"),
     ]
 
 
@@ -362,11 +362,11 @@ def thumb_parts():
     return [
         Part("thumb", thumb_plate(), (0.30, 0.32, 0.36), "スイッチプレート"),
         Part("thumb_sockets", soc, (0.10, 0.10, 0.11), "ソケット"),
-        Part("thumb_pcb", thumb_pcb(), (0.10, 0.42, 0.25), "基板"),
+        Part("thumb_pcb", thumb_pcb(), (0.10, 0.12, 0.11), "基板"),
         Part("thumb_inserts", union(Pos(x, y, Z0) * PT.insert_m2() for (x, y) in T_JOINTS), (0.80, 0.62, 0.25), "ネジ"),
         Part("thumb_diodes", diodes(dio), (0.15, 0.15, 0.15), "基板"),
         Part("thumb_switches", sw, (0.35, 0.35, 0.38), "スイッチ"),
-        Part("thumb_caps", caps, (0.93, 0.93, 0.90), "キーキャップ"),
+        Part("thumb_caps", caps, (0.17, 0.17, 0.19), "キーキャップ"),
     ]
 
 
@@ -443,23 +443,29 @@ BX0 = COL_X[4] + W / 2 + 1.0
 BW = 47.0
 BAY = (BX0 + 1.5, BX0 + 1.5 + 44.0)
 BAY_Y0 = top_at(thumb_sweep(), BAY[0] - 2.0, BX0 + BW) + 2.0
-BAY_Y1 = BAY_Y0 + 54.0
-BAY_C = ((BAY[0] + BAY[1]) / 2, (BAY_Y0 + BAY_Y1) / 2)
-TOP_Y = max(col_y(4) + LS / 2, BAY_Y1 + 2.5)
+BAY_Y1 = 107.0              # モジュールの台の奥の端（マイコンとコネクタの手前）
+# モジュールの中心。奥を空けるため、カバーの手前の縁を 2.1 残して手前へ寄せる
+MOD_C = {"pad": ((BAY[0] + BAY[1]) / 2, BAY_Y0 - 3.0 + 2.1 + PT.TPS43_H / 2),
+         "lcd": ((BAY[0] + BAY[1]) / 2, BAY_Y0 - 3.0 + 2.1 + PT.LCD19_H / 2)}
+TOP_Y = 126.4              # 奥の縁。マイコン（17.8）をモジュールより奥に置き、その手前にカバーの柱を 1 本入れる
 BLOCK = (BX0, BX0 + BW, BAY_Y0 - 3.0, TOP_Y)
 Z_BAY = 6.4                # モジュールの台の板（厚さ 1.2、柱と一体）の下面。液晶は厚さ 5.0 まで入る
 Z_BAY_TOP = Z_BAY + 1.2
-Z_HUB = 1.2                # マイコンの基板（1.6）の下面。ボトムプレートの凹みの底
+TAPE = 0.2                 # 真鍮との絶縁シート
+Z_HUB = 1.2                # マイコンの基板（1.6）の下面。凹みの底は 1.0 で、絶縁シートを敷く
 Z_HUB_TOP = Z_HUB + PT.HUB_T
-Z_BAT = 1.0                # 電池の凹みの底
-# マイコン: USB-C を区画の右の辺に向ける（外形の辺から USB の口まで 0.3）
-XIAO_C = (BLOCK[1] - 0.3 - 1.0 - PT.XIAO_L / 2, BAND_Y1 + 0.8)
-HUB = (XIAO_C[0] - PT.XIAO_L / 2 - 4.0, BLOCK[1] - 0.5, XIAO_C[1] - 9.4, XIAO_C[1] + 9.6)
-HUB_X = 142.7              # 右の辺に沿って奥へ延ばす所の左の端（電源スイッチと電池のコネクタ）
-SW_C = (BLOCK[1] - 2.45 - 2.15, HUB[3] + 6.6)      # 電源スイッチ。つまみは右の辺から 0.5 出る
-CON_C = (146.4, SW_C[1] + 4.35 + 1.0 + 1.35)       # 電池のコネクタ。口は奥
-HUB_Y1 = CON_C[1] + 6.4
-BAT_C = (HUB_X - 0.6 - PT.BAT_L / 2, HUB[3] + 1.6 + PT.BAT_W / 2)
+Z_BAT = 1.2                # 電池の下面。凹みの底は 1.0
+Z_PINS = 0.4               # 切りそろえた足（下の端 0.8）を逃がす凹みの底
+# マイコン: 奥の縁に沿って横向きに置き、USB-C を右の辺に向ける（外形の辺から USB の口まで 0.3）。アンテナは反対の端
+XIAO_C = (BLOCK[1] - 0.3 - 1.0 - PT.XIAO_L / 2, TOP_Y - 0.7 - PT.XIAO_W / 2)
+# アンテナ（チップ、約 3 × 1.6）の中心。USB を上にして見て中心より 2.2 左なので、左手では奥、右手（鏡に写した形）では手前へ 2.2 ずれる
+ANT = [(XIAO_C[0] - PT.XIAO_L / 2 + 1.1, XIAO_C[1] + s * 2.2) for s in (1, -1)]
+WINDOW = (ANT[0][0] - 6.0, ANT[0][0] + 6.0, XIAO_C[1] - 9.2)   # ボトムプレートの真鍮を切り抜く所（x の範囲と手前の端。奥は縁まで）
+HUB = (142.4, BLOCK[1] - 0.5, BAND_Y1 - 8.8, XIAO_C[1] - 9.2)  # 右の辺に沿う細い所。電線はここへ着き、基板の中の線で奥のマイコンへ行く
+SW_C = (110.5, TOP_Y - 2.45 - 2.15)      # 電源スイッチ。つまみは奥の縁から 0.5 出る
+CON_C = (118.6, 118.0)                   # 電池のコネクタ。口は手前
+PWR = (105.2, 122.0, 111.6)              # スイッチとコネクタの小さい基板（x の範囲と手前の端）
+BAT_C = (126.2, BAND_Y1 + 2.3 + PT.BAT_W / 2)
 LCD_Z = Z_COV1 - PT.LCD_TOP            # 液晶の基板の下面（表示面がカバーの上面にそろう）
 PAD_Z = Z_COV1 - PT.TPS43_T            # トラックパッドの下面（表面がカバーの上面にそろう）
 POST_D = 5.4
@@ -468,8 +474,11 @@ POST_D = 5.4
 def bay_post_points():
     """モジュールの台の板を支える柱。電線の帯とマイコンの基板と電池を避ける。"""
     x0, x1 = BAY[0] + 2.75, BAY[1] - 3.0
-    ylo, yhi = BAY_Y0 + 2.75, BAY_Y1 - 2.75
-    return [(x0, ylo), (x1, ylo), (x0, BAND_Y1 + 4.5), (x0, yhi), (x1, yhi)]
+    return [(x0, BAY_Y0 + 2.75), (x1, BAY_Y0 + 2.75), (x0, BAND_Y1 + 4.5), (x0, 100.5), (126.0, 101.0)]
+
+
+BAY_LEG = (145.4, 92.0)    # 台の右の奥を、マイコンの基板の上で支える脚（ネジなし）
+BACK_POSTS = [(108.3, 113.4), (146.3, XIAO_C[1] - PT.XIAO_W / 2 - 0.3 - 2.3)]   # カバーの奥を留める柱（φ4.6）
 
 
 def column_screw_points(i):
@@ -506,6 +515,7 @@ def outline():
     face = cols + Polygon(*sw, align=None) + blk + left + right
     face = offset(offset(face, 25, kind=Kind.ARC), -25, kind=Kind.ARC)     # 入り隅を大きく丸める
     face = offset(offset(face, -10, kind=Kind.ARC), 10, kind=Kind.ARC)     # 出隅を丸める
+    face += Pos((BLOCK[0] + BLOCK[1]) / 2, TOP_Y - 15) * Rectangle(BLOCK[1] - BLOCK[0], 30)     # 右の奥の角にマイコンが入るよう、丸みを小さくする
     face += cols + Polygon(*sw, align=None)                                 # 丸めで列と親指の範囲を削らない
     face = offset(offset(face, -3, kind=Kind.ARC), 3, kind=Kind.ARC)
     for i in range(5):     # 列の上の段差は丸めない（列が上へ動く所）
@@ -565,10 +575,9 @@ def cover_posts():
     bad = [Polygon(*w, align=None) for w in wing_sweep()]
     bad = offset(bad[0] + bad[1], POST_D / 2 + 0.8, kind=Kind.ARC)
     rects = [(COL_X[0], HUB[0] + 4.0, BAND_Y0 - 3.5, BAND_Y1 + 3.5),          # 電線の帯
-             (BAY[0] - 3.0, BAY[1] + 3.0, BAY_Y0 - 3.0, BAY_Y1 + 3.0)]        # 区画の中（台の柱が受け持つ）
+             (BAY[0] - 3.0, BAY[1] + 3.0, BAY_Y0 - 3.0, TOP_Y)]               # 区画の中と奥（BACK_POSTS が受け持つ）
     pad = thumb_pad_world(0)
     rects.append((pad[0] - T_SIDE - 6.0, pad[0] + T_SIDE + 6.0, pad[1] - 6.0, BAND_Y0))   # 親指の電線の溝
-    rects.append((HUB[0] - 3.0, HUB[1] + 3.0, HUB[2] - 3.0, HUB[3] + 3.0))                   # マイコンの基板
     tsc = thumb_screw_default()
     rects.append((min(q[0] for q in tsc) - T_SIDE - 4.5, max(q[0] for q in tsc) + T_SIDE + 4.5, tsc[0][1] - 4.5, tsc[0][1] + 4.5))
     out = []
@@ -586,12 +595,16 @@ def cover_posts():
             x += 1.0
         if not cand:
             continue
-        n = 4 if f.area > 2000 else 2
+        n = 1 if _inside(f, BLOCK[1] - 1.5, 90.0) else 2
         pick = [max(cand, key=lambda q: (q[0] - bb.center().X) ** 2 + (q[1] - bb.center().Y) ** 2)]
         while len(pick) < n:
             pick.append(max(cand, key=lambda q: min(math.dist(q, p) for p in pick)))
         out += [(round(x, 2), round(y, 2)) for (x, y) in pick]
-    return out
+    return out + BACK_POSTS
+
+
+def post_d(p):
+    return 4.6 if p in BACK_POSTS else POST_D
 
 
 def thumb_pad_world(dx, k=None):
@@ -602,7 +615,7 @@ def thumb_pad_world(dx, k=None):
     return (cx + x, cy + y)
 
 
-MASS_G = 180.0             # 片手の重さの見積もり: PETG 約 70、スイッチとキーキャップ 約 80、基板と電子部品 約 30
+MASS_G = 370.0             # 片手の重さの見積もり: 真鍮のボトムプレート 約 220、PETG 約 40、スイッチとキーキャップ 約 80、基板と電子部品 約 30
 PRESS_G = 500.0            # いちばん外のキーの中心を強く押す力（gf）
 PAD_G = 200.0              # トラックパッドの縁を押す力（gf）
 
@@ -615,7 +628,7 @@ def tip_ratio(feet) -> float:
         (cx, cy, _), _ = thumb_pose(dx, dy, a)
         keys += [(cx + x, cy + y) for (x, y) in T_CENTERS]
     loads = [(p, PRESS_G) for p in keys]
-    loads += [((BAY_C[0] + sx * PT.TPS43_W / 2, BAY_C[1] + sy * PT.TPS43_H / 2), PAD_G) for sx in (-1, 1) for sy in (-1, 1)]
+    loads += [((MOD_C["pad"][0] + sx * PT.TPS43_W / 2, MOD_C["pad"][1] + sy * PT.TPS43_H / 2), PAD_G) for sx in (-1, 1) for sy in (-1, 1)]
     bb = outline().bounding_box()
     cog = (bb.center().X, bb.center().Y + 5.0)
     worst = 0.0
@@ -635,6 +648,7 @@ def foot_points():
     tsc = thumb_screw_default()
     rects = [(x - CB_W / 2, x + CB_W / 2, y - CB_W / 2, y + 2 * COL_SCREW_Y + COL_UP + 1.2) for i in range(5) for (x, y) in column_screw_points(i)]
     rects.append((min(q[0] for q in tsc) - T_SIDE - 2.5, max(q[0] for q in tsc) + T_SIDE + 2.5, tsc[0][1] - 2.5, tsc[0][1] + 2.5))
+    rects.append((WINDOW[0], WINDOW[1], WINDOW[2], TOP_Y))
     pts = bay_post_points() + cover_posts()
     face, r = outline(), 3.95 + 0.8
     bb, cand = face.bounding_box(), []
@@ -651,7 +665,26 @@ def foot_points():
     return pick
 
 
+XIAO_X0 = XIAO_C[0] - PT.XIAO_L / 2 - 0.3    # マイコンの基板の左の端
+PWR_GROOVE = [(111.8, 114.6, 97.4, PWR[2]), (111.8, HUB[0] + 0.5, 97.0, 98.3)]   # 電源の線 2 本（x0, x1, y0, y1）
+
+
 def base_plate() -> Shape:
+    """ボトムプレート（真鍮）と窓を合わせた形から、窓の所を除く。"""
+    return bottom_all() - window_cut()
+
+
+def window_plate() -> Shape:
+    """アンテナの下の窓（黒の PETG）。真鍮の切り抜きにはめて接着する。"""
+    return bottom_all() & window_cut(0.1)
+
+
+def window_cut(gap: float = 0.0) -> Shape:
+    return box(WINDOW[0] + gap, WINDOW[1] - gap, WINDOW[2] + gap, TOP_Y + 5, -1.0, BASE_T + 1.0)
+
+
+@functools.lru_cache(maxsize=None)
+def bottom_all() -> Shape:
     s = extrude(outline(), BASE_T)
     for i in range(5):     # 列のネジ: 座ぐり付きの長穴（上へ COL_UP）
         for (x, y) in column_screw_points(i):      # ネジの長穴を上へ延ばし、回り止めの突起も同じ穴を滑らせる
@@ -669,34 +702,54 @@ def base_plate() -> Shape:
         x = COL_X[i] + WIRE_PAD_X
         y_hi = col_y(i) + WIRE_PADS_Y[0] + COL_UP + 0.8
         s -= box(x - GROOVE_HW, x + GROOVE_HW, BAND_Y0, y_hi, GROOVE_Z, BASE_T + 0.01)
-    s -= box(COL_X[0] + WIRE_PAD_X - GROOVE_HW, HUB[0] + 1.0, BAND_Y0, BAND_Y1, GROOVE_Z, BASE_T + 0.01)
+    s -= box(COL_X[0] + WIRE_PAD_X - GROOVE_HW, HUB[0] + 0.5, BAND_Y0, BAND_Y1, GROOVE_Z, BASE_T + 0.01)
     # 親指: 電線の穴の下を左右に動く分の溝 + 帯までの溝
     px, _ = thumb_pad_world(0)
     ya, yb = sorted(thumb_pad_world(0, k)[1] for k in (0, 1))
     s -= box(px - T_SIDE - GROOVE_HW, px + T_SIDE + GROOVE_HW, ya - 0.8, yb + 0.8, GROOVE_Z, BASE_T + 0.01)
     s -= box(px - GROOVE_HW, px + GROOVE_HW, ya, BAND_Y0 + 1.0, GROOVE_Z, BASE_T + 0.01)
-    # マイコンの基板の凹み（右の辺へ開く）と、足を逃がす凹み、電池の凹み
-    s -= box(HUB[0] - 0.3, BLOCK[1] + 5, HUB[2] - 0.3, HUB[3] + 0.3, Z_HUB, BASE_T + 0.01)
-    s -= box(HUB_X - 0.3, BLOCK[1] + 5, HUB[3], HUB_Y1 + 0.3, Z_HUB, BASE_T + 0.01)
-    s -= box(SW_C[0] - 2.5, SW_C[0] + 2.5, SW_C[1] - 4.7, SW_C[1] + 4.7, 0.6, BASE_T + 0.01)
-    s -= box(CON_C[0] - 1.8, CON_C[0] + 1.8, CON_C[1] - 0.8, CON_C[1] + 0.8, 0.6, BASE_T + 0.01)
-    s -= box(BAT_C[0] - PT.BAT_L / 2 - 0.3, BAT_C[0] + PT.BAT_L / 2 + 0.3, BAT_C[1] - PT.BAT_W / 2 - 0.3, BAT_C[1] + PT.BAT_W / 2 + 0.3, Z_BAT, BASE_T + 0.01)
+    # 電源の線の溝（スイッチの基板 → マイコンの基板）
+    for (x0, x1, y0, y1) in PWR_GROOVE:
+        s -= box(x0, x1, y0, y1, GROOVE_Z, BASE_T + 0.01)
+    # 基板の凹み（絶縁シートの分深い）、足を逃がす凹み、電池の凹み
+    edge = BLOCK[1] + 5
+    s -= box(HUB[0] - 0.3, edge, HUB[2] - 0.3, HUB[3] + 0.3, Z_HUB - TAPE, BASE_T + 0.01)
+    s -= box(XIAO_X0 - 0.3, edge, HUB[3] - 0.3, TOP_Y + 5, Z_HUB - TAPE, BASE_T + 0.01)
+    s -= box(PWR[0] - 0.3, PWR[1] + 0.3, PWR[2] - 0.3, TOP_Y + 5, Z_HUB - TAPE, BASE_T + 0.01)
+    s -= box(SW_C[0] - 4.7, SW_C[0] + 4.7, SW_C[1] - 2.5, SW_C[1] + 2.5, Z_PINS, BASE_T + 0.01)
+    s -= box(CON_C[0] - 1.8, CON_C[0] + 1.8, CON_C[1] - 0.8, CON_C[1] + 0.8, Z_PINS, BASE_T + 0.01)
+    s -= extrude(RectangleRounded(PT.BAT_L + 0.6, PT.BAT_W + 0.6, 1.5), BASE_T).moved(Location((BAT_C[0], BAT_C[1], Z_BAT - TAPE)))
+    for (x, y) in BACK_POSTS:      # 柱の下は凹ませない
+        s += (cyl(x, y, 1.0, BASE_T, post_d((x, y)) + 0.4) - cyl(x, y, 0.9, BASE_T + 0.01, 2.4))
     return s
 
 
-def hub_switch_cut(s: Shape) -> Shape:
-    """電源スイッチの本体が基板の下へ 1.8 出るので、その分を切り欠く（足は残った縁に付ける）。"""
-    return s - box(SW_C[0] - 2.35, BLOCK[1] + 1, SW_C[1] - 4.55, SW_C[1] + 4.55, Z_HUB - 0.01, Z_HUB_TOP + 0.01)
+def _board(face) -> Shape:
+    """外形より 0.4 内側に収めた基板（1.6）。"""
+    inner = offset(outline(), -0.4, kind=Kind.ARC)
+    return extrude(inner & face, PT.HUB_T).moved(Location((0, 0, Z_HUB)))
 
 
 def hub_pcb() -> Shape:
-    s = box(HUB[0], HUB[1], HUB[2], HUB[3], Z_HUB, Z_HUB_TOP) + box(HUB_X, HUB[1], HUB[3] - 0.01, HUB_Y1, Z_HUB, Z_HUB_TOP)
-    return s
+    """マイコンの基板。右の辺に沿う細い所と、奥のマイコンの所。アンテナの下は銅箔を置かない。"""
+    def rect(x0, x1, y0, y1):
+        return Pos((x0 + x1) / 2, (y0 + y1) / 2) * Rectangle(x1 - x0, y1 - y0)
+    s = _board(rect(HUB[0], HUB[1], HUB[2], HUB[3] + 0.01) + rect(XIAO_X0, HUB[1], HUB[3], TOP_Y))
+    (x, y) = BACK_POSTS[1]
+    return s - cyl(x, y, Z_HUB - 0.01, Z_HUB_TOP + 0.01, post_d((x, y)) + 0.6)
+
+
+def power_pcb() -> Shape:
+    """電源スイッチと電池のコネクタの基板。スイッチの本体が基板の下へ 1.8 出るので、その分を切り欠く。"""
+    s = _board(Pos((PWR[0] + PWR[1]) / 2, (PWR[2] + TOP_Y) / 2) * Rectangle(PWR[1] - PWR[0], TOP_Y - PWR[2]))
+    s -= box(SW_C[0] - 4.55, SW_C[0] + 4.55, SW_C[1] - 2.35, TOP_Y + 1, Z_HUB - 0.01, Z_HUB_TOP + 0.01)
+    (x, y) = BACK_POSTS[0]
+    return s - cyl(x, y, Z_HUB - 0.01, Z_HUB_TOP + 0.01, post_d((x, y)) + 0.6)
 
 
 def posts() -> Shape:
     """カバーの柱（ボトムプレートの上からカバーの下まで）。"""
-    return union(cyl(x, y, BASE_T, Z_COV0, POST_D) - cyl(x, y, BASE_T - 0.01, BASE_T + 3.2, 3.2) - cyl(x, y, Z_COV0 - 3.2, Z_COV0 + 0.01, 3.2)
+    return union(cyl(x, y, BASE_T, Z_COV0, post_d((x, y))) - cyl(x, y, BASE_T - 0.01, BASE_T + 3.2, 3.2) - cyl(x, y, Z_COV0 - 3.2, Z_COV0 + 0.01, 3.2)
                  for (x, y) in cover_posts())
 
 
@@ -708,16 +761,17 @@ def post_inserts() -> Shape:
     return union(out)
 
 
-BAY_OPEN = (10.5, 22.0)    # 台の板の真ん中の穴（半分の幅と高さ）。液晶・トラックパッドの裏の部品と電線、電池のふくらみを逃がす
-BAY_NOTCH_X = 141.9        # ここより右は、USB-C とコネクタの上を空ける
+BAY_OPEN = (10.5, 61.5, 98.0)   # 台の板の真ん中の穴（半分の幅、手前と奥の端）。モジュールの裏の部品と電線、電池のふくらみを逃がす
 
 
 def bay_plate() -> Shape:
     """モジュールの台。柱と一体（板を下にして刷る）。"""
-    cx, cy = BAY_C
+    cx = MOD_C["pad"][0]
     s = box(BAY[0], BAY[1], BAY_Y0, BAY_Y1, Z_BAY, Z_BAY_TOP)
-    s -= box(cx - BAY_OPEN[0], cx + BAY_OPEN[0], cy - BAY_OPEN[1], cy + BAY_OPEN[1], Z_BAY - 0.01, Z_BAY_TOP + 0.01)
-    s -= box(BAY_NOTCH_X, BAY[1] + 1, HUB[2] - 0.3, HUB_Y1 + 0.3, Z_BAY - 0.01, Z_BAY_TOP + 0.01)
+    s -= box(cx - BAY_OPEN[0], cx + BAY_OPEN[0], BAY_OPEN[1], BAY_OPEN[2], Z_BAY - 0.01, Z_BAY_TOP + 0.01)
+    (x, y) = BACK_POSTS[1]      # カバーの柱を避ける
+    s -= box(x - 3.1, BAY[1] + 1, y - 2.8, BAY_Y1 + 1, Z_BAY - 0.01, Z_BAY_TOP + 0.01)
+    s += cyl(*BAY_LEG, Z_HUB_TOP, Z_BAY + 0.01, 4.0)
     for (x, y) in bay_post_points():
         s += cyl(x, y, BASE_T, Z_BAY + 0.01, POST_D)
         s -= cyl(x, y, BASE_T - 0.01, BASE_T + 3.2, 3.2)
@@ -728,46 +782,48 @@ def cover_with_module(module: str) -> Shape:
     from build123d import RectangleRounded
     s = extrude(cover_pieces(), Z_COV1 - Z_COV0).moved(Location((0, 0, Z_COV0)))
     if module == "pad":     # トラックパッドの外形 + 0.2 ずつ
-        hole = Pos(*BAY_C) * RectangleRounded(PT.TPS43_W + 0.4, PT.TPS43_H + 0.4, 1.2)
+        hole = Pos(*MOD_C["pad"]) * RectangleRounded(PT.TPS43_W + 0.4, PT.TPS43_H + 0.4, 1.2)
     else:                   # 液晶の外形 + 0.2 ずつ
-        hole = Pos(*BAY_C) * Rectangle(PT.LCD19_W + 0.4, PT.LCD19_H + 0.4)
+        hole = Pos(*MOD_C["lcd"]) * Rectangle(PT.LCD19_W + 0.4, PT.LCD19_H + 0.4)
     s -= extrude(hole, 2.2).moved(Location((0, 0, Z_COV0 - 0.1)))
     for (x, y) in cover_posts():   # 皿穴とネジの穴
         s -= cyl(x, y, Z_COV0 - 0.01, Z_COV1 + 0.01, 2.4) + cyl(x, y, Z_COV1 - 0.8, Z_COV1 + 0.01, CB_W)
     return s
 
 
-def frame(w_out, h_out, w_in, h_in, z0, z1):
-    cx, cy = BAY_C
+def frame(c, w_out, h_out, w_in, h_in, z0, z1):
+    cx, cy = c
     return box(cx - w_out / 2, cx + w_out / 2, cy - h_out / 2, cy + h_out / 2, z0, z1) - \
         box(cx - w_in / 2, cx + w_in / 2, cy - h_in / 2, cy + h_in / 2, z0 - 0.01, z1 + 0.01)
 
 
 def base_parts(module: str):
     out = [
-        Part("base", base_plate(), (0.20, 0.21, 0.24), "ボトムプレート"),
-        Part("posts", posts(), (0.35, 0.36, 0.40), "ボトムプレート"),
+        Part("base", base_plate(), (0.79, 0.59, 0.25), "ボトムプレート"),
+        Part("window", window_plate(), (0.10, 0.10, 0.11), "ボトムプレート"),
+        Part("posts", posts(), (0.79, 0.59, 0.25), "ボトムプレート"),
         Part("feet", union(Pos(x, y, 0) * PT.rubber_foot() for (x, y) in foot_points()), (0.08, 0.08, 0.08), "ボトムプレート"),
         Part("post_inserts", post_inserts(), (0.80, 0.62, 0.25), "ネジ"),
         Part("cover_screws", union(Pos(x, y, Z_COV1 - 0.8) * PT.screw_m2_slim(4.0) for (x, y) in cover_posts()),
              (0.55, 0.55, 0.58), "ネジ"),
         Part("base_screws", union(bottom_screw(x, y, SCREW_LEN) for (x, y) in cover_posts() + bay_post_points()), (0.55, 0.55, 0.58), "ネジ"),
         Part("bay", bay_plate(), (0.35, 0.36, 0.40), "モジュール"),
-        Part("hub", hub_switch_cut(hub_pcb()), (0.10, 0.42, 0.25), "マイコン"),
+        Part("hub", hub_pcb(), (0.10, 0.12, 0.11), "マイコン"),
+        Part("power_pcb", power_pcb(), (0.10, 0.12, 0.11), "マイコン"),
         Part("xiao", Pos(XIAO_C[0], XIAO_C[1], Z_HUB_TOP) * PT.xiao(), (0.15, 0.50, 0.30), "マイコン"),
-        Part("power_switch", Pos(SW_C[0], SW_C[1], Z_HUB_TOP) * Rot(0, 0, 90) * PT.power_switch(), (0.70, 0.70, 0.72), "マイコン"),
-        Part("battery_socket", Pos(CON_C[0], CON_C[1], Z_HUB_TOP) * Rot(0, 0, 180) * PT.battery_socket(), (0.95, 0.93, 0.85), "マイコン"),
+        Part("power_switch", Pos(SW_C[0], SW_C[1], Z_HUB_TOP) * Rot(0, 0, 180) * PT.power_switch(), (0.70, 0.70, 0.72), "マイコン"),
+        Part("battery_socket", Pos(CON_C[0], CON_C[1], Z_HUB_TOP) * PT.battery_socket(), (0.95, 0.93, 0.85), "マイコン"),
         Part("battery", Pos(BAT_C[0], BAT_C[1], Z_BAT) * PT.battery(), (0.75, 0.70, 0.55), "マイコン"),
         Part("cover", cover_with_module(module), (0.20, 0.21, 0.24), "カバー"),
     ]
     if module == "pad":     # トラックパッドの縁の下を支える枠（接着）
-        out.append(Part("riser", frame(PT.TPS43_W - 1.0, PT.TPS43_H - 1.0, PT.TPS43_W - 8.0, PT.TPS43_H - 8.0, Z_BAY_TOP, PAD_Z) - box(BAY_NOTCH_X - 0.3, BAY[1] + 1, HUB[2] - 0.3, HUB_Y1 + 0.3, Z_BAY_TOP - 0.01, Z_BAY_TOP + 0.3),
+        out.append(Part("riser", frame(MOD_C["pad"], PT.TPS43_W - 1.0, PT.TPS43_H - 1.0, PT.TPS43_W - 8.0, PT.TPS43_H - 8.0, Z_BAY_TOP, PAD_Z),
                         (0.35, 0.36, 0.40), "モジュール"))
-        out.append(Part("trackpad", Pos(BAY_C[0], BAY_C[1], PAD_Z) * PT.trackpad_tps43(), (0.12, 0.12, 0.14), "モジュール"))
+        out.append(Part("trackpad", Pos(*MOD_C["pad"], PAD_Z) * PT.trackpad_tps43(), (0.12, 0.12, 0.14), "モジュール"))
     else:                   # 液晶の基板の縁の下を支える枠（接着）
-        out.append(Part("spacers", frame(PT.LCD19_W - 1.0, PT.LCD19_H - 1.0, PT.LCD19_W - 7.0, PT.LCD19_H - 7.0, Z_BAY_TOP, LCD_Z),
+        out.append(Part("spacers", frame(MOD_C["lcd"], PT.LCD19_W - 1.0, PT.LCD19_H - 1.0, PT.LCD19_W - 7.0, PT.LCD19_H - 7.0, Z_BAY_TOP, LCD_Z),
                         (0.92, 0.92, 0.92), "モジュール"))
-        out.append(Part("lcd", Pos(BAY_C[0], BAY_C[1], LCD_Z) * PT.lcd_module(), (0.15, 0.30, 0.60), "モジュール"))
+        out.append(Part("lcd", Pos(*MOD_C["lcd"], LCD_Z) * PT.lcd_module(), (0.15, 0.30, 0.60), "モジュール"))
     return out
 
 
@@ -814,6 +870,10 @@ def cable_paths(col_dy, thumb):
         px, py = thumb_pad_world(thumb[0], k)
         # 下りきってから左右に動き、帯へ上がる
         paths.append(([(px, py, Z_PCB - 0.01), (px, py, Z_PCB - 0.5), (px, py, z[k]), (x0, py, z[k]), (x0, lane_y(0), z[k])] + tail(lane_y(0), k), 2))
+    # 電源（BAT+ と GND）: スイッチの基板から、電池の奥を通ってマイコンの基板へ
+    (gx0, gx1, gy0, _), (_, _, gy2, gy3) = PWR_GROOVE
+    gx, gy = (gx0 + gx1) / 2, (gy2 + gy3) / 2
+    paths.append(([(gx, PWR[2] + 1.5, zh[0]), (gx, PWR[2] - 0.5, zh[0]), (gx, PWR[2] - 2.5, z[0]), (gx, gy, z[0]), (HUB[0] - 2.5, gy, z[0]), (HUB[0] - 0.5, gy, zh[0]), (HUB[0] + 1.5, gy, zh[0])], 2))
     return paths
 
 

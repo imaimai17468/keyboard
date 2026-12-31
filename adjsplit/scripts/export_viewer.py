@@ -71,7 +71,7 @@ def main(template: Path, out: Path):
     paths = A.cable_paths([0.0] * 5, (0.0, 0.0, 0.0))
     cables = []
     for k, (pts, n) in enumerate(paths):
-        move = {"kind": "col", "i": k // 2, "idx": [0, 1, 2]} if k < 10 else {"kind": "thumb", "idx": [0, 1, 2]}
+        move = {"kind": "col", "i": k // 2, "idx": [0, 1, 2]} if k < 10 else {"kind": "thumb", "idx": [0, 1, 2] if k < 12 else []}
         cables.append({"pts": [[round(c, 3) for c in p] for p in pts], "n": n, "move": move})
     rig = {
         "col_x": A.COL_X, "col_y": [A.col_y(i) for i in range(5)], "names": A.NAMES,

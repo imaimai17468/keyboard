@@ -23,7 +23,7 @@ def test_stack_is_12_6():
 
 
 def test_every_plate_is_one_piece(base):
-    for s in (base, A.column_plate(), A.column_pcb(), A.thumb_plate(), A.thumb_pcb(), A.bay_plate(), A.hub_switch_cut(A.hub_pcb())):
+    for s in (base, A.window_plate(), A.column_plate(), A.column_pcb(), A.thumb_plate(), A.thumb_pcb(), A.bay_plate(), A.hub_pcb(), A.power_pcb()):
         assert len(s.solids()) == 1
 
 
@@ -72,3 +72,28 @@ def test_pressing_an_outer_key_does_not_tip_it():
 def test_lcd_up_to_5_mm_fits():
     assert A.Z_COV1 - 5.0 >= A.Z_BAY_TOP - 1e-6
     assert A.Z_BAY_TOP - (A.Z_BAT + PT.BAT_T) >= 0.5    # 電池の上の空き
+
+
+METAL = {"base", "base_screws", "cover_screws", "post_inserts", "power_switch", "battery_socket", "battery", "trackpad", "lcd"}
+
+
+@pytest.mark.parametrize("module", ["pad", "lcd"])
+def test_no_metal_over_or_under_the_antenna(module):
+    """左手と右手（鏡）のどちらのアンテナの位置でも、真上・真下に金属が無く、いちばん近い金属まで 2.5 mm 以上ある。"""
+    parts = [p for p in A.base_parts(module) if p.name in METAL]
+    assert {p.name for p in parts} >= METAL - {"lcd", "trackpad"}
+    for (x, y) in A.ANT:
+        chip = A.box(x - 0.8, x + 0.8, y - 1.5, y + 1.5, -5, 40)
+        for p in parts:
+            assert A.vol(p.shape, chip) == 0, (module, p.name)
+            d = p.shape.distance_to(chip)
+            print(module, (round(x, 1), round(y, 1)), p.name, round(d, 1))
+            assert d >= 2.5, (module, p.name, d)
+
+
+def test_metal_bottom_plate_does_not_touch_the_solder_side():
+    """真鍮と、基板の裏・切りそろえた足・ソケットのあいだに空きがある。"""
+    assert A.Z_HUB - A.TAPE == pytest.approx(1.0) and A.TAPE >= 0.2
+    pins = A.Z_HUB_TOP - PT.HUB_T - PT.PIN_CUT
+    assert pins - A.Z_PINS >= 0.3
+    assert A.Z_PCB - PT.HOTSWAP_T - A.BASE_T >= 1.0

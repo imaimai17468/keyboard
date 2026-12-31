@@ -149,7 +149,7 @@ const presetNames = Object.keys(rig.presets);
 const state = { col: [0, 0, 0, 0, 0], thumb: 0 };
 
 // ---- 文字の部分（3D が動かなくても読めるように先に作る）
-document.querySelector("#dims").textContent = `片手 ${dims.base[0]} × ${dims.base[1]} mm、厚さ ${dims.t} mm（スイッチプレートの上面まで。ゴム足とキーキャップは別）。ホットスワップ、サンドイッチ型。左にトラックパッド、右に液晶`;
+document.querySelector("#dims").textContent = `片手 ${dims.base[0]} × ${dims.base[1]} mm、厚さ ${dims.t} mm（スイッチプレートの上面まで。ゴム足とキーキャップは別）。ホットスワップ、サンドイッチ型。ボトムプレートは真鍮、ほかは黒。左にトラックパッド、右に液晶`;
 const rep = document.querySelector("#report");
 for (const [name, hits] of [["一緒に動く部品の中（トラックパッドの側）", rigid.pad], ["一緒に動く部品の中（液晶の側）", rigid.lcd],
   ...presetNames.map(n => [n, report[n]])]) {

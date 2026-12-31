@@ -136,7 +136,7 @@ a { color: var(--pcb); }
 
 <div class="wrap">
   <header>
-    <div class="eyebrow">2026-12-31 · 36 キーとも動作確認ずみ、キーキャップも全部はまった。ボトムプレートは刷り直し待ち</div>
+    <div class="eyebrow">2026-12-31 · 36 キーとも動作確認ずみ、キーキャップも全部はまって完成</div>
     <h1><span class="mono">ulpsplit</span> 超薄型の分割キーボード</h1>
     <p class="lede">36 キーの分割キーボード。打つときは左右を離し、持ち歩くときは横につなぐか、底どうしを重ねる。</p>
     <dl class="spec">
@@ -247,7 +247,7 @@ a { color: var(--pcb); }
       <tr><td>キーキャップ（透明 PETG）<span class="sub">自分の P2S で印刷。試し片をスイッチにはめて M2 の形に決めた（12/30）。40 個を印刷し、押すと戻らなかった約 7 個は調整して、全部使えるようになった（12/31）。F・J の溝は 6 × 1.2 × 0.4 mm。<span class="path">build/keycaps_fdm/keycaps-40-v2.3mf</span>。内側の爪の形は <a href="https://github.com/mikeholscher/zmk-config-mikefive/tree/main/files/custom-keycaps">Mike Holscher の公開データ</a>をもとにした</span></td><td class="num">40</td><td><span class="chip ok">印刷ずみ</span></td></tr>
       <tr><td>透明 PETG フィラメント</td><td class="num">1</td><td><span class="chip ok">手元にある</span></td></tr>
       <tr><td>トップケース（透明 PETG）<span class="sub">自分の Bambu Lab P2S で、キーキャップと同じ透明 PETG で印刷（12/20 に決定。左右で約 29 g）。先に角の試し片 <span class="path">build/case/ulpsplit-coupon-clear.3mf</span> を刷って測る（横につなぐ磁石の部屋 2 つ入り。止まったら磁石を立てて入れる。切り口に半分だけ残る部屋には入れない）</span></td><td class="num">各 1</td><td><span class="chip ok">印刷ずみ</span></td></tr>
-      <tr><td>ボトムプレート（透明 PETG）<span class="sub">自分の P2S で、トップケースと同じ透明 PETG で印刷（12/20 に決定。左右で約 23 g）。柱付きの角の試し片 <span class="path">build/case/ulpsplit-coupon-clear.3mf</span> をトップケースの試し片と重ね、基板をはさんで確かめる（重ねる磁石の部屋 1 つ入り）。1 回目はゴム足のくぼみが埋まったので、くぼみにサポートを付けて刷り直す: <span class="path">build/case/ulpsplit-plates-clear.3mf</span></span></td><td class="num">各 1</td><td><span class="chip warn">印刷待ち（作り直し）</span></td></tr>
+      <tr><td>ボトムプレート（透明 PETG）<span class="sub">自分の P2S で、トップケースと同じ透明 PETG で印刷（12/20 に決定。左右で約 23 g）。柱付きの角の試し片 <span class="path">build/case/ulpsplit-coupon-clear.3mf</span> をトップケースの試し片と重ね、基板をはさんで確かめる（重ねる磁石の部屋 1 つ入り）。ゴム足のくぼみは刷ると平らにならなかったが、使う分には十分なのでそのまま使う（12/31）。次に刷るときは、くぼみにサポートを付けた <span class="path">build/case/ulpsplit-plates-clear.3mf</span> を使う</span></td><td class="num">各 1</td><td><span class="chip ok">印刷ずみ</span></td></tr>
       <tr><td>XIAO nRF52840 Plus<span class="sub"><a href="https://shop.yushakobo.jp/products/10946" target="_blank" rel="noopener">遊舎工房</a> ¥2,200 × 2 = ¥4,400。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">届いた</span></td></tr>
       <tr><td>電池 HXJN 302035<span class="sub"><a href="https://www.amazon.co.jp/dp/B0CKRC99K6" target="_blank" rel="noopener">Amazon</a> ¥1,880（1 個）× 2 = ¥3,760。保護基板付き。左右に 1 個ずつ</span></td><td class="num">2</td><td><span class="chip ok">届いた</span></td></tr>
       <tr><td>ネオジム磁石 φ3 × 2 mm<span class="sub"><a href="https://www.amazon.co.jp/dp/B08GP9QBG5" target="_blank" rel="noopener">Amazon</a> RHINOCATS 200 個入り ¥999（在庫あり、12/27）。横につなぐ用 8 ＋ 重ねる用 8。12/20 に買ったハイキューパーツ MGN3015 の 20 個は使い切った</span></td><td class="num">16</td><td><span class="chip ok">届いた</span></td></tr>
@@ -286,7 +286,7 @@ a { color: var(--pcb); }
   <section>
     <h2>残っていること</h2>
     <ul class="todo">
-      <li>ボトムプレートを、ゴム足のくぼみにサポートを付けて刷り直す。付け替えたら、ゴム足が平らに付くかと、重ねて引き離しても奥と手前が開かないかを確かめる</li>
+      <li>重ねて引き離しても奥と手前が開かないかを確かめる</li>
       <li>マウス層を macjis で試し、速さを調整する</li>
       <li>実物を測る: スイッチとキーキャップの高さ、電池、XIAO、フィルムの厚さ、ネジの頭の高さ（ゴム足の 0.9 mm より低いか）</li>
     </ul>

@@ -63,7 +63,8 @@ if "--case" in sys.argv:
                      "filament_retraction_minimum_travel": three(2)}
 
 # --even: --case と一緒に使い、トップケースと同じく全部 0.2 mm の層にする（2026-12-31、使う人の希望）。形は同じでも、天板の裏は
-# 0.7 ではなく 0.8 で刷られ、爪の面（1.8）までのすき間が M2 の 1.1 から 1.0 mm に狭くなる
+# 0.7 ではなく 0.8 で刷られ、爪の面（1.8）までのすき間が M2 の 1.1 から 1.0 mm に狭くなる。
+# 2 個を刷ってはめると、押しても戻らなかったので使わない（2026-12-31）
 EVEN = "--even" in sys.argv
 if EVEN:
     sys.argv.remove("--even")

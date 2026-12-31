@@ -57,6 +57,16 @@ def mx_switch(z_pcb_top: float, z_plate_top: float) -> Shape:
 MX_HOLES = [(0, 0, 4.2), (-3.81, 2.54, 1.6), (2.54, 5.08, 1.6), (-5.08, 0, 1.8), (5.08, 0, 1.8)]
 
 
+HOTSWAP_T = 1.8        # Kailh の MX 用ソケットの厚さ（仮の値）
+
+
+def hotswap_socket() -> Shape:
+    """Kailh の MX 用ソケット。上面（基板の下面に付く面）が z = 0、スイッチの中心が原点。寸法は一般的な値（未確認）。"""
+    body = box(-6.3, -1.3, 0.3, 4.8, -HOTSWAP_T, 0) + box(0.0, 5.1, 2.8, 7.3, -HOTSWAP_T, 0) + box(-3.0, 1.0, 2.8, 4.8, -HOTSWAP_T, 0)
+    tabs = box(-8.3, -6.3, 1.5, 3.6, -HOTSWAP_T, -HOTSWAP_T + 0.3) + box(5.1, 7.1, 4.0, 6.1, -HOTSWAP_T, -HOTSWAP_T + 0.3)
+    return body + tabs
+
+
 # ---- キーキャップ（DSA の形） -------------------------------------------------------------------
 def keycap(z_plate_top: float) -> Shape:
     """下 18.2 角、上 12.7 角、高さ 7.6。上面は球面にくぼむ。裏は空で、十字の穴のある筒。"""
@@ -108,6 +118,14 @@ def screw_m2(length: float) -> Shape:
     head -= box(-1.1, 1.1, -0.3, 0.3, 0.7, 1.4) + box(-0.3, 0.3, -1.1, 1.1, 0.7, 1.4)
     shank = cyl(0, 0, -length, 0, 1.9)
     return head + shank
+
+
+SLIM_HEAD_D, SLIM_HEAD_H = 4.5, 0.6   # M2 スリムヘッド（遊舎工房）の頭。仮の値
+
+
+def screw_m2_slim(length: float) -> Shape:
+    """M2 スリムヘッド。頭の下面が原点、頭が +z。"""
+    return cyl(0, 0, 0, SLIM_HEAD_H, SLIM_HEAD_D) - box(-1.0, 1.0, -0.25, 0.25, 0.3, 0.7) + cyl(0, 0, -length, 0, 1.9)
 
 
 def insert_m2() -> Shape:
@@ -207,7 +225,7 @@ def trackpad_tps43() -> Shape:
 
 LCD19_W, LCD19_H = 28.8, 52.36       # Waveshare 1.9inch Touch LCD（秋月 131295）の外形
 LCD19_AA = (23.10, 43.12)            # 表示部
-LCD19_T = 4.0                        # 全体の厚さ（基板 + 液晶 + タッチ）。未確認の仮の値
+LCD19_T = 4.6                        # 全体の厚さ。タッチ無し版の公式 STEP の値。タッチ版は未確認（5.0 まで入るようにする）
 
 
 def lcd_module() -> Shape:
@@ -240,3 +258,25 @@ def battery() -> Shape:
 
 
 LCD_TOP = LCD19_T
+
+
+# ---- 電源スイッチと電池のコネクタ（sin1n24/electronic-parts-3d、CC BY 4.0。どちらも等級 A） ------------------------
+PIN_CUT = 0.6     # 足を基板の裏で切りそろえる長さ
+HUB_T = 1.6       # マイコンの基板の厚さ
+
+
+def power_switch() -> Shape:
+    """SK-12D11VG3（秋月 115703）。基板の上面が z = 0。つまみは −y へ出る。本体は基板の下へ 1.8 出るので、基板を切り欠いて縁に置く。"""
+    s = import_step(str(MODELS / "sk12d11vg3.step"))
+    return s - box(-20, 20, -20, 20, -10, -HUB_T - PIN_CUT)
+
+
+def battery_socket() -> Shape:
+    """S2B-PH-K-S（秋月 112633）。基板の上面が z = 0。口は −y。"""
+    s = import_step(str(MODELS / "s2b_ph_2p.step"))
+    return s - box(-20, 20, -20, 20, -10, -HUB_T - PIN_CUT)
+
+
+def rubber_foot() -> Shape:
+    """3M CS-01（φ7.9 × 2.2）。上面が z = 0。"""
+    return cyl(0, 0, -2.2, 0, 7.9)

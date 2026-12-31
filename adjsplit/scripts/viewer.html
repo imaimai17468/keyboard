@@ -1,3 +1,7 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<style>*, *::before, *::after { box-sizing: border-box; } body { margin: 0; }</style>
+<meta name="claude:search" content="列のズレと親指の位置を使いながら変えられる 30% の分割キーボード adjsplit の 3D ページ。ホットスワップのサンドイッチ型で、片手の厚さは 12.6 mm。列ごとの高さと親指の左右をスライダーで動かせ、置き方ごとの部品どうしのぶつかりの結果と、まだ確かめていない寸法を載せている。">
 <title>ズレを合わせる分割キーボード 3D</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -79,7 +83,7 @@ ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 0.82rem
 }
 @media (prefers-reduced-motion: reduce) { #panel, #stage { transition: none; } }
 </style>
-
+</head><body>
 <div id="app">
   <aside id="panel" aria-label="調整と表示">
     <div class="head">
@@ -145,7 +149,7 @@ const presetNames = Object.keys(rig.presets);
 const state = { col: [0, 0, 0, 0, 0], thumb: 0 };
 
 // ---- 文字の部分（3D が動かなくても読めるように先に作る）
-document.querySelector("#dims").textContent = `片手 ${dims.base[0]} × ${dims.base[1]} mm。左にトラックパッド、右に液晶`;
+document.querySelector("#dims").textContent = `片手 ${dims.base[0]} × ${dims.base[1]} mm、厚さ ${dims.t} mm（スイッチプレートの上面まで。ゴム足とキーキャップは別）。ホットスワップ、サンドイッチ型。左にトラックパッド、右に液晶`;
 const rep = document.querySelector("#report");
 for (const [name, hits] of [["一緒に動く部品の中（トラックパッドの側）", rigid.pad], ["一緒に動く部品の中（液晶の側）", rigid.lcd],
   ...presetNames.map(n => [n, report[n]])]) {
@@ -240,7 +244,7 @@ for (const name of presetNames) {
   b.addEventListener("click", () => { state.col = [...rig.presets[name].col]; state.thumb = rig.presets[name].thumb; syncSliders(); onChange(); });
   presetRow.append(b);
 }
-const catOrder = ["カバー", "底板", "列・親指の台", "基板", "スイッチ", "キーキャップ", "ネジ", "ケーブル", "モジュール", "マイコン"];
+const catOrder = ["カバー", "ボトムプレート", "スイッチプレート", "基板", "ソケット", "スイッチ", "キーキャップ", "ネジ", "ケーブル", "モジュール", "マイコン"];
 const hidden = new Set();
 for (const c of catOrder) {
   const lab = document.createElement("label");
@@ -359,3 +363,4 @@ try {
   console.error(e);
 }
 </script>
+</body></html>

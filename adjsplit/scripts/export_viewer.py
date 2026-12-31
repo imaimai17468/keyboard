@@ -63,17 +63,15 @@ def main(template: Path, out: Path):
     one = A.thumb_fix_parts([(0.0, 0.0, 0.0, 0.0)])
     add("t_screw", one[0])
 
-    rigid = {m: A.check_rigid(local_cols, local_thumb, m) for m in ("pad", "lcd")}
-    report = {}
-    for pname, spec in A.POSES.items():
-        _items, hits = A.check(spec, "pad", local_cols, local_thumb)
-        report[pname] = hits
-        print(pname, hits or "ぶつかりなし", flush=True)
+    rigid, report = {}, {}
+    for kind, name, hits, _sec in A.run_checks():
+        (rigid if kind == "rigid" else report)[name] = hits
+        print(name, hits or "ぶつかりなし", flush=True)
     # 動く部品の置き方は、ページの中でスライダーの値から計算する。電線は、動く点の番号と一緒に渡す
     paths = A.cable_paths([0.0] * 5, (0.0, 0.0, 0.0))
     cables = []
     for k, (pts, n) in enumerate(paths):
-        move = {"kind": "col", "i": k, "idx": [0, 1, 2]} if k < 5 else {"kind": "thumb", "idx": [0, 1, 2, 3]}
+        move = {"kind": "col", "i": k // 2, "idx": [0, 1, 2]} if k < 10 else {"kind": "thumb", "idx": [0, 1, 2]}
         cables.append({"pts": [[round(c, 3) for c in p] for p in pts], "n": n, "move": move})
     rig = {
         "col_x": A.COL_X, "col_y": [A.col_y(i) for i in range(5)], "names": A.NAMES,
@@ -89,7 +87,7 @@ def main(template: Path, out: Path):
              "right": ["lcd", "spacers", "cover_lcd"], "wire_d": A.WIRE_D, "rig": rig,
              "size": [round(A.outline().bounding_box().max.X, 1), round(A.outline().bounding_box().max.Y, 1)], "gap": 40.0}
     data = {"model": model, "report": report, "rigid": rigid, "unverified": A.UNVERIFIED,
-            "dims": {"base": list(A.size())}}
+            "dims": {"base": list(A.size()), "t": A.thickness()}}
     html = template.read_text().replace("__MODEL_DATA__", json.dumps(data, ensure_ascii=False))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

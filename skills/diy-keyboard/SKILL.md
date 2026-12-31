@@ -1,6 +1,6 @@
 ---
 name: diy-keyboard
-description: Use when a user wants to design and build their own keyboard from the PCB up (custom layout, split, low-profile, wireless), choose keyboard parts, order PCBs/cases/keycaps from JLCPCB/JLCCNC/JLC3DP or similar, write ZMK/QMK firmware for it, or assemble and debug a newly built board. 自作キーボードを基板から作りたい、配列や分割キーボードを設計したい、部品を選びたい、基板・ケース・キーキャップを発注したい、組み立てたキーボードが反応しない・はまらない・挿さらない、というときに使う。
+description: Use when a user wants to design and build their own keyboard from the PCB up (custom layout, split, low-profile, wireless), choose keyboard parts, order PCBs/cases/keycaps from JLCPCB/JLCCNC/JLC3DP or similar, write ZMK/QMK firmware for it, print cases/keycaps on their own FDM printer, reflow surface-mount switches at home, or assemble and debug a newly built board. 自作キーボードを基板から作りたい、配列や分割キーボードを設計したい、部品を選びたい、基板・ケース・キーキャップを発注したい、ケースやキーキャップを自分の 3D プリンターで刷りたい・剥がれる・詰まる、スイッチをリフローしたい、組み立てたキーボードが反応しない・はまらない・挿さらない・押すと戻らない、というときに使う。
 ---
 
 # diy-keyboard
@@ -19,10 +19,10 @@ description: Use when a user wants to design and build their own keyboard from t
 | 2. 部品 | 部品を選ぶ | 部品ごとに、型番・買う店・在庫・値段を**その時点で**確かめて表にした。キーボード専用で入手先が限られる部品は、そのことを伝えて了承をもらった | [parts.md](references/parts.md) |
 | 3. 配列とマトリクス | 配列を mm の座標にし、行列とピンを割り当てる | キーの数と行列の数がマイコンのピンに収まる。使えないピン（電池の測定など）を避けた。分割なら左右それぞれで収まる | [layout-and-matrix.md](references/layout-and-matrix.md) |
 | 4. 基板 | 基板を生成し、配線し、検査する | DRC のエラー 0・未配線 0。シルク・電流・回路の検査を通した。**1:1 で印刷して**スイッチとマイコンを実物に合わせた | [pcb.md](references/pcb.md) |
-| 5. ケース・キーキャップ | ケースとキーキャップを作る | 「はまる所の一覧」を作り、すべての所にすき間と、そのすき間で足りる理由がある。外から挿す物（ケーブルなど）は規格の最大寸法と奥行きで確かめた。キーキャップは試作で軸の太さを決めた | [case.md](references/case.md)・[keycaps.md](references/keycaps.md) |
+| 5. ケース・キーキャップ | ケースとキーキャップを作る | 「はまる所の一覧」を作り、すべての所にすき間と、そのすき間で足りる理由がある。外から挿す物（ケーブルなど）は規格の最大寸法と奥行きで確かめた。キーキャップは試作で軸の太さを決めた | [case.md](references/case.md)・[keycaps.md](references/keycaps.md)。自分で刷るなら [fdm-printing.md](references/fdm-printing.md) |
 | 6. ファーム | ファームを作り、ビルドする | ビルドが通る。ピンの対応の出典を記録し、公式の資料どうしで食い違う所を書き出した | [firmware.md](references/firmware.md) |
 | 7. 見積もりと発注 | 見積もりを取り、使う人が注文する。物ごとに、その物の関門を満たした物から注文してよい | 見積もりの画面で工場の判定（注文できない形など）が出ていない。注文ボタンと支払いは使う人が押した | [ordering.md](references/ordering.md) |
-| 8. 組み立てと動作確認 | 届いた物を組み、動かす | 全キーが有線と無線で反応し、充電でき、ケースに収まり、ケーブルが挿さる。実物で測った値と設計の差を `docs/spec.md` に書いた | [assembly.md](references/assembly.md) |
+| 8. 組み立てと動作確認 | 届いた物を組み、動かす | 全キーが有線と無線で反応し、充電でき、ケースに収まり、ケーブルが挿さる。実物で測った値と設計の差を `docs/spec.md` に書いた | [assembly.md](references/assembly.md)。家でリフローするなら [reflow.md](references/reflow.md) |
 
 段階 4〜6 は並べて進めてかまいません。ただし、基板の外形・ネジの位置・コネクタの位置が変わったら、ケースの段階の関門をやり直します。
 
@@ -35,6 +35,7 @@ description: Use when a user wants to design and build their own keyboard from t
 - **大きさと厚さを既製品と比べてから見せる。** 縦・横・厚さを、同じ種類の既製品（30% の分割なら Corne など）と数字で並べます。比べずに見せると、倍の大きさになっていても気づきません（[lessons.md](references/lessons.md) の 16）。
 - **作り直しにくい物から決める。** 高い物（アルミのケース）に安い物（樹脂のカバー）を合わせ、誤差は安い物の側で吸収します。
 - **安く、作れる部品にする。** 実装は工場の部品実装（JLCPCB の PCBA なら Basic Parts）に任せ、手で半田付けする部品は手に入りやすく大きめの物にします。小さい部品（チップ抵抗、SOD・SOT）は手で付けさせません（[parts.md](references/parts.md)）。
+- **うまくいかないときは、手間が少なく元に戻せる確認から試す。** 設計や設定を変えるのはそのあとで、一度に 1 つずつにします。使う人が挙げた手に害が無ければ、見立てと違っても先に試してもらいます。見立てが外れていたときの遠回りが、確認 1 回の手間より大きいからです（[lessons.md](references/lessons.md) の 21・27）。
 - **使う人が確認を省こうとしたら、根拠を示して止める。** 「急いで発注したい」「すき間はぴったりで」と言われても、関門を飛ばす前に、何が起きるかを実例（[lessons.md](references/lessons.md)）と数値で示します。待ちを短くする進め方（関門を満たした物から先に注文するなど）も提案します。それでも使う人がそのまま進めると決めたら、その通りに作り、使う人が決めたことと、伝えた危険を `docs/spec.md` に書きます。関門の表のその項目には「使う人の判断」と書き、その項目は満たしたものとして扱います。
 - **調べられないときは、調べたふりをしない。** ウェブで在庫や寸法を調べられないときは、部品の候補を挙げてもかまいませんが、在庫・値段・寸法を「未確認」と書き、使う人に確かめてもらう項目として渡します。
 - **注文と支払いは使う人がする。** AI はブラウザの操作で見積もりまでを手伝えますが、注文ボタンと支払いには触りません。

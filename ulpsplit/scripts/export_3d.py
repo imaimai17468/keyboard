@@ -109,8 +109,8 @@ def build_assets(parts: dict, left_keys: list[dict], out: Path) -> dict:
     k = parts["keycap"]
     cap = Pos(0, 0, k["top_above_switch"] - k["height"]) * extrude(
         RectangleRounded(k["w"], k["d"], 1.5), k["height"])
-    # 自分で刷る透明 PETG のキャップ（gen_keycap_fdm.py）。F・J は天面の溝
-    groove = Pos(0, 0, k["top_above_switch"] - 0.15) * Box(4.0, 1.0, 0.3)
+    # 自分で刷る透明 PETG のキャップ（gen_keycap_fdm.py）。F・J は天面の溝（HOMING_GROOVE と同じ寸法）
+    groove = Pos(0, 0, k["top_above_switch"] - 0.2) * Box(6.0, 1.2, 0.4)
     save(cap, "keycap", (0.80, 0.85, 0.88))
     save(cap - groove, "keycap_homing", (0.80, 0.85, 0.88))
     # 表示用の近似。薄い台座と、天板を支える上部が見分けられる形にする。

@@ -4,7 +4,7 @@
 形だけの 3MF を開くと、Bambu Studio で最後に選んだ設定（PLA、0.2 mm など）で刷られてしまうため（2026-12-30）。
 設定: 積層 0.1 mm（1 層目 0.2 mm）、充填 100% で線の向きを全層そろえる、壁 60・中 100 mm/s、Bambu PETG Translucent（245 °C、1 層目 250 °C）。
 
-usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--cool] [--case [--even] | --m2 | --thick] OUT.3mf STL...
+usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--cool] [--case [--even | --gap115] | --m2 | --thick] OUT.3mf STL...
 """
 import json
 import re
@@ -70,6 +70,14 @@ if EVEN:
     sys.argv.remove("--even")
     assert CASE_PROCESS, "--even は --case と一緒に使う"
     RANGES = []
+
+# --gap115: --case と一緒に使い、天板の裏（0.7）から爪の面までを 1.1 から 1.15 mm に広げる（2027-01-01、使う人の了承）。
+# 1.1 mm の 40 個のうち約 7 個が、爪の面の垂れで押しても戻らなかったので、削らずに全部使えるかを 16 個で確かめる。形（STL）は変えない
+HOOK_Z = 1.8
+if "--gap115" in sys.argv:
+    sys.argv.remove("--gap115")
+    assert CASE_PROCESS and not EVEN, "--gap115 は --case と一緒に使う"
+    HOOK_Z, RANGES = 1.85, [(0.2, 0.7, 0.25), (0.7, 1.85, 0.23), (1.85, 2.25, 0.2)]
 
 
 PITCH = 32.0  # 1 個ずつ刷るときの間隔。自動の並べ方は背の高い物も避けられる 88 mm で、台の隅まで広がる
@@ -174,7 +182,7 @@ def main() -> None:
     steps = {round(b, 3): round(b - a, 3) for a, b in zip(zs, zs[1:])}
     want = {round(lo + h * (k + 1), 3): h for lo, hi, h in RANGES for k in range(int((hi - lo) / h + 1e-6))}
     assert zs[0] == FIRST_LAYER and all(abs(h - want.get(z_, LAYER)) < 0.002 for z_, h in steps.items()) and set(want) <= set(steps), zs
-    assert {0.8 if EVEN else 0.7, 1.8} <= {round(v, 3) for v in zs}, zs  # 天板の裏と爪の面（M2 のはまり具合）が層の境にある
+    assert {0.8 if EVEN else 0.7, HOOK_Z} <= {round(v, 3) for v in zs}, zs  # 天板の裏と爪の面（M2 のはまり具合）が層の境にある
     start = g[:g.index("; Z_HEIGHT:")]
     assert re.findall(r"^\s*M145 P(\d)", start, re.M)[-1:] == ["0" if COOL else "1"], "通気のモード"
     if SEQUENCE == "by object" and len(stls) > 1:  # 1 個を刷り終えてから次へ移る（高さが下がるのは物が替わるときだけ）

@@ -23,6 +23,7 @@ PIN = 4.0                         # 軸の直径
 LEG_L, LEG_R, LEG_W = 36.0, 4.0, 7.4
 CHEEK = 1.8                       # 足の左右の板
 ARM_X, ARM_R, TIP_R = 15.0, 4.0, 1.5   # 棒の軸（足の軸から）、根元と先の丸み
+ARM_TAPER = 13.3                  # 棒の根元の太い所が、先の太さまで細くなる位置（軸から）。細いままだと根元が先に折れる（strength.py）
 TIP = (18.3, TIP_R - PZ)          # 棒の先の中心（棒の軸から、たたんだとき）
 ROOF, ROOF_END = 8.8, 125.0       # 足の上の天井の下の面、天井の内側の端
 SEAT_Z = ROOF + 1.6 - TIP_R       # 溝に入った先の中心
@@ -87,7 +88,7 @@ def leg(g):
     """足。y の中心は 0。"""
     s = xz(hull((HX, PZ), LEG_R, (HX + LEG_L, PZ), LEG_R), -LEG_W / 2, LEG_W)
     s -= ycyl(HX, PZ, PIN / 2 + g + 0.1, -9, 9)
-    x0 = HX + ARM_X - ARM_R - g - 0.3
+    x0 = HX + ARM_X - ARM_R - g - 1.8     # 15° で立てた棒の太い所が当たらない所まで
     s -= box(x0, HX + LEG_L, -LEG_W / 2 + CHEEK, LEG_W / 2 - CHEEK, -1, 20)
     s = ease(s, (-LEG_W / 2, LEG_W / 2))
     s = ease(s, (-LEG_W / 2 + CHEEK, LEG_W / 2 - CHEEK), x0, HX + LEG_L)
@@ -98,7 +99,7 @@ def arm(g):
     """つっかえ棒。"""
     t = LEG_W - 2 * CHEEK - 2 * g
     mx = HX + ARM_X
-    s = xz(Pos(mx, PZ) * Circle(ARM_R), -t / 2, t) + box(mx, mx + TIP[0], -t / 2, t / 2, 0, 2 * TIP_R) + ycyl(mx + TIP[0], TIP_R, TIP_R, -t / 2, t / 2)
+    s = xz(hull((mx, PZ), ARM_R, (mx + ARM_TAPER, TIP_R), TIP_R), -t / 2, t) + box(mx, mx + TIP[0], -t / 2, t / 2, 0, 2 * TIP_R) + ycyl(mx + TIP[0], TIP_R, TIP_R, -t / 2, t / 2)
     return ease(s - ycyl(mx, PZ, PIN / 2 + g + 0.1, -9, 9), (-t / 2, t / 2))
 
 

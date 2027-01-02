@@ -27,7 +27,7 @@ from gen_keycap_fdm import FINAL, KEYCAP_H, TOP_EDGE_C, TOP_T, make_keycap
 OUT = Path(__file__).resolve().parent.parent / "build/keycaps_fdm/trial"
 ANGLES = (60, 75)
 COLOURS = {"white": "#FFFFFF", "black": "#000000"}
-LAYER = 0.08
+LAYER = 0.16  # 0.08 では 2 個で 52 分、40 個で約 9 時間かかり、40 個でも流れが 2.5 mm³/s に届かない。0.16 なら 31 分と約 5 時間
 BASE_T, LIFT = 0.6, 0.8  # 台座の厚さと、台座からキーキャップまで
 SHEET = 0.5  # 支えの板の厚さ（線の幅 0.42 mm の 1 本分）
 POCKET_X = 7.02  # 上の端の壁の内側の面（mikefive の形の 101%）
@@ -85,7 +85,7 @@ def stand(angle):
 
 
 def tower():
-    """捨てる柱。2 個だけでは 1 層の樹脂が少なく、流れが 0.35 mm³/s まで落ちて過負荷になりうるので、流れと冷える時間を保つ。"""
+    """捨てる柱。2 個だけでは 1 層の樹脂が少なく、流れが（0.08 mm の層で）0.35 mm³/s まで落ちて過負荷になりうるので、流れと冷える時間を保つ。"""
     h = max((pose(make_keycap(), a).bounding_box().max.Z for a in ANGLES))
     return Pos(0, 0, h / 2) * Box(*TOWER, h)
 
@@ -93,7 +93,7 @@ def tower():
 def settings(colour, **over):
     machine = resolve("machine", "Bambu Lab P2S 0.4 nozzle")
     process = resolve("process", "0.08mm High Quality @BBL P2S")
-    name = "0.08mm Tilted keycap @ulpsplit"
+    name = f"{LAYER:.2f}mm Tilted keycap @ulpsplit"
     process.update({
         "name": name, "print_settings_id": name, "layer_height": str(LAYER), "initial_layer_print_height": "0.2",
         "curr_bed_type": "Textured PEI Plate", "sparse_infill_density": "100%", "sparse_infill_pattern": "alignedrectilinear",
@@ -174,7 +174,7 @@ def report(out):
             continue  # 捨てる柱
         seam, speeds = [], set()
         peak = max(m[0] for m in mine)
-        for h in sorted({m[0] for m in mine if 3 < m[0] < peak - 0.15}):  # 最後の 1〜2 層は、平らな上面の先の面取りの角
+        for h in sorted({m[0] for m in mine if 3 < m[0] < peak - 1.9 * LAYER}):  # 最後の 1〜2 層は、平らな上面の先の面取りの角
             wall = [m for m in mine if m[0] == h and m[1] == "Outer wall"]
             front = min(min(m[4], m[6]) for m in wall)
             starts = [b for a, b in zip([None] + wall, wall) if a is None or (a[5], a[6]) != (b[3], b[4])]

@@ -4,7 +4,7 @@
 設計の形で当たらなくても、線の幅と層の厚さで形が変わる。90° で立てて刷った 1 個は、爪の出っ張りが刷られず、押すと戻らなかった
 （2027-01-03）。刷る前に、刷られる形で確かめる。
 
-usage: .venv/bin/python ulpsplit/scripts/check_printed_fit.py {flat|upright} FILE.3mf ...
+usage: .venv/bin/python ulpsplit/scripts/check_printed_fit.py {flat|90|75} FILE.3mf ...
 """
 import math
 import re
@@ -56,11 +56,23 @@ def to_print(kind, p, a):
         mid = a[(a[:, 1] > 1.0) & (a[:, 7] == 1)]
         cx, cy = (mid[:, [2, 4]].min() + mid[:, [2, 4]].max()) / 2, (mid[:, [3, 5]].min() + mid[:, [3, 5]].max()) / 2
         return np.stack([p[:, 0] + cx, -p[:, 1] + cy, -p[:, 2]], 1)
-    mid = a[(a[:, 1] > 7.0) & (a[:, 1] < 9.0) & (a[:, 7] == 1)]
-    cx = (mid[:, [2, 4]].min() + mid[:, [2, 4]].max()) / 2
+    c, s, lift, ox, oy = frame(kind, a)
+    u, w = p[:, 0], p[:, 2]                  # 形の左右が上下になり、天面は手前（斜めなら手前の斜め上）を向く
+    return np.stack([-p[:, 1] + ox, u * c - w * s + oy, u * s + w * c + lift], 1)
+
+
+def frame(angle, a):
+    """角度 angle で立てたキーの (cos, sin, 中心の高さ, 置いた位置 x, y)。位置は、まん中の高さの層の、天面の線から求める。"""
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    lift = 8.0 if angle == 90 else 0.6 + 0.8 + 8.0 * s + KEYCAP_H * c        # 斜めは台座（0.6）から 0.8 上げてある
+    mid = a[(a[:, 1] > lift - 1) & (a[:, 1] < lift + 1) & (a[:, 7] == 1)]
     long = mid[np.abs(mid[:, 4] - mid[:, 2]) > 8]
-    front = (long[:, 3] - long[:, 6] / 2).min()
-    return np.stack([-p[:, 1] + cx, -p[:, 2] + front, p[:, 0] + 8.0], 1)
+    near = []
+    for z in np.unique(long[:, 1]):
+        r = long[long[:, 1] == z]
+        k = (r[:, 3] - r[:, 6] / 2).argmin()
+        near.append((r[k, 3] - r[k, 6] / 2 - ((r[k, 0] + r[k, 1]) / 2 - lift) / s * c, (r[k, 2] + r[k, 4]) / 2))
+    return c, s, lift, float(np.median([n[1] for n in near])), float(np.median([n[0] for n in near]))
 
 
 def depth(a, q):
@@ -106,11 +118,12 @@ def plates():
 
 def check(kind, path, press):
     a = lines(path)
-    if kind == "upright":                    # 裏の支えは外すので除く（キーの裏の縁より後ろと、上の端の壁の下に入る板）
-        o = to_print(kind, np.zeros((1, 3)), a)[0]
-        mx, my = np.abs((a[:, 2] + a[:, 4]) / 2 - o[0]), (a[:, 3] + a[:, 5]) / 2 - o[1]
-        ends = np.maximum(np.abs(a[:, 2] - o[0]), np.abs(a[:, 4] - o[0]))
-        a = a[~((my > KEYCAP_H) | ((my > 1.25) & (ends < 5.65) & (a[:, 1] > 11) & (a[:, 1] < 14.9)))]
+    if kind != "flat":                       # 支えは外すので除く（裏の縁より後ろ、上の端の壁の下に入る板、下の端より下）
+        c, s, lift, ox, oy = frame(kind, a)
+        my, mz = (a[:, 3] + a[:, 5]) / 2 - oy, (a[:, 0] + a[:, 1]) / 2 - lift
+        u, w = my * c + mz * s, -my * s + mz * c
+        ends = np.maximum(np.abs(a[:, 2] - ox), np.abs(a[:, 4] - ox))
+        a = a[~((w < -KEYCAP_H) | (u < -8.0) | ((w < -1.25) & (ends < 5.65) & (u > 3) & (u < 6.95)))]
     grid = np.stack([np.zeros(200), np.zeros(200), -np.linspace(0.3, 1.2, 200)], 1)
     roof = float(-grid[depth(a, to_print(kind, grid, a)) > 0][:, 2].min())
     print(f"{Path(path).name}: 天板の裏 {roof:.2f} mm")
@@ -154,4 +167,4 @@ def ensure(kind, path):
 if __name__ == "__main__":
     press = plates()
     for f in sys.argv[2:]:
-        check(sys.argv[1], f, press)
+        check(sys.argv[1] if sys.argv[1] == "flat" else int(sys.argv[1]), f, press)

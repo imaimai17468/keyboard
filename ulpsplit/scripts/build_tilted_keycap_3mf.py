@@ -98,7 +98,7 @@ def lean(angle, homing=False):
 
     裏は prop と同じ 1 枚の板で、上の端の壁の下に 1 層空けて入り、左右の裏の縁を 1 点ずつ留める。下の端は斜めに浮くので、
     台座と薄い板 7 枚で受ける（ここだけは付いていて、外すと側面に小さな跡が残る）。"""
-    cap, at = pose(make_keycap(homing=homing, **FINAL), angle), placer(angle)
+    cap, at = pose(make_keycap(homing=homing, **UPRIGHT), angle), placer(angle)
     tan = math.tan(math.radians(90 - angle))
     ya, za = at(POCKET_X, -KEYCAP_H)                            # 上の端の壁の下の面の、裏の縁
     y1, y0, back = ya - 0.1, ya - 0.1 - PROP_T, ya + PROP_GAP + PROP_LEG
@@ -285,8 +285,7 @@ def main():
         if standing:
             assert rates == {60}, rates
             assert n == standing + 1 and flow >= MIN_FLOW, (n, flow)
-            if angle == 90:
-                ensure("upright", out)      # 刷られる形で、爪の掛かりと当たりを見る
+            ensure(angle, out)              # 刷られる形で、爪の掛かりと当たりを見る
 
 
 if __name__ == "__main__":

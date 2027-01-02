@@ -8,10 +8,11 @@
 - 区別の印は、スカートの下端の切り欠き（60° が 1 個、75° が 2 個）
 - 継ぎ目は裏側（奥）に寄せる
 
-usage: .venv/bin/python ulpsplit/scripts/build_tilted_keycap_3mf.py [--upright] [white|black]
+usage: .venv/bin/python ulpsplit/scripts/build_tilted_keycap_3mf.py [--upright 個数] [white|black]
 
---upright: 1 個だけを真っすぐ（90°）立て、支えも柱も付けない。傾きによる段が無く、側面が平らに台に付く。短い（10 分弱）ので、
-流れが遅くても詰まる心配は小さいと見ている（過負荷で止まったのは約 50 分後）
+--upright: 真っすぐ（90°）立て、支えを付けない。傾きによる段が無く、側面が平らに台に付く。40 個でも詰まらないよう、移動の時間も
+含めた流れを、最後まで刷れた keycaps-40-v2（2.74 mm³/s）に近い 2.5 以上にする。そのため層を 0.2 mm にし、捨てる柱を 1 本足す。
+1 個の試しも同じ設定にし、上面の線の速さ（見た目に効く）を 40 個と同じ 60 mm/s にする。F・J の溝付きは、40 個のうち 2 個。
 """
 import json
 import math
@@ -39,6 +40,9 @@ FRONT_X = tuple(-6.6 + 2.2 * i for i in range(7))
 SIDE_X, SIDE_U = 7.5, (-4.0, 3.5)  # 裏の縁を点で留める左右の板と、留める高さ（形の横の位置）。切り欠きと爪の面には触れない
 TIP, TIP_GAP = 0.6, 0.25  # 裏の板が壁に付く長さ（スカートの先から）と、その奥で空けるすき間
 TOWER = (12.0, 12.0)
+UP_LAYER, UP_TOWER = 0.2, (14.0, 14.0)  # --upright の層と柱
+UP_FILL = 250  # --upright の柱の中の速さ
+MIN_FLOW = 2.5  # 移動の時間も含めた流れの下限
 MIN_LAYER_S = 6  # 1 層にかける最短の秒数。元の 12 では減速して流れが落ちる。キーは、柱ともう 1 個を刷る間に冷える
 
 
@@ -58,9 +62,9 @@ def _sheet(points, x, t):
     return Pos(x, 0, 0) * extrude(make_face(Plane.YZ * Polyline(*points, close=True)), amount=t / 2, both=True)
 
 
-def upright():
+def upright(homing=False):
     """真っすぐ立てた 1 個。左右の端の側面が台に付く。"""
-    p = pose(make_keycap(**FINAL), 90)
+    p = pose(make_keycap(homing=homing, **FINAL), 90)
     return Pos(0, 0, -p.bounding_box().min.Z) * p
 
 
@@ -99,12 +103,12 @@ def tower():
     return Pos(0, 0, h / 2) * Box(*TOWER, h)
 
 
-def settings(colour, **over):
+def settings(colour, layer=LAYER, **over):
     machine = resolve("machine", "Bambu Lab P2S 0.4 nozzle")
     process = resolve("process", "0.08mm High Quality @BBL P2S")
-    name = f"{LAYER:.2f}mm Tilted keycap @ulpsplit"
+    name = f"{layer:.2f}mm Tilted keycap @ulpsplit"
     process.update({
-        "name": name, "print_settings_id": name, "layer_height": str(LAYER), "initial_layer_print_height": "0.2",
+        "name": name, "print_settings_id": name, "layer_height": str(layer), "initial_layer_print_height": "0.2",
         "curr_bed_type": "Textured PEI Plate", "sparse_infill_density": "100%", "sparse_infill_pattern": "alignedrectilinear",
         "wall_generator": "arachne", "seam_position": "back", "brim_type": "no_brim", "reduce_crossing_wall": "1",
         "detect_narrow_internal_solid_infill": "0",
@@ -120,10 +124,11 @@ def settings(colour, **over):
     return machine, process, filament
 
 
-def build(out, colour, standing=False, **over):
-    machine, process, filament = settings(colour, **over)
+def build(out, colour, standing=0, **over):
+    """standing が 0 なら斜めの 2 個、1 以上なら真っすぐ立てたその個数。"""
     if standing:
-        filament["slow_down_layer_time"] = ["12"]  # 柱が無く、すぐ次の層が載るので、元の設定どおり冷やす
+        over = {"layer": UP_LAYER, "sparse_infill_speed": three(UP_FILL), "internal_solid_infill_speed": three(200), **over}
+    machine, process, filament = settings(colour, **over)
     with tempfile.TemporaryDirectory(prefix="ulpsplit-keycap-3mf-") as d:
         for name, data in (("machine", machine), ("process", process), ("filament", filament)):
             (Path(d) / f"{name}.json").write_text(json.dumps(data))
@@ -131,8 +136,13 @@ def build(out, colour, standing=False, **over):
         for i, a in enumerate(() if standing else ANGLES):
             stls.append(f"{d}/keycap-{a}deg.stl")
             export_stl(pose(make_keycap(notches=i + 1, **FINAL), a) + stand(a), stls[-1], tolerance=0.005, angular_tolerance=0.1)
-        stls.append(f"{d}/{'keycap-90deg' if standing else 'tower'}.stl")
-        export_stl(upright() if standing else tower(), stls[-1], tolerance=0.005, angular_tolerance=0.1)
+        homing = 2 if standing >= 40 else 0
+        for n, name, h in ((standing - homing, "keycap-90deg", False), (homing, "keycap-90deg-homing", True)):
+            if n:
+                export_stl(upright(h), f"{d}/{name}.stl", tolerance=0.005, angular_tolerance=0.1)
+                stls += [f"{d}/{name}.stl"] * n
+        stls.append(f"{d}/tower.stl")
+        export_stl(Pos(0, 0, 8) * Box(*UP_TOWER, 16) if standing else tower(), stls[-1])
         subprocess.run([BAMBU, "--debug", "1", "--outputdir", d, "--load-settings", f"{d}/machine.json;{d}/process.json",
                         "--load-filaments", f"{d}/filament.json", "--arrange", "1", "--allow-rotations=0", "--orient", "0", "--ensure-on-bed",
                         "--slice", "0", "--export-3mf", out.name, *stls], capture_output=True, timeout=100)
@@ -175,34 +185,45 @@ def report(out):
         feats[m[1]] = round(feats.get(m[1], 0) + m[7], 1)
     print(out.name, re.search(r"model printing time: ([^;]+)", g)[1], "g", re.search(r"total filament weight \[g\] : ([\d.]+)", g)[1],
           "層", len(layers), "流れ 最小/中央/最大", min(fl), sorted(fl)[len(fl) // 2], max(fl))
+    time = re.search(r"model printing time: ([^;]+)", g)[1]
+    secs = sum(int(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"(\d+)([hms])", time))
+    flow = sum(m[7] for m in ms) / secs
+    print(f"  移動の時間も含めた流れ {flow:.2f} mm3/s", "準備込み", re.search(r"total estimated time: ([^\n]+)", g)[1])
     print("  体積 mm3", feats)
     print("  警告", re.findall(r'<warning[^>]*msg="([^"]+)"', z.read("Metadata/slice_info.config").decode()))
     low = {k: round(a / b, 2) for k, (a, b) in layers.items() if a / b < 2.5}
     print("  2.5 mm3/s 未満の層", len(low), "高さ", min(low, default=None), "〜", max(low, default=None))
+    seams, rates = [], set()
     for obj in sorted({m[2] for m in ms}):
         mine = [m for m in ms if m[2] == obj]
         if sum(m[7] for m in mine) > 1500:
             continue  # 捨てる柱
         seam, speeds = [], set()
         peak = max(m[0] for m in mine)
-        for h in sorted({m[0] for m in mine if 3 < m[0] < peak - 1.9 * LAYER}):  # 最後の 1〜2 層は、平らな上面の先の面取りの角
-            wall = [m for m in mine if m[0] == h and m[1] == "Outer wall"]
+        for h in sorted({m[0] for m in mine if 3 < m[0] < peak - 2 * 0.2}):  # 最後の 1〜2 層は、平らな上面の先の面取りの角
+            wall = [m for m in mine if m[0] == h and m[1] in ("Outer wall", "Overhang wall")]  # 橋渡しの所も同じ線の続き
             front = min(min(m[4], m[6]) for m in wall)
             starts = [b for a, b in zip([None] + wall, wall) if a is None or (a[5], a[6]) != (b[3], b[4])]
-            seam.append(min(m[4] for m in starts) - front)
+            mid = (min(m[3] for m in wall) + max(m[3] for m in wall)) / 2
+            # F・J の溝（幅 1.2、深さ 0.4）の中の隅に来る継ぎ目は、平らな面には出ないので数えない
+            seam += [m[4] - front for m in starts if not (abs(m[3] - mid) < 0.9 and m[4] - front > 0.2)]
             speeds |= {round(math.hypot(m[5] - m[3], m[6] - m[4]) / m[8]) for m in wall if max(m[4], m[6]) - front < 0.05 and abs(m[5] - m[3]) > 5}
-        print(f"  物 {obj}: 継ぎ目から上面まで最小 {min(seam):.2f} mm、上面の線の速さ {sorted(speeds)} mm/s")
+        seams.append(min(seam)); rates |= speeds
         assert min(seam) > 0.3, "継ぎ目が上面にある"
-    return ms
+    print(f"  キー {len(seams)} 個: 継ぎ目から上面まで最小 {min(seams):.2f} mm、上面の線の速さ {sorted(rates)} mm/s")
+    return ms, flow, len({m[2] for m in ms})
 
 
 def main():
     args = sys.argv[1:]
-    standing = "--upright" in args
+    standing = int(args.pop(args.index("--upright") + 1)) if "--upright" in args else 0
     for colour in [a for a in args if a != "--upright"] or COLOURS:
-        out = OUT / (f"keycaps-1-upright-{colour}.3mf" if standing else f"keycaps-2-tilt-{colour}.3mf")
+        name = f"keycaps-{standing}-upright-{colour}.3mf" if standing else f"keycaps-2-tilt-{colour}.3mf"
+        out = (OUT.parent if standing >= 40 else OUT) / name
         build(out, colour, standing)
-        report(out)
+        _, flow, n = report(out)
+        if standing:
+            assert n == standing + 1 and flow >= MIN_FLOW, (n, flow)
 
 
 if __name__ == "__main__":

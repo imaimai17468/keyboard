@@ -1,34 +1,44 @@
 #!/usr/bin/env python3
-"""ケースと一体で刷る、3 段の傾斜の足の試し片。
+"""ケースと一体で刷る、3 段の傾斜の足の試し片（2 つ目の形）。
 
 座標は mm。x は外側の端（0）から内側の端（130）、y は手前から奥、z は上。台に付く面が z = 0。
-足と棒は、たたんだ状態で本体と一度に刷る。足の中央のすき間に棒が入り、どちらも両側から支えられた丸い軸で回る。
+足と棒は、たたんだ状態で本体と一度に刷る。棒の付け根は本体の壁の軸、先は足の上面ののこぎり形の溝。足を開くと、棒が自分の
+重さで下がって溝に掛かる。裏返すと溝から離れるので、そのまま足を閉じられる。
+1 つ目の形（棒の付け根が足、溝が天井に下向き）は 2027-01-02 に刷り、3 つのすき間とも動いたが、溝が糸を引き、棒が溝と反対へ倒れ、
+反対側から押さないと掛からなかった（git の 27e2558）。
 
-usage: .venv/bin/python tentcase/scripts/trial.py   （tentcase/build/tent-trial.stl と、置いた姿勢の確認の結果を出す）
+usage: .venv/bin/python tentcase/scripts/trial.py   （tentcase/build/tent-trial-2.stl を出す）
 """
 import math
 from pathlib import Path
 
-from build123d import (Align, Box, Circle, Compound, Cylinder, Plane, Polyline, Pos, Rot, Text, export_step, export_stl,
-                       extrude, make_face)
+import numpy as np
+from build123d import (Align, Box, Circle, Compound, Cylinder, Plane, Polyline, Pos, Rot, export_step, export_stl, extrude,
+                       make_face)
+from matplotlib.path import Path as MplPath
 
 OUT = Path(__file__).resolve().parent.parent / "build"
+NAME = "tent-trial-2"
 W, H, FLOOR, WALL = 130.0, 11.6, 2.0, 2.0
-LOW = 6.0                         # 足の無い所の壁の高さ（印刷の時間を減らすため。本番は H）
-GAPS = (0.3, 0.4, 0.5)            # 列ごとの、動く部品の横のすき間。軸のまわりは +0.1
-PITCH = 24.0                      # 列の間隔
+LOW = 6.0                          # 足の無い所の壁の高さ（印刷の時間を減らすため。本番は H）
+GAP = 0.4                          # 動く部品の横のすき間。1 つ目の試し片で 0.3・0.4・0.5 とも動いた。軸のまわりは +0.1
 ANGLES = (5, 10, 15)
-HX, PZ = 90.0, 4.0                # 足の軸
-PIN = 4.0                         # 軸の直径
-LEG_L, LEG_R, LEG_W = 36.0, 4.0, 7.4
-CHEEK = 1.8                       # 足の左右の板
-ARM_X, ARM_R, TIP_R = 15.0, 4.0, 1.5   # 棒の軸（足の軸から）、根元と先の丸み
-ARM_TAPER = 13.3                  # 棒の根元の太い所が、先の太さまで細くなる位置（軸から）。細いままだと根元が先に折れる（strength.py）
-TIP = (18.3, TIP_R - PZ)          # 棒の先の中心（棒の軸から、たたんだとき）
-ROOF, ROOF_END = 8.8, 125.0       # 足の上の天井の下の面、天井の内側の端
-SEAT_Z = ROOF + 1.6 - TIP_R       # 溝に入った先の中心
-CH0 = HX - LEG_R - 0.8            # 足の部屋の外側の端
-BOTTOM_C = 0.4                    # 台に付く角の面取り（1 層目の広がりで、すき間が埋まるのを防ぐ）
+HX, PZ, PIN = 88.0, 4.0, 4.0       # 足の軸
+LEG_L, LEG_R = 36.0, 4.0           # 足の先の丸みの中心までと、丸み
+LEG_T, ARM_T = 4.4, 1.8            # 足の幅と、棒の左右の腕の幅
+YI = LEG_T / 2 + GAP + ARM_T + GAP # 本体の壁の内側の面
+WIDE = YI - GAP                    # 足の軸のまわりと先の、幅の半分
+SX, SZ, SPIN, SHUB = 100.5, 5.5, 3.6, 3.4   # 棒の軸（本体に付く）、直径、根元の丸み
+TX, TZ = 122.0, 6.2                # たたんだときの棒の先の角
+BAR_TOP, BAR_B = 8.7, 5.6          # 先をつなぐ横棒の上の面と、奥行き（短いと 5° で先に折れる。strength.py）
+SEAT, TOOTH = 4.2, 5.2             # 溝の底と、歯の先の高さ（足をたたんだときの z）
+NOSE, CREST = 0.8, 0.45            # 横棒の先と歯の先に残す平らな幅。尖らせると、線の幅より細い所がスライサーに省かれて掛かりが浅くなる
+NECK = 3.2                         # 棒の軸の下を通る所の、足の高さ
+ROOF = 9.6                         # 天井の下の面（力は受けない）
+CH0 = HX - LEG_R - 0.8             # 足の部屋の外側の端
+BOTTOM_C = 0.4                     # 台に付く角の面取り（1 層目の広がりで、すき間が埋まるのを防ぐ）
+REACH = math.hypot(TX - SX, TZ - SZ)
+REST = math.atan2(TZ - SZ, TX - SX)   # たたんだときの、軸から先への向き
 
 
 def tilt(phi):
@@ -45,27 +55,27 @@ def leg_angle(deg):
     return lo
 
 
+def to_body(phi, r, h):
+    """足の上の点（軸からの距離 r、足の中心線からの高さ h）の、本体での (x, z)。"""
+    c, s = math.cos(phi), math.sin(phi)
+    return HX + r * c + h * s, PZ - r * s + h * c
+
+
 def seat(deg):
-    """その角度で、棒の先の中心が来る x と、棒の回転（rad、たたんだ位置から）。"""
-    phi = leg_angle(deg)
-    mx, mz = HX + ARM_X * math.cos(phi), PZ - ARM_X * math.sin(phi)
-    d, dz = math.hypot(*TIP), SEAT_Z - mz
-    dx = math.sqrt(d * d - dz * dz)
-    return mx + dx, math.atan2(dz, dx) - math.atan2(TIP[1], TIP[0])
+    """その角度で棒の先が来る所: (足の軸からの距離 r、棒の回転 psi。psi はたたんだ位置から先が下がる向きの rad)。"""
+    phi, h = leg_angle(deg), SEAT - PZ
+    x0, z0 = to_body(phi, 0, h)
+    c, s, bx, bz = math.cos(phi), -math.sin(phi), x0 - SX, z0 - SZ
+    b = bx * c + bz * s
+    r = -b + math.sqrt(b * b - bx * bx - bz * bz + REACH ** 2)
+    x, z = to_body(phi, r, h)
+    return r, REST - math.atan2(z - SZ, x - SX)
 
 
-def xz(sk, y0, t):
-    """x-z 平面の図形を y0 から +y へ t だけ伸ばす。"""
-    return extrude(Plane((0, y0 + t, 0), x_dir=(1, 0, 0), z_dir=(0, -1, 0)) * sk, t)
-
-
-def hull(c1, r1, c2, r2):
-    """2 つの円と、その共通の接線で囲んだ形。"""
-    (x1, z1), (x2, z2) = c1, c2
-    d, th = math.hypot(x2 - x1, z2 - z1), math.atan2(z2 - z1, x2 - x1)
-    b = math.acos((r1 - r2) / d)
-    pts = [(x + r * math.cos(th + t), z + r * math.sin(th + t)) for (x, z, r, t) in ((x1, z1, r1, b), (x1, z1, r1, -b), (x2, z2, r2, -b), (x2, z2, r2, b))]
-    return Pos(*c1) * Circle(r1) + Pos(*c2) * Circle(r2) + make_face(Polyline(*pts, close=True))
+def xz(pts, y0, y1):
+    """x-z 平面の図形を y0 から y1 まで伸ばす。"""
+    sk = make_face(Polyline(*pts, close=True)) if isinstance(pts, (list, tuple)) else pts
+    return extrude(Plane((0, y1, 0), x_dir=(1, 0, 0), z_dir=(0, -1, 0)) * sk, y1 - y0)
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -84,78 +94,97 @@ def ease(s, ys, x0=-1.0, x1=W + 9):
     return s
 
 
-def leg(g):
-    """足。y の中心は 0。"""
-    s = xz(hull((HX, PZ), LEG_R, (HX + LEG_L, PZ), LEG_R), -LEG_W / 2, LEG_W)
-    s -= ycyl(HX, PZ, PIN / 2 + g + 0.1, -9, 9)
-    x0 = HX + ARM_X - ARM_R - g - 1.8     # 15° で立てた棒の太い所が当たらない所まで
-    s -= box(x0, HX + LEG_L, -LEG_W / 2 + CHEEK, LEG_W / 2 - CHEEK, -1, 20)
-    s = ease(s, (-LEG_W / 2, LEG_W / 2))
-    s = ease(s, (-LEG_W / 2 + CHEEK, LEG_W / 2 - CHEEK), x0, HX + LEG_L)
-    return s + ycyl(HX + ARM_X, PZ, PIN / 2, -LEG_W / 2 + CHEEK - 0.1, LEG_W / 2 - CHEEK + 0.1)
+def teeth():
+    """足の上面の線（たたんだときの x, z）。溝の内側の壁は垂直で、足が閉じる力を受ける。反対側は次の溝への坂。"""
+    r1, r2, r3 = (HX + seat(a)[0] + 0.05 for a in ANGLES)
+    line = [(r3 - 4.5, TOOTH)]
+    for x in (r3, r2, r1):
+        line += [(x - NOSE, SEAT), (x, SEAT), (x, TOOTH), (x + CREST, TOOTH)]
+    return line[:-1]
 
 
-def arm(g):
-    """つっかえ棒。"""
-    t = LEG_W - 2 * CHEEK - 2 * g
-    mx = HX + ARM_X
-    s = xz(hull((mx, PZ), ARM_R, (mx + ARM_TAPER, TIP_R), TIP_R), -t / 2, t) + box(mx, mx + TIP[0], -t / 2, t / 2, 0, 2 * TIP_R) + ycyl(mx + TIP[0], TIP_R, TIP_R, -t / 2, t / 2)
-    return ease(s - ycyl(mx, PZ, PIN / 2 + g + 0.1, -9, 9), (-t / 2, t / 2))
+def leg_line():
+    """足のまん中の部分の断面（たたんだときの x, z）。"""
+    step, under = TX + GAP, SPIN / 2 + GAP + 0.1
+    top = [(HX, 2 * LEG_R), (SX - under - 2.6, 2 * LEG_R), (SX - under, NECK), (SX + under, NECK), (SX + under + TOOTH - NECK, TOOTH)]
+    return [(HX, 0), *top, *teeth(), (step, TOOTH), (step, 0)]
 
 
-def rail(g):
-    """足 1 組を囲む、本体の 1 列。"""
-    yi = LEG_W / 2 + g
-    yo = yi + WALL
-    s = box(0, CH0, -yo, yo, 0, FLOOR)
-    for y0, y1 in ((-yo, -yi), (yi, yo)):
-        s += box(0, W, y0, y1, 0, LOW) + box(CH0 - 3, W, y0, y1, 0, H)
-    s += box(0, 3, -yo, yo, 0, LOW) + box(CH0 - 3, CH0, -yo, yo, 0, H)
-    s += box(CH0 - 1, ROOF_END, -yo, yo, ROOF, H)
-    for a in ANGLES:
-        # 内側の壁は垂直で、足が閉じる向きの力を受ける。外側は棒の傾きに合わせて斜めにし、足を開く向きには先が滑って次の溝へ進む
-        x, psi = seat(a)
-        t, left = math.tan(psi), x - TIP_R / math.sin(psi) - (SEAT_Z - ROOF) / math.tan(psi) - 0.3
-        top = SEAT_Z + TIP_R
-        s -= xz(make_face(Polyline((left - 1 / t, ROOF - 1), (x + TIP_R, ROOF - 1), (x + TIP_R, top), (left + (top - ROOF) / t, top), close=True)), -2.4, 4.8)
-    s = ease(s, (-yi, yi), CH0)
-    s += ycyl(HX, PZ, PIN / 2, -yi - 0.1, yi + 0.1)
-    return s + Pos(40, 0, FLOOR) * extrude(Text(f"{g}", font_size=7), 0.6)
+def bar_line():
+    """棒の先の横棒の断面。先は下の角だけが溝の壁に当たる。前の面は、棒の傾き（最大 約 32°）でも壁に当たらないよう後ろへ傾ける。"""
+    return [(TX, TZ), (TX - (BAR_TOP - TZ) * 0.65, BAR_TOP), (TX - BAR_B, BAR_TOP), (TX - BAR_B, TZ + 1.9), (TX - NOSE, TZ)]
 
 
-def frame():
-    """3 列をつなぐ本体。"""
+def leg():
+    half = LEG_T / 2
+    step = TX + GAP                                            # これより先は、横棒が入らないので高く、広くする
+    foot = math.sqrt(LEG_R ** 2 - (step - HX - LEG_L) ** 2)
+    s = xz(leg_line(), -half, half)
+    s = ease(s, (-half, half))
+    wide = Pos(HX, PZ) * Circle(LEG_R)
+    s += ease(xz(wide, -WIDE, WIDE), (-WIDE, WIDE))
+    tip = xz(Pos(HX + LEG_L, PZ) * Circle(LEG_R), -WIDE, WIDE) + xz([(step, PZ - foot), (HX + LEG_L, 0), (HX + LEG_L, 2 * LEG_R), (step, PZ + foot)], -WIDE, WIDE)
+    tip += xz([(step, 0), (HX + LEG_L, 0), (HX + LEG_L, PZ), (step, PZ)], -WIDE, WIDE)
+    tip -= box(HX, step, -9, 9, -1, 20)
+    s += ease(tip, (-WIDE, WIDE))
+    return s - ycyl(HX, PZ, PIN / 2 + GAP + 0.1, -9, 9)
+
+
+def arm():
+    """つっかえ棒。左右の腕を、先の横棒でつなぐ。"""
+    dx, dz = TX - 4.0 - SX, BAR_TOP - SZ                        # 根元の丸みから横棒の上の面への接線
+    t = math.atan2(dz, dx) + math.acos(SHUB / math.hypot(dx, dz))
+    side = [(SX - SHUB, 0), (SX - SHUB, SZ), (SX + SHUB * math.cos(t), SZ + SHUB * math.sin(t)), (TX - 4.0, BAR_TOP), (TX, BAR_TOP), (TX, TZ - 0.6), (TX - TZ + 0.6, 0)]
+    y0, y1 = LEG_T / 2 + GAP, LEG_T / 2 + GAP + ARM_T
     s = None
-    for i, g in enumerate(GAPS):
-        r = Pos(0, i * PITCH, 0) * rail(g)
-        s = r if s is None else s + r
-    for i in range(len(GAPS) - 1):
-        y0 = i * PITCH + LEG_W / 2 + GAPS[i] + WALL - 0.5
-        y1 = (i + 1) * PITCH - LEG_W / 2 - GAPS[i + 1] - WALL + 0.5
-        s += box(0, 12, y0, y1, 0, FLOOR) + box(0, 3, y0, y1, 0, LOW)
-        s += box(CH0 - 12, CH0, y0, y1, 0, FLOOR) + box(CH0 - 3, CH0, y0, y1, 0, LOW)
-        s += box(W - 10, W, y0, y1, 0, FLOOR) + box(W - 3, W, y0, y1, 0, LOW)
+    for a, b in ((-y1, -y0), (y0, y1)):
+        p = ease(xz(side, a, b) + ycyl(SX, SZ, SHUB, a, b), (a, b))
+        s = p if s is None else s + p
+    s += xz(bar_line(), -y0 - 0.1, y0 + 0.1)
+    return s - ycyl(SX, SZ, SPIN / 2 + GAP + 0.1, -9, 9)
+
+
+def body():
+    yo = YI + WALL
+    s = box(0, CH0, -yo, yo, 0, FLOOR)
+    for y0, y1 in ((-yo, -YI), (YI, yo)):
+        s += box(0, W, y0, y1, 0, LOW) + box(CH0 - 3, W, y0, y1, 0, H)
+    s += box(CH0 - 3, CH0, -yo, yo, 0, H) + box(CH0 - 1, TX + 3, -yo, yo, ROOF, H)
+    s = ease(s, (-YI, YI), CH0)
+    s += ycyl(HX, PZ, PIN / 2, -YI - 0.1, YI + 0.1) + ycyl(SX, SZ, SPIN / 2, -YI - 0.1, YI + 0.1)
+    # 足 1 本でも倒れずに試せるよう、外側の端を広げ、内側の左右に重りを載せる床を付ける
+    s += box(0, 10, -25, 25, 0, FLOOR) + box(0, 3, -25, 25, 0, LOW)
+    for a, b in ((-25, -yo + 0.1), (yo - 0.1, 25)):
+        s += box(W - 32, W, a, b, 0, FLOOR)
     return s
 
 
-def from_tip(x, z):
-    """棒の先の中心が (x, z) に来る、足の開きと棒の回転（rad）。"""
-    d, e = math.hypot(*TIP), math.hypot(x - HX, z - PZ)
-    phi = math.acos((ARM_X ** 2 + e * e - d * d) / (2 * ARM_X * e)) - math.atan2(z - PZ, x - HX)
-    mx, mz = HX + ARM_X * math.cos(phi), PZ - ARM_X * math.sin(phi)
-    return phi, math.atan2(z - mz, x - mx) - math.atan2(TIP[1], TIP[0])
+def drop(phi, step=math.radians(0.25)):
+    """足を phi 開いたとき、棒がたたんだ位置から自分の重さで下がって、足に載って止まる回転（rad）。横棒と足の断面で見る。"""
+    def dense(pts, n=40):
+        p = np.array(pts + pts[:1])
+        return np.concatenate([a + (b - a) * np.linspace(0, 1, n, endpoint=False)[:, None] for a, b in zip(p, p[1:])])
+    def spin(p, o, a):
+        c, s, q = math.cos(a), math.sin(a), p - o
+        return np.stack([q[:, 0] * c + q[:, 1] * s, -q[:, 0] * s + q[:, 1] * c], 1) + o
+    leg_p, bar = spin(np.array(leg_line()), (HX, PZ), phi), dense(bar_line())
+    edge, psi = dense([tuple(q) for q in leg_p]), 0.0
+    while psi < math.radians(110):
+        b = spin(bar, (SX, SZ), psi + step)
+        if MplPath(leg_p).contains_points(b, radius=-1e-3).any() or MplPath(spin(np.array(bar_line()), (SX, SZ), psi + step)).contains_points(edge).any():
+            break
+        psi += step
+    return psi
 
 
 def turn(s, x, z, a):
-    """(x, z) を通る y の軸のまわりに、x から z へ向かって a（rad）回す。"""
-    return Pos(x, 0, z) * Rot(0, -math.degrees(a), 0) * Pos(-x, 0, -z) * s
+    """(x, z) を通る y の軸のまわりに、内側の端が下がる向きへ a（rad）回す。"""
+    return Pos(x, 0, z) * Rot(0, math.degrees(a), 0) * Pos(-x, 0, -z) * s
 
 
-def posed(g, phi, psi):
-    """足を phi 開き、棒を本体に対して psi 回した置き方。"""
-    a = turn(arm(g), HX + ARM_X, PZ, psi)
-    dx, dz = ARM_X * (math.cos(phi) - 1), -ARM_X * math.sin(phi)
-    return turn(leg(g), HX, PZ, -phi), Pos(dx, 0, dz) * a
+def posed(phi, psi):
+    """足を phi 開き、棒の先を psi 下げた置き方。"""
+    return turn(leg(), HX, PZ, phi), turn(arm(), SX, SZ, psi)
 
 
 def overlap(a, b):
@@ -163,26 +192,18 @@ def overlap(a, b):
     return 0.0 if c is None else sum(abs(s.volume) for s in (c.solids() if hasattr(c, "solids") else c))
 
 
-def clash(body, l, a):
-    return max(overlap(body, l), overlap(body, a), overlap(l, a))
-
-
 def main():
     OUT.mkdir(exist_ok=True)
-    body = frame()
-    assert len(body.solids()) == 1
-    parts = [body]
-    for i, g in enumerate(GAPS):
-        parts += [Pos(0, i * PITCH, 0) * leg(g), Pos(0, i * PITCH, 0) * arm(g)]
+    parts = [body(), leg(), arm()]
+    assert [len(p.solids()) for p in parts] == [1, 1, 1], [len(p.solids()) for p in parts]
     c = Compound(children=parts)
-    bb = c.bounding_box()
-    export_stl(c, str(OUT / "tent-trial.stl"), tolerance=0.02, angular_tolerance=0.15)
-    export_step(c, str(OUT / "tent-trial.step"))
-    print("大きさ", [round(v, 1) for v in bb.size], "体積 cm3", round(sum(p.volume for p in parts) / 1000, 1))
+    export_stl(c, str(OUT / f"{NAME}.stl"), tolerance=0.02, angular_tolerance=0.15)
+    export_step(c, str(OUT / f"{NAME}.step"))
+    print("大きさ", [round(v, 1) for v in c.bounding_box().size], "体積 cm3", round(sum(p.volume for p in parts) / 1000, 1), "足のある所の奥行", 2 * (YI + WALL))
     for a in ANGLES:
-        x, psi = seat(a)
-        print(f"{a}°: 足 {math.degrees(leg_angle(a)):.1f}° 溝 x={x:.1f} 棒 {math.degrees(psi):.1f}° 足の先 x={HX + LEG_L * math.cos(leg_angle(a)):.1f} "
-              f"内側の端 +{W * math.sin(math.radians(a)):.1f} mm")
+        r, psi = seat(a)
+        phi = leg_angle(a)
+        print(f"{a}°: 足 {math.degrees(phi):.1f}° 溝 r={r:.1f} 棒 {math.degrees(psi):.1f}° 足の先 x={HX + LEG_L * math.cos(phi):.1f}")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,6 @@ import strength as S  # noqa: E402
 import trial as T  # noqa: E402
 
 
-@pytest.mark.parametrize("g", T.GAPS)
 @pytest.mark.parametrize("deg", T.ANGLES)
-def test_one_leg_holds_35_n_at_the_inner_edge(g, deg):
-    assert min(10 * m / s for s, m in S.stresses(deg, g).values() if m) >= 35
+def test_one_leg_holds_40_n_at_the_inner_edge(deg):
+    assert min(10 * m / s for s, m in S.stresses(deg).values() if m) >= 40

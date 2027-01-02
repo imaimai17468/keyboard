@@ -16,10 +16,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT.parent / "ulpsplit/scripts"))
 from build_3mf import BAMBU, resolve, three  # noqa: E402
+from trial import NAME  # noqa: E402
 
 
 def main():
-    out = ROOT / "build/tent-trial.3mf"
+    out = ROOT / f"build/{NAME}.3mf"
     machine = resolve("machine", "Bambu Lab P2S 0.4 nozzle")
     process = resolve("process", "0.20mm Standard @BBL P2S")
     process.update({
@@ -42,7 +43,7 @@ def main():
             (Path(d) / f"{name}.json").write_text(json.dumps(data))
         subprocess.run([BAMBU, "--debug", "1", "--outputdir", d, "--load-settings", f"{d}/machine.json;{d}/process.json",
                         "--load-filaments", f"{d}/filament.json", "--arrange", "1", "--orient", "0", "--ensure-on-bed",
-                        "--slice", "0", "--export-3mf", out.name, str(ROOT / "build/tent-trial.stl")], capture_output=True, timeout=100)
+                        "--slice", "0", "--export-3mf", out.name, str(ROOT / f"build/{NAME}.stl")], capture_output=True, timeout=100)
         result = json.loads((Path(d) / "result.json").read_text())
         if result["return_code"] != 0:
             raise SystemExit(result["error_string"])
@@ -57,7 +58,7 @@ def check(out):
     g = z.read("Metadata/plate_1.gcode").decode()
     assert s["filament_type"][0] == "PETG" and s["enable_support"] == "0" and "; FEATURE: Support" not in g and "; FEATURE: Brim" not in g
     zs = sorted({round(float(v), 3) for v in re.findall(r"^; Z_HEIGHT: ([\d.]+)", g, re.M)})
-    assert {2.0, 3.0, 8.8, 10.4, 11.6} <= set(zs), zs      # 底、棒の上、天井の下の面、溝の奥、上の端
+    assert {2.0, 4.2, 5.2, 6.2, 9.6, 11.6} <= set(zs), zs      # 底、溝の底、歯の先、横棒の下、天井の下の面、上の端
     flows, x, y, f, vol, t = {}, 0.0, 0.0, 1.0, 0.0, 0.0
     layer = None
     for line in g[g.index("; Z_HEIGHT:"):].splitlines():

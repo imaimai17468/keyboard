@@ -8,7 +8,7 @@
 - 区別の印は、スカートの下端の切り欠き（60° が 1 個、75° が 2 個）
 - 継ぎ目は裏側（奥）に寄せる
 
-usage: .venv/bin/python ulpsplit/scripts/build_tilted_keycap_3mf.py [--upright 個数] [white|black]
+usage: .venv/bin/python ulpsplit/scripts/build_tilted_keycap_3mf.py [--upright 個数 [--angle 75]] [white|black]
 
 --upright: 真っすぐ（90°）立て、裏に板 1 枚の支えを付ける（prop）。傾きによる段が無く、側面が平らに台に付く。40 個でも詰まらないよう、移動の時間も
 含めた流れを、最後まで刷れた keycaps-40-v2（2.74 mm³/s）に近い 2.5 以上にする。そのため層を 0.2 mm にし、捨てる柱を 1 本足す。
@@ -92,6 +92,34 @@ def prop():
     return out
 
 
+def lean(angle, homing=False):
+    """90° と同じ作りで斜めに立てた 1 個と、その支え。(キー, 支え)
+
+    裏は prop と同じ 1 枚の板で、上の端の壁の下に 1 層空けて入り、左右の裏の縁を 1 点ずつ留める。下の端は斜めに浮くので、
+    台座と薄い板 7 枚で受ける（ここだけは付いていて、外すと側面に小さな跡が残る）。"""
+    cap, at = pose(make_keycap(homing=homing, **FINAL), angle), placer(angle)
+    tan = math.tan(math.radians(90 - angle))
+    ya, za = at(POCKET_X, -KEYCAP_H)                            # 上の端の壁の下の面の、裏の縁
+    y1, y0, back = ya - 0.1, ya - 0.1 - PROP_T, ya + PROP_GAP + PROP_LEG
+    top = lambda y: za + (ya - y) * tan - 0.25                  # 壁の下の面に沿って 1 層ほど空ける
+    neck = za - 0.7
+    bend = neck - (back - y0)
+    sheet = [(back, 0), (back, bend), (y0, neck), (y0, top(y0)), (y1, top(y1)), (y1, neck), (back + PROP_T, bend), (back + PROP_T, 0)]
+    wide = [(back, 0), (back, bend), (back + PROP_T, bend), (back + PROP_T, 0)]
+    out = _sheet(sheet, 0, 2 * PROP_W) + _sheet(wide, 0, 2 * SIDE_X + PROP_T)
+    rim = lambda u, gap: at(u, -KEYCAP_H - gap)
+    u = 1.0                                                     # 留める高さ（形の横の位置）
+    leg = [(rim(-7.0, PROP_GAP)[0], 0), rim(-7.0, PROP_GAP), rim(u - PROP_GAP, PROP_GAP), rim(u, -0.03), rim(u + 0.4, -0.03), rim(u + 0.4, PROP_GAP),
+           rim(u + 1.5, PROP_GAP), (back + 0.1, bend), (back + 0.1, 0)]
+    for x in (-SIDE_X, SIDE_X):
+        out = out + _sheet(leg, x, PROP_T)
+    (ya, za), (yb, zb) = at(-8.0 + 0.03, -KEYCAP_H + 0.05), at(-8.0 + 0.03, -TOP_EDGE_C - 0.15)   # 天面のふちには触れない
+    for x in FRONT_X:
+        out = out + _sheet([(ya, 0), (ya, za), (yb, zb), (yb, 0)], x, SHEET)
+    front = yb - 2.0
+    return cap, out + Pos(0, (front + back + PROP_T) / 2, BASE_T / 2) * Box(18, back + PROP_T - front, BASE_T)
+
+
 def stand(angle):
     """手で折り取る支え。台座、下の端を受ける板 7 枚、上の端の壁を裏から受ける板 3 枚（間を 1 枚の板でつなぐ）、
     裏の縁を 2 点ずつ留めて倒れるのを防ぐ左右の板 2 枚。
@@ -148,8 +176,8 @@ def settings(colour, layer=LAYER, **over):
     return machine, process, filament
 
 
-def build(out, colour, standing=0, **over):
-    """standing が 0 なら斜めの 2 個、1 以上なら真っすぐ立てたその個数。"""
+def build(out, colour, standing=0, angle=90, **over):
+    """standing が 0 なら斜めの 2 個、1 以上なら、90°（または angle）で立てたその個数。"""
     if standing:
         over = {"layer": UP_LAYER, "sparse_infill_speed": three(UP_FILL), "internal_solid_infill_speed": three(200), **over}
     machine, process, filament = settings(colour, **over)
@@ -161,12 +189,17 @@ def build(out, colour, standing=0, **over):
             stls.append(f"{d}/keycap-{a}deg.stl")
             export_stl(pose(make_keycap(notches=i + 1, **FINAL), a) + stand(a), stls[-1], tolerance=0.005, angular_tolerance=0.1)
         homing = 2 if standing >= 40 else 0
-        for n, name, h in ((standing - homing, "keycap-90deg", False), (homing, "keycap-90deg-homing", True)):
+        for n, name, h in ((standing - homing, f"keycap-{angle}deg", False), (homing, f"keycap-{angle}deg-homing", True)):
             if n:
-                export_stl(upright(h) + prop(), f"{d}/{name}.stl", tolerance=0.005, angular_tolerance=0.1)
+                cap, support = (upright(h), prop()) if angle == 90 else lean(angle, h)
+                export_stl(cap + support, f"{d}/{name}.stl", tolerance=0.005, angular_tolerance=0.1)
                 stls += [f"{d}/{name}.stl"] * n
         stls.append(f"{d}/tower.stl")
-        export_stl(Pos(0, 0, 8) * Box(*UP_TOWER, 16) if standing else tower(), stls[-1])
+        if standing:  # 柱がキーより低いと、残りの層だけ冷やすために遅くなり、上面のつやが変わる
+            high = cap.bounding_box().max.Z
+            export_stl(Pos(0, 0, high / 2) * Box(*UP_TOWER, high), stls[-1])
+        else:
+            export_stl(tower(), stls[-1])
         subprocess.run([BAMBU, "--debug", "1", "--outputdir", d, "--load-settings", f"{d}/machine.json;{d}/process.json",
                         "--load-filaments", f"{d}/filament.json", "--arrange", "1", "--allow-rotations=0", "--orient", "0", "--ensure-on-bed",
                         "--slice", "0", "--export-3mf", out.name, *stls], capture_output=True, timeout=100)
@@ -235,18 +268,21 @@ def report(out):
         seams.append(min(seam)); rates |= speeds
         assert min(seam) > 0.3, "継ぎ目が上面にある"
     print(f"  キー {len(seams)} 個: 継ぎ目から上面まで最小 {min(seams):.2f} mm、上面の線の速さ {sorted(rates)} mm/s")
-    return ms, flow, len({m[2] for m in ms})
+    return ms, flow, len({m[2] for m in ms}), rates
 
 
 def main():
     args = sys.argv[1:]
-    standing = int(args.pop(args.index("--upright") + 1)) if "--upright" in args else 0
-    for colour in [a for a in args if a != "--upright"] or COLOURS:
-        name = f"keycaps-{standing}-upright-{colour}.3mf" if standing else f"keycaps-2-tilt-{colour}.3mf"
+    option = lambda name, default: int(args.pop(args.index(name) + 1)) if name in args else default
+    standing, angle = option("--upright", 0), option("--angle", 90)
+    for colour in [a for a in args if not a.startswith("--")] or COLOURS:
+        kind = "upright" if angle == 90 else f"tilt{angle}"
+        name = f"keycaps-{standing}-{kind}-{colour}.3mf" if standing else f"keycaps-2-tilt-{colour}.3mf"
         out = (OUT.parent if standing >= 40 else OUT) / name
-        build(out, colour, standing)
-        _, flow, n = report(out)
+        build(out, colour, standing, angle)
+        _, flow, n, rates = report(out)
         if standing:
+            assert rates == {60}, rates
             assert n == standing + 1 and flow >= MIN_FLOW, (n, flow)
 
 

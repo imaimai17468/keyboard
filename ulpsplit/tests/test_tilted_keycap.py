@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from build_tilted_keycap_3mf import ANGLES, BASE_T, LIFT, placer, pose, stand, upright
+from build_tilted_keycap_3mf import ANGLES, BASE_T, LIFT, placer, pose, prop, stand, upright
 from gen_keycap_fdm import FINAL, KEYCAP_H, MIKEFIVE, TOP_EDGE_C, make_keycap
 
 pytestmark = pytest.mark.skipif(not MIKEFIVE.exists(), reason="元の STEP が無い")
@@ -46,3 +46,16 @@ def test_upright_stands_on_its_flat_side():
     assert top.Y == pytest.approx(-1, abs=1e-6)  # 天面は真横（手前）を向く
     side = max((f for f in cap.faces() if abs(f.center().Z) < 1e-6), key=lambda f: f.area)
     assert side.area > 25
+
+
+def test_prop_holds_the_top_wall_without_touching_clips():
+    """支えは、上の端の壁の下に 1 層のすき間で入り、左右の裏の縁だけに触れる。"""
+    for homing in (False, True):
+        cap, support = upright(homing), prop()
+        touches = (cap & support).solids()
+        assert len(touches) == 2 and sum(t.volume for t in touches) < 0.03
+        assert all(t.bounding_box().min.Y > KEYCAP_H - 0.05 for t in touches)
+        assert support.bounding_box().max.Z == pytest.approx(14.8) and len(support.solids()) == 1
+        # 爪のある高さ（横 4.64 mm より外）では、爪（中心から 6.36 mm）より 0.5 mm 以上内側
+        high = [v for v in support.vertices() if v.Y < KEYCAP_H - 0.05]
+        assert high and max(abs(v.X) for v in high) < 6.36 - 0.5

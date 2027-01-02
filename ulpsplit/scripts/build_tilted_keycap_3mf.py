@@ -10,7 +10,7 @@
 
 usage: .venv/bin/python ulpsplit/scripts/build_tilted_keycap_3mf.py [--upright 個数] [white|black]
 
---upright: 真っすぐ（90°）立て、支えを付けない。傾きによる段が無く、側面が平らに台に付く。40 個でも詰まらないよう、移動の時間も
+--upright: 真っすぐ（90°）立て、裏に板 1 枚の支えを付ける（prop）。傾きによる段が無く、側面が平らに台に付く。40 個でも詰まらないよう、移動の時間も
 含めた流れを、最後まで刷れた keycaps-40-v2（2.74 mm³/s）に近い 2.5 以上にする。そのため層を 0.2 mm にし、捨てる柱を 1 本足す。
 1 個の試しも同じ設定にし、上面の線の速さ（見た目に効く）を 40 個と同じ 60 mm/s にする。F・J の溝付きは、40 個のうち 2 個。
 """
@@ -40,6 +40,7 @@ FRONT_X = tuple(-6.6 + 2.2 * i for i in range(7))
 SIDE_X, SIDE_U = 7.5, (-4.0, 3.5)  # 裏の縁を点で留める左右の板と、留める高さ（形の横の位置）。切り欠きと爪の面には触れない
 TIP, TIP_GAP = 0.6, 0.25  # 裏の板が壁に付く長さ（スカートの先から）と、その奥で空けるすき間
 TOWER = (12.0, 12.0)
+PROP_T, PROP_W, PROP_GAP, PROP_LEG, PROP_TIE_Z = 0.84, 5.6, 0.4, 1.4, 9.0  # --upright の支え: 板の厚さ（線 2 本）、内側に入る所の半幅、キーの裏とのすき間、左右の折り返しの長さ、留める高さ
 UP_LAYER, UP_TOWER = 0.2, (14.0, 14.0)  # --upright の層と柱
 UP_FILL = 250  # --upright の柱の中の速さ
 MIN_FLOW = 2.5  # 移動の時間も含めた流れの下限
@@ -65,7 +66,30 @@ def _sheet(points, x, t):
 def upright(homing=False):
     """真っすぐ立てた 1 個。左右の端の側面が台に付く。"""
     p = pose(make_keycap(homing=homing, **FINAL), 90)
-    return Pos(0, 0, -p.bounding_box().min.Z) * p
+    b = p.bounding_box()
+    return Pos(0, -b.min.Y, -b.min.Z) * p  # 天面が Y = 0、下の端が Z = 0
+
+
+def prop():
+    """真っすぐ立てたキーの裏に立てる、手で外す支え。
+
+    上の端の壁は約 14 mm 宙に出る。幅 8 mm のゴム足のくぼみが支えなしで垂れて埋まったので（2026-12-30）、板 1 枚で下から受ける。
+    板は裏に立ち、上だけ 45° で内側へ入る。壁との間は 1 層（0.2 mm）空け、くっつけない。左右の縁を 1 点ずつ細く留め、上まで
+    刷る間に倒れるのを防ぐ。1 層を一筆で描けるよう、どの高さでも厚さ PROP_T の 1 枚にする（細い板を並べた形は、移動と引き戻しが
+    増え、40 個で 3 時間 19 分、移動込みの流れが 1.64 mm³/s に落ちた）。"""
+    top = 8 + 7.0 - 0.2  # 壁の下の面 15.02 を層の境 15.0 とみて、1 層空ける
+    tip = KEYCAP_H - PROP_T - 0.1  # 上の端での手前の面
+    back = KEYCAP_H + PROP_GAP + PROP_LEG  # 立っている所の手前の面
+    bend = top - 0.4 - (back - tip)
+    sheet = [(back, 0), (back, bend), (tip, top - 0.4), (tip, top), (tip + PROP_T, top), (tip + PROP_T, top - 0.4), (back + PROP_T, bend), (back + PROP_T, 0)]
+    low = bend + back - KEYCAP_H - PROP_GAP  # これより上はキーの内側に入るので、爪を避けて幅を狭める
+    out = _sheet(sheet, 0, 2 * PROP_W) + (_sheet([(back, 0), (back, bend), (back + PROP_T, bend), (back + PROP_T, 0)], 0, 2 * SIDE_X + PROP_T))
+    assert low > bend
+    z, y = PROP_TIE_Z, KEYCAP_H + PROP_GAP
+    leg = [(y, 0), (y, z - PROP_GAP), (KEYCAP_H - 0.03, z), (KEYCAP_H - 0.03, z + 0.4), (y, z + 0.4), (y, bend - 1.0), (back + 0.1, bend), (back + 0.1, 0)]
+    for x in (-SIDE_X, SIDE_X):
+        out = out + _sheet(leg, x, PROP_T)
+    return out
 
 
 def stand(angle):
@@ -139,7 +163,7 @@ def build(out, colour, standing=0, **over):
         homing = 2 if standing >= 40 else 0
         for n, name, h in ((standing - homing, "keycap-90deg", False), (homing, "keycap-90deg-homing", True)):
             if n:
-                export_stl(upright(h), f"{d}/{name}.stl", tolerance=0.005, angular_tolerance=0.1)
+                export_stl(upright(h) + prop(), f"{d}/{name}.stl", tolerance=0.005, angular_tolerance=0.1)
                 stls += [f"{d}/{name}.stl"] * n
         stls.append(f"{d}/tower.stl")
         export_stl(Pos(0, 0, 8) * Box(*UP_TOWER, 16) if standing else tower(), stls[-1])

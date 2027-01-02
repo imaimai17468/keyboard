@@ -2,9 +2,10 @@
 import math
 
 import pytest
+from build123d import Box, Pos
 
 from build_tilted_keycap_3mf import ANGLES, BASE_T, LIFT, lean, placer, pose, prop, stand, upright
-from gen_keycap_fdm import FINAL, KEYCAP_H, MIKEFIVE, TOP_EDGE_C, make_keycap
+from gen_keycap_fdm import FINAL, UPRIGHT, KEYCAP_H, MIKEFIVE, TOP_EDGE_C, make_keycap
 
 pytestmark = pytest.mark.skipif(not MIKEFIVE.exists(), reason="元の STEP が無い")
 
@@ -73,3 +74,15 @@ def test_lean_support_touches_only_the_lower_side_and_two_rim_points():
         assert len((cap + support).solids()) == 1
         inside = [v for v in support.vertices() if v.Z > 13]
         assert inside and max(abs(v.X) for v in inside) < 6.36 - 0.5
+
+
+def test_upright_inside_is_printable_and_keeps_the_outside():
+    """立てて刷る形: 外形は同じ。爪は 4 か所とも線 1 本（0.42 mm）より厚く、板の端（6.50 mm）より内側まで来る。"""
+    cap, flat = make_keycap(**UPRIGHT), make_keycap(**FINAL)
+    assert len(cap.solids()) == 1
+    assert tuple(cap.bounding_box().size) == pytest.approx(tuple(flat.bounding_box().size), abs=0.01)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hook = cap & Pos(sx * 6.0, sy * 6.49, -1.9) * Box(0.1, 0.002, 1.5)
+            assert hook.bounding_box().size.Z >= 0.42 + 0.06
+            assert (cap & Pos(sx * 6.0, sy * 6.38, -2.0) * Box(0.1, 0.02, 0.1)).volume == pytest.approx(0.1 * 0.02 * 0.1, rel=0.02)

@@ -119,6 +119,43 @@ def _mikefive_pocket(factor: float, relief: float):
     return Pos(0, 0, -TOP_T) * hollow
 
 
+# 立てて刷る（左右の端が上下）ときの内側。mikefive の形の寸法を元に、刷れる太さへ直した（2027-01-03）。mikefive の形のまま立てて
+# 刷ると、爪（厚み 0.31〜0.45 mm）が線の幅より薄くて出っ張りが刷られず、左右のずれを止める斜めの出っ張りも層の段で板に近づき、
+# 押すと戻らなかった
+UP_ROOF = 0.70         # 天板の裏
+UP_HALF, UP_WALL, UP_HOOK = 7.02, 6.72, 6.36   # 中心から: 左右と真ん中の壁、爪の付け根の壁、爪の先
+UP_HOOK_Z = 1.76       # 爪の面の、天面からの深さ。下の端（2.25）まで厚み 0.49。角が丸まって刷られ、天板の裏からのすき間は約 1.14 になる
+                       # （平置きで戻った v2 は 1.11、鳴った M5 は 1.2、戻らなかった版は 1.0。check_printed_fit.py で測った）
+UP_STOP_GAP = 0.10     # 左右のずれを止める出っ張りを、元の形より中央へ離す量
+UP_STOP_W = 0.6        # その幅
+
+
+def _upright_pocket():
+    """立てて刷る内側の穴。四隅とも同じ形。"""
+    d = KEYCAP_H - UP_ROOF
+    hollow = Pos(0, 0, -UP_ROOF - d / 2 - 0.01) * Box(2 * UP_HALF, 2 * UP_HALF, d + 0.02)
+    # 爪の付け根の壁と爪（断面は y-z）。外側の下の角は、はめるときに板が滑り込む面取り
+    x0, c = 5.45, 0.12
+    sect = Polyline((UP_HALF + 0.1, -UP_ROOF), (UP_WALL, -UP_ROOF), (UP_WALL, -UP_HOOK_Z), (UP_HOOK, -UP_HOOK_Z), (UP_HOOK, -KEYCAP_H + c),
+                    (UP_HOOK + c, -KEYCAP_H), (UP_HOOK + c, -KEYCAP_H - 0.1), (UP_HALF + 0.1, -KEYCAP_H - 0.1), close=True)
+    hook = extrude(Plane((x0, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0)) * make_face(sect), amount=UP_HALF + 0.1 - x0)
+    wall = Pos((4.6 + UP_HALF + 0.1) / 2, (UP_WALL + UP_HALF + 0.1) / 2, -(UP_ROOF + 2.0) / 2) * Box(UP_HALF + 0.1 - 4.6, UP_HALF + 0.1 - UP_WALL, 2.0 - UP_ROOF)
+    # 出っ張り: 板の角に向く面は、深さ 1.3 から先で板の倒れに合わせて外へ逃げる元の線を UP_STOP_GAP だけ中央へ寄せた。
+    # 板の側も中央の側も 45° の坂（y が 1 進むと x も 1 進む）にし、立てたとき下を向く面が垂れないようにする
+    e = 5.04 - UP_STOP_GAP
+    far = UP_HALF + 0.1 - UP_HOOK
+    face = [(e + far, UP_HALF + 0.1), (e, UP_HOOK), (e - UP_STOP_W, UP_HOOK), (e - UP_STOP_W - far, UP_HALF + 0.1)]
+    stop = extrude(Plane((0, 0, -UP_ROOF), x_dir=(1, 0, 0), z_dir=(0, 0, 1)) * make_face(Polyline(*face, close=True)), amount=-(1.70 - UP_ROOF))
+    keep = hook + wall + stop
+    for mx, my in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        k = mirror(keep, Plane.YZ) if mx else keep
+        hollow = hollow - (mirror(k, Plane.XZ) if my else k)
+    return max(hollow.solids(), key=lambda s: s.volume)
+
+
+UPRIGHT = {"style": "upright"}   # 立てて刷るキーの形
+
+
 def make_keycap(offset: float = POCKET_OFFSET_MM, homing: bool = False, notches: int = 0, style: str = "wall",
                 clip: tuple[float, float] = (HOOK_DEPTH, CLIP_Y)):
     # style="mikefive" のときの clip は (内側の倍率, 爪の面を下げる量)
@@ -130,7 +167,7 @@ def make_keycap(offset: float = POCKET_OFFSET_MM, homing: bool = False, notches:
     depth = KEYCAP_H - TOP_T
     pocket = Pos(0, 0, -KEYCAP_H + depth / 2 - 0.01) * Box(pw, pd, depth + 0.02)
     pocket = fillet(pocket.edges().filter_by(Axis.Z), POCKET_R)
-    part = outer - (_clip_pocket(*clip) if style == "clip" else _mikefive_pocket(*clip) if style == "mikefive" else pocket)
+    part = outer - (_clip_pocket(*clip) if style == "clip" else _mikefive_pocket(*clip) if style == "mikefive" else _upright_pocket() if style == "upright" else pocket)
     if homing:
         gw, gd, gh = HOMING_GROOVE
         part = part - Pos(0, 0, -gh / 2 + 0.01) * Box(gw, gd, gh + 0.02)

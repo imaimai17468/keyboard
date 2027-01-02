@@ -26,7 +26,8 @@ from pathlib import Path
 from build123d import Box, Plane, Polyline, Pos, Rot, export_stl, extrude, make_face
 
 from build_3mf import BAMBU, resolve, three
-from gen_keycap_fdm import FINAL, KEYCAP_H, TOP_EDGE_C, TOP_T, make_keycap
+from check_printed_fit import ensure
+from gen_keycap_fdm import FINAL, UPRIGHT, KEYCAP_H, TOP_EDGE_C, TOP_T, make_keycap
 
 OUT = Path(__file__).resolve().parent.parent / "build/keycaps_fdm/trial"
 ANGLES = (60, 75)
@@ -41,7 +42,7 @@ SIDE_X, SIDE_U = 7.5, (-4.0, 3.5)  # 裏の縁を点で留める左右の板と�
 TIP, TIP_GAP = 0.6, 0.25  # 裏の板が壁に付く長さ（スカートの先から）と、その奥で空けるすき間
 TOWER = (12.0, 12.0)
 PROP_T, PROP_W, PROP_GAP, PROP_LEG, PROP_TIE_Z = 0.84, 5.6, 0.4, 1.4, 9.0  # --upright の支え: 板の厚さ（線 2 本）、内側に入る所の半幅、キーの裏とのすき間、左右の折り返しの長さ、留める高さ
-UP_LAYER, UP_TOWER = 0.2, (14.0, 14.0)  # --upright の層と柱
+UP_LAYER, UP_TOWER, MANY_TOWER = 0.2, (14.0, 14.0), (20.0, 20.0)  # --upright の層と柱（40 個では移動が増えるので太くする）
 UP_FILL = 250  # --upright の柱の中の速さ
 MIN_FLOW = 2.5  # 移動の時間も含めた流れの下限
 MIN_LAYER_S = 6  # 1 層にかける最短の秒数。元の 12 では減速して流れが落ちる。キーは、柱ともう 1 個を刷る間に冷える
@@ -65,7 +66,7 @@ def _sheet(points, x, t):
 
 def upright(homing=False):
     """真っすぐ立てた 1 個。左右の端の側面が台に付く。"""
-    p = pose(make_keycap(homing=homing, **FINAL), 90)
+    p = pose(make_keycap(homing=homing, **UPRIGHT), 90)
     b = p.bounding_box()
     return Pos(0, -b.min.Y, -b.min.Z) * p  # 天面が Y = 0、下の端が Z = 0
 
@@ -197,7 +198,7 @@ def build(out, colour, standing=0, angle=90, **over):
         stls.append(f"{d}/tower.stl")
         if standing:  # 柱がキーより低いと、残りの層だけ冷やすために遅くなり、上面のつやが変わる
             high = cap.bounding_box().max.Z
-            export_stl(Pos(0, 0, high / 2) * Box(*UP_TOWER, high), stls[-1])
+            export_stl(Pos(0, 0, high / 2) * Box(*(MANY_TOWER if standing >= 40 else UP_TOWER), high), stls[-1])
         else:
             export_stl(tower(), stls[-1])
         subprocess.run([BAMBU, "--debug", "1", "--outputdir", d, "--load-settings", f"{d}/machine.json;{d}/process.json",
@@ -284,6 +285,8 @@ def main():
         if standing:
             assert rates == {60}, rates
             assert n == standing + 1 and flow >= MIN_FLOW, (n, flow)
+            if angle == 90:
+                ensure("upright", out)      # 刷られる形で、爪の掛かりと当たりを見る
 
 
 if __name__ == "__main__":

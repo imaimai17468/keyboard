@@ -4,7 +4,7 @@
 形だけの 3MF を開くと、Bambu Studio で最後に選んだ設定（PLA、0.2 mm など）で刷られてしまうため（2026-12-30）。
 設定: 積層 0.1 mm（1 層目 0.2 mm）、充填 100% で線の向きを全層そろえる、壁 60・中 100 mm/s、Bambu PETG Translucent（245 °C、1 層目 250 °C）。
 
-usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--cool] [--case [--even] | --m2 | --thick] OUT.3mf STL...
+usage: .venv/bin/python ulpsplit/scripts/build_keycap_3mf.py [--cool] [--case [--even | --basic white|black] | --m2 | --thick] OUT.3mf STL...
 """
 import json
 import re
@@ -71,6 +71,15 @@ if EVEN:
     assert CASE_PROCESS, "--even は --case と一緒に使う"
     RANGES = []
 
+# --basic white|black: 透明ではなく、不透明な Bambu PETG Basic で刷る（2027-01-03、使う人が平置きの白と黒を試すと決めた）。--case と一緒に
+# 使う。層と速さは同じ。透明度のための弱いファン・流量比 1.0 は要らないので、ファン・流量比・温度は PETG Basic の元の設定のままにする
+BASIC = None
+if "--basic" in sys.argv:
+    i = sys.argv.index("--basic")
+    BASIC = {"white": "#FFFFFF", "black": "#000000"}[sys.argv[i + 1]]
+    del sys.argv[i:i + 2]
+    assert CASE_PROCESS, "--basic は --case と一緒に使う"
+    CASE_FILAMENT = {}
 
 PITCH = 32.0  # 1 個ずつ刷るときの間隔。自動の並べ方は背の高い物も避けられる 88 mm で、台の隅まで広がる
 
@@ -138,9 +147,10 @@ def main() -> None:
         "initial_layer_speed": three(FIRST_SPEED), "initial_layer_infill_speed": three(FIRST_SPEED),
         **CASE_PROCESS,
     })
-    filament = resolve("filament", "Bambu PETG Translucent @BBL P2S 0.4 nozzle")
-    filament.update({"name": "Clear PETG keycap @ulpsplit", "filament_settings_id": ["Clear PETG keycap @ulpsplit"],
-                     "textured_plate_temp_initial_layer": [str(BED_FIRST)], "textured_plate_temp": [str(BED)], "filament_colour": ["#DDE6EA"]})
+    filament = resolve("filament", f"Bambu PETG {'Basic' if BASIC else 'Translucent'} @BBL P2S 0.4 nozzle")
+    label = "PETG Basic keycap @ulpsplit" if BASIC else "Clear PETG keycap @ulpsplit"
+    filament.update({"name": label, "filament_settings_id": [label],
+                     "textured_plate_temp_initial_layer": [str(BED_FIRST)], "textured_plate_temp": [str(BED)], "filament_colour": [BASIC or "#DDE6EA"]})
     filament.update(CASE_FILAMENT)
     if COOL:
         filament["temperature_vitrification"] = ["50"]

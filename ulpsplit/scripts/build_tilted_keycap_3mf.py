@@ -8,7 +8,10 @@
 - 区別の印は、スカートの下端の切り欠き（60° が 1 個、75° が 2 個）
 - 継ぎ目は裏側（奥）に寄せる
 
-usage: .venv/bin/python ulpsplit/scripts/build_tilted_keycap_3mf.py [white|black]
+usage: .venv/bin/python ulpsplit/scripts/build_tilted_keycap_3mf.py [--upright] [white|black]
+
+--upright: 1 個だけを真っすぐ（90°）立て、支えも柱も付けない。傾きによる段が無く、側面が平らに台に付く。短い（10 分弱）ので、
+流れが遅くても詰まる心配は小さいと見ている（過負荷で止まったのは約 50 分後）
 """
 import json
 import math
@@ -53,6 +56,12 @@ def pose(cap, angle):
 def _sheet(points, x, t):
     """YZ の多角形を、x を中心に厚さ t の板にする。"""
     return Pos(x, 0, 0) * extrude(make_face(Plane.YZ * Polyline(*points, close=True)), amount=t / 2, both=True)
+
+
+def upright():
+    """真っすぐ立てた 1 個。左右の端の側面が台に付く。"""
+    p = pose(make_keycap(**FINAL), 90)
+    return Pos(0, 0, -p.bounding_box().min.Z) * p
 
 
 def stand(angle):
@@ -111,17 +120,19 @@ def settings(colour, **over):
     return machine, process, filament
 
 
-def build(out, colour, **over):
+def build(out, colour, standing=False, **over):
     machine, process, filament = settings(colour, **over)
+    if standing:
+        filament["slow_down_layer_time"] = ["12"]  # 柱が無く、すぐ次の層が載るので、元の設定どおり冷やす
     with tempfile.TemporaryDirectory(prefix="ulpsplit-keycap-3mf-") as d:
         for name, data in (("machine", machine), ("process", process), ("filament", filament)):
             (Path(d) / f"{name}.json").write_text(json.dumps(data))
         stls = []
-        for i, a in enumerate(ANGLES):
+        for i, a in enumerate(() if standing else ANGLES):
             stls.append(f"{d}/keycap-{a}deg.stl")
             export_stl(pose(make_keycap(notches=i + 1, **FINAL), a) + stand(a), stls[-1], tolerance=0.005, angular_tolerance=0.1)
-        stls.append(f"{d}/tower.stl")
-        export_stl(tower(), stls[-1])
+        stls.append(f"{d}/{'keycap-90deg' if standing else 'tower'}.stl")
+        export_stl(upright() if standing else tower(), stls[-1], tolerance=0.005, angular_tolerance=0.1)
         subprocess.run([BAMBU, "--debug", "1", "--outputdir", d, "--load-settings", f"{d}/machine.json;{d}/process.json",
                         "--load-filaments", f"{d}/filament.json", "--arrange", "1", "--allow-rotations=0", "--orient", "0", "--ensure-on-bed",
                         "--slice", "0", "--export-3mf", out.name, *stls], capture_output=True, timeout=100)
@@ -186,9 +197,11 @@ def report(out):
 
 
 def main():
-    for colour in sys.argv[1:] or COLOURS:
-        out = OUT / f"keycaps-2-tilt-{colour}.3mf"
-        build(out, colour)
+    args = sys.argv[1:]
+    standing = "--upright" in args
+    for colour in [a for a in args if a != "--upright"] or COLOURS:
+        out = OUT / (f"keycaps-1-upright-{colour}.3mf" if standing else f"keycaps-2-tilt-{colour}.3mf")
+        build(out, colour, standing)
         report(out)
 
 

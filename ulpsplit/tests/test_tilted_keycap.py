@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from build_tilted_keycap_3mf import ANGLES, BASE_T, LIFT, placer, pose, stand
+from build_tilted_keycap_3mf import ANGLES, BASE_T, LIFT, placer, pose, stand, upright
 from gen_keycap_fdm import FINAL, KEYCAP_H, MIKEFIVE, TOP_EDGE_C, make_keycap
 
 pytestmark = pytest.mark.skipif(not MIKEFIVE.exists(), reason="元の STEP が無い")
@@ -36,3 +36,13 @@ def test_stand_touches_only_intended_places(posed):
         # 爪（四隅、形の前後 6.36 mm より外・横 4.64 mm より外、天面から 0.7〜1.9 mm）には触れない
         assert not (abs(p.X) > 6.3 and 4.6 < abs(u) < 7.05 and w > -KEYCAP_H + 0.1)
     assert len((cap + support).solids()) == 1
+
+
+def test_upright_stands_on_its_flat_side():
+    cap = upright()
+    b = cap.bounding_box()
+    assert b.min.Z == pytest.approx(0, abs=1e-6) and b.size.Z == pytest.approx(16.0, abs=1e-3)
+    top = max(cap.faces(), key=lambda f: f.area).normal_at()
+    assert top.Y == pytest.approx(-1, abs=1e-6)  # 天面は真横（手前）を向く
+    side = max((f for f in cap.faces() if abs(f.center().Z) < 1e-6), key=lambda f: f.area)
+    assert side.area > 25
